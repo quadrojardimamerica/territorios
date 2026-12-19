@@ -128,6 +128,14 @@ table.s13 th{background:#eee}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:10px 0}
 .kv dt{font-weight:800;color:var(--dim)} .kv dd{margin:0}
 footer{color:var(--dim);text-align:center;padding:26px 10px 8px;font-size:16px}
+.linkbox{margin:10px 0 0;background:var(--surface2);border:2px dashed var(--accent);
+  border-radius:14px;padding:12px 14px;text-align:center;font-weight:800;font-size:17px;
+  word-break:break-all;user-select:all;-webkit-user-select:all}
+.btn.copylink{min-height:64px;font-size:20px}
+.bigwarn{font-size:34px;line-height:1.25;font-weight:900;color:var(--red);
+  text-align:center;margin:8px 0 14px}
+.bigsteps{font-size:21px;line-height:1.5;margin:0 0 16px;padding-left:28px}
+.bigsteps li{margin:0 0 10px}
 </style>
 </head>
 <body>
@@ -170,8 +178,8 @@ function seedState(){
       campaignId:null,notes:""}],
     campaigns:[],
     templates:[
-      {id:"tpl1",name:"Mensagem carinhosa",body:"Olá, {nome}! Tudo bem?\n\nVocê recebeu o território nº {territorio}, na localidade {localidade}. Por favor, devolva até {prazo}.\n\nNão visitar:\n{nao_visitar}\n\nQuando terminar de trabalhar o território, me avise para eu registrar a devolução. Muito obrigado pelo seu esforço no serviço!"},
-      {id:"tpl2",name:"Mensagem curta",body:"Olá, {nome}! Território nº {territorio} ({localidade}) para você, devolver até {prazo}. Não visitar: {nao_visitar}. Obrigado!"}],
+      {id:"tpl1",name:"Mensagem carinhosa",body:"Olá, {nome}! Tudo bem?\n\nVocê recebeu o território nº {territorio}, na localidade {localidade}. Por favor, devolva até {prazo}.\n\nNão visitar:\n{nao_visitar}\n\nVeja o cartão deste território aqui:\n{link}\n\nQuando terminar de trabalhar o território, me avise para eu registrar a devolução. Muito obrigado pelo seu esforço no serviço!"},
+      {id:"tpl2",name:"Mensagem curta",body:"Olá, {nome}! Território nº {territorio} ({localidade}) para você, devolver até {prazo}. Não visitar: {nao_visitar}. Veja o cartão aqui: {link} Obrigado!"}],
     ideas:[]};
 }
 var state;
@@ -215,6 +223,25 @@ function whatsNumber(phone){var n=String(phone||"").replace(/\D/g,"");
   if(n&&n.length<=11)n="55"+n;return n}
 function whatsLink(phone,msg){var n=whatsNumber(phone);
   return "https://wa.me/"+(n?n:"")+"?text="+encodeURIComponent(msg)}
+/* Endereço público do aplicativo de territórios (GitHub) — é este link,
+   nunca o do Quadro de Anúncios, que vai para os irmãos. */
+var APP_URL="https://quadrojardimamerica.github.io/territorios/";
+function territoryLink(t){return APP_URL+"#territorio-"+encodeURIComponent(t.number)}
+function copyTerritoryLink(t){
+  var link=territoryLink(t);
+  function done(){showNotice("Link do território "+t.number+" copiado: "+link
+    +" — agora é só colar no WhatsApp.")}
+  function fallback(){
+    var ta=document.createElement("textarea");ta.value=link;
+    ta.setAttribute("readonly","");ta.style.position="fixed";ta.style.opacity="0";
+    document.body.appendChild(ta);ta.select();
+    try{document.execCommand("copy");done()}
+    catch(e){showError("Não consegui copiar sozinho. Segure o dedo sobre o link na tela e toque em Copiar: "+link)}
+    ta.remove()}
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(link).then(done).catch(fallback);
+  }else fallback();
+}
 function download(name,content,type){var blob=content instanceof Blob?content:
   new Blob([content],{type:type||"text/plain;charset=utf-8"});
   var url=URL.createObjectURL(blob);var a=document.createElement("a");
@@ -235,10 +262,14 @@ function renderTabs(){$("#tabs").innerHTML=TABS.map(function(t){
   var on=tab===t[0]&&!selTerr&&!selPub&&!selCamp;
   return '<button type="button" class="'+(on?"on":"")+'" data-tab="'+t[0]+'">'+t[1]+'</button>'}).join("");
   Array.prototype.forEach.call(document.querySelectorAll("[data-tab]"),function(b){
-    b.onclick=function(){tab=b.getAttribute("data-tab");selTerr=selPub=selCamp=null;render()}})}
+    b.onclick=function(){tab=b.getAttribute("data-tab");selTerr=selPub=selCamp=null;
+      clearTerritoryHash();render()}})}
 function render(){
   var cong=state.settings.congregation||"",loc=state.settings.locality||"";
   $("#subtitle").textContent=loc.indexOf(cong)===0?loc:(cong+" — "+loc);
+  var selT=selTerr?terrById(selTerr):null;
+  document.title=selT?("Território "+selT.number+" — Territórios da Congregação")
+    :"Territórios da Congregação";
   renderTabs();
   var v=$("#view");
   if(selTerr)return viewTerritory(v,terrById(selTerr));
@@ -249,7 +280,7 @@ function render(){
 }
 function backBtn(label){return '<div class="btnrow"><button type="button" class="btn" id="backbtn">← '+esc(label)+'</button></div>'}
 function wireBack(){var b=$("#backbtn");if(b)b.onclick=function(){
-  selTerr=selPub=selCamp=null;render()}}
+  selTerr=selPub=selCamp=null;clearTerritoryHash();render()}}
 function terrCard(t){
   var a=openAssign(t.id),p=a?pubById(a.publisherId):null;
   return '<article class="tcard"><img src="'+esc(mapSrc(t))+'" alt="Mapa do território '+esc(t.number)+'" loading="lazy">'
@@ -260,11 +291,22 @@ function terrCard(t){
     :'<p style="margin:6px 0">Livre para designar.</p>')
   +(t.doNotVisit?'<p class="donot" style="margin:6px 0">Não visitar: '+esc(t.doNotVisit)+'</p>':"")
   +'<button type="button" class="btn primary block" data-open-terr="'+t.id+'">Abrir território '+esc(t.number)+'</button>'
+  +'<div class="btnrow" style="margin-bottom:0"><button type="button" class="btn block" data-copy-terr="'+t.id+'">Copiar link deste território</button></div>'
   +'</div></article>'}
 function wireTerrCards(root){
   Array.prototype.forEach.call(root.querySelectorAll("[data-open-terr]"),function(b){
-    b.onclick=function(){selTerr=b.getAttribute("data-open-terr");render();
-      window.scrollTo(0,0)}})}
+    b.onclick=function(){openTerritory(b.getAttribute("data-open-terr"))}});
+  Array.prototype.forEach.call(root.querySelectorAll("[data-copy-terr]"),function(b){
+    b.onclick=function(){var t=terrById(b.getAttribute("data-copy-terr"));
+      if(t)copyTerritoryLink(t)}})}
+function openTerritory(id){
+  selTerr=id;selPub=selCamp=null;render();window.scrollTo(0,0);
+  var t=terrById(id);
+  if(t)try{history.replaceState(null,"","#territorio-"+encodeURIComponent(t.number))}catch(e){}
+}
+function clearTerritoryHash(){
+  try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}
+}
 /* ===== painel ===== */
 function backupDue(){var last=state.settings.lastBackupAt;if(!last)return true;
   return daysBetween(last.slice(0,10),todayStr())>=2}
@@ -376,7 +418,11 @@ function viewTerritory(v,t){
     .sort(function(x,y){return x.assignedDate<y.assignedDate?1:-1});
   var html=backBtn("Voltar aos territórios")
   +'<h2 class="sec">Território '+esc(t.number)+' '+pill(t)+'</h2>'
-  +s12Html(t,false);
+  +s12Html(t,false)
+  +'<section class="card"><h3 style="margin:0 0 6px">Link direto deste território</h3>'
+  +'<p style="margin:4px 0">Este é o link do <b>território '+esc(t.number)+'</b> — quem abrir cai direto neste cartão, com o mapa, o prazo e os “não visitar”. É este link que vai no WhatsApp (não é o link do Quadro de Anúncios).</p>'
+  +'<button type="button" class="btn primary block copylink" id="copylink">Copiar link deste território</button>'
+  +'<p class="linkbox" id="territorylink">'+esc(territoryLink(t))+'</p></section>';
   if(a){var camp=a.campaignId?campById(a.campaignId):null;
     html+='<section class="card"><h3 style="margin:0 0 6px">Designação atual</h3>'
     +'<dl class="kv"><dt>Com</dt><dd><b>'+esc(p?p.name:"—")+'</b>'+(a.kind==="grupo"?" (grupo)":" (pessoal)")+'</dd>'
@@ -385,9 +431,9 @@ function viewTerritory(v,t){
     +(camp?'<dt>Campanha</dt><dd>'+esc(camp.name)+'</dd>':"")
     +(a.notes?'<dt>Obs.</dt><dd>'+esc(a.notes)+'</dd>':"")+'</dl>'
     +'<p class="dim">Território bloqueado enquanto estiver em uso — só pode ser designado de novo depois da devolução.</p>'
-    +'<button type="button" class="btn whats block" id="waimg">Enviar pelo WhatsApp (imagem + mensagem)</button>'
-    +'<div class="btnrow"><button type="button" class="btn" id="wamsg">Enviar só a mensagem</button>'
-    +'<button type="button" class="btn primary" id="returnbtn">Registrar devolução</button></div></section>';
+    +'<p style="margin:10px 0"><b>A imagem do cartão sempre vai junto com a mensagem</b> — com o link direto deste território dentro da mensagem. Nunca só a mensagem, nunca só o link.</p>'
+    +'<button type="button" class="btn whats block copylink" id="waimg">Enviar pelo WhatsApp (imagem + mensagem)</button>'
+    +'<div class="btnrow"><button type="button" class="btn primary" id="returnbtn">Registrar devolução</button></div></section>';
   }else{
     html+='<section class="card"><h3 style="margin:0 0 6px">Território livre</h3>'
     +'<p>Última vez concluído: <b>'+fmt(lastCompleted(t.id))+'</b></p>'
@@ -407,11 +453,11 @@ function viewTerritory(v,t){
     :'<p class="dim">Nenhuma designação registrada ainda.</p>')
   +'</section>';
   v.innerHTML=html;wireBack();
+  $("#copylink").onclick=function(){copyTerritoryLink(t)};
   $("#mapbtn").onclick=function(){pickMapImage(t)};
   var ab=$("#assignbtn");if(ab)ab.onclick=function(){assignForm(t)};
   var rb=$("#returnbtn");if(rb)rb.onclick=function(){returnForm(t,a)};
   var wi=$("#waimg");if(wi)wi.onclick=function(){whatsModal(t,a,"imagem")};
-  var wm=$("#wamsg");if(wm)wm.onclick=function(){whatsModal(t,a,"mensagem")};
   $("#prints12").onclick=function(){printHtml("Cartão de Mapa de Território (S-12)",
     state.settings.congregation+" — "+state.settings.locality,s12Html(t,true))};
   $("#editterr").onclick=function(){territoryForm(t)};
@@ -689,10 +735,18 @@ function fillTemplate(body,t,p,a){
     .replace(/\{territorio\}/g,t.number)
     .replace(/\{localidade\}/g,t.locality||"—")
     .replace(/\{prazo\}/g,fmt(a.dueDate))
-    .replace(/\{nao_visitar\}/g,t.doNotVisit||"nenhum endereço registrado");
+    .replace(/\{nao_visitar\}/g,t.doNotVisit||"nenhum endereço registrado")
+    .replace(/\{link\}/g,territoryLink(t));
+}
+function messageFromTemplate(body,t,p,a){
+  var msg=fillTemplate(body,t,p,a),link=territoryLink(t);
+  /* Modelos antigos (sem {link}) também levam o link direto do território. */
+  if(msg.indexOf(link)<0)
+    msg=msg.replace(/\s+$/,"")+"\n\nVeja o cartão deste território aqui:\n"+link;
+  return msg;
 }
 function defaultMessage(t,p,a){
-  return fillTemplate(state.templates.length?state.templates[0].body:
+  return messageFromTemplate(state.templates.length?state.templates[0].body:
     "Olá, {nome}! Você recebeu o território nº {territorio} ({localidade}). Devolver até {prazo}. Não visitar: {nao_visitar}. Obrigado!",t,p,a);
 }
 function whatsModal(t,a,mode){
@@ -702,18 +756,18 @@ function whatsModal(t,a,mode){
     +field("Modelo de mensagem",
       '<select id="w-tpl">'+state.templates.map(function(x,i){
         return '<option value="'+x.id+'"'+(i===0?" selected":"")+'>'+esc(x.name)+'</option>'}).join("")
-      +'</select>','Modelos editáveis em Ajustes. Variáveis: {nome} {territorio} {localidade} {prazo} {nao_visitar}')
-    +field("Mensagem",area("w-msg",defaultMessage(t,p,a),7))
+      +'</select>','Modelos editáveis em Ajustes. Variáveis: {nome} {territorio} {localidade} {prazo} {nao_visitar} {link}')
+    +field("Mensagem",area("w-msg",defaultMessage(t,p,a),8))
+    +'<p style="margin:4px 0">A mensagem já leva o <b>link direto do território '+esc(t.number)+'</b>:</p>'
+    +'<p class="linkbox" style="margin:0 0 14px">'+esc(territoryLink(t))+'</p>'
     +field("WhatsApp do irmão (com DDD)",txt("w-phone",p.phone,"Ex.: 19 99999-9999","tel"),
       "Se ficar vazio, o WhatsApp abre para você escolher o contato.")
-    +(mode==="imagem"
-      ?'<button type="button" class="btn whats block" id="w-send">Enviar pelo WhatsApp (imagem + mensagem)</button>'
-       +'<p class="dim">A imagem do cartão (mapa + informações) e a mensagem vão juntas, num envio só: escolha o WhatsApp e o irmão na tela de compartilhamento do celular.</p>'
-      :'<button type="button" class="btn whats block" id="w-send">Abrir WhatsApp com a mensagem</button>')
+    +'<button type="button" class="btn whats block copylink" id="w-send">Enviar pelo WhatsApp (imagem + mensagem)</button>'
+    +'<p class="dim">A imagem do cartão (mapa + informações), a mensagem e o link direto do território vão <b>juntos, num envio só</b>: escolha o WhatsApp e o irmão na tela de compartilhamento do celular. Se o aparelho não juntar os dois, a imagem é baixada e o aplicativo avisa em letras grandes para anexar antes de enviar.</p>'
     +'<div class="btnrow"><button type="button" class="btn" id="w-dlimg">Baixar só a imagem do cartão</button></div>');
   $("#w-tpl").onchange=function(e){
     var tpl=state.templates.find(function(x){return x.id===e.target.value});
-    if(tpl)$("#w-msg").value=fillTemplate(tpl.body,t,p,a)};
+    if(tpl)$("#w-msg").value=messageFromTemplate(tpl.body,t,p,a)};
   $("#w-dlimg").onclick=function(){
     composeCardImage(t,a).then(function(blob){
       download("territorio-"+t.number+".png",blob);
@@ -722,22 +776,44 @@ function whatsModal(t,a,mode){
   $("#w-send").onclick=function(){
     var msg=val("w-msg"),phone=val("w-phone");
     if(p.id&&phone&&phone!==p.phone){p.phone=phone;save()}
-    if(mode!=="imagem"){window.open(whatsLink(phone,msg),"_blank");closeModal();return}
+    /* A imagem SEMPRE vai junto: mesmo se o texto for editado e o link
+       sair, o link direto do território volta para a mensagem. */
+    if(msg.indexOf(territoryLink(t))<0)
+      msg=msg.replace(/\s+$/,"")+"\n\nVeja o cartão deste território aqui:\n"+territoryLink(t);
     var btn=$("#w-send");btn.disabled=true;btn.textContent="Gerando a imagem…";
     composeCardImage(t,a).then(function(blob){
       var file=new File([blob],"territorio-"+t.number+".png",{type:"image/png"});
       if(navigator.canShare&&navigator.canShare({files:[file]})&&navigator.share){
         return navigator.share({files:[file],text:msg}).then(function(){
-          closeModal();showNotice("Imagem e mensagem enviadas juntas. Obrigado!")});
+          closeModal();showNotice("Imagem e mensagem enviadas juntas. Obrigado!")},
+        function(err){
+          if(err&&err.name==="AbortError"){
+            btn.disabled=false;
+            btn.textContent="Enviar pelo WhatsApp (imagem + mensagem)";return}
+          download("territorio-"+t.number+".png",blob);
+          attachWarning(t,phone,msg)});
       }
+      /* Caminho reserva: baixa a imagem e avisa em letras grandes
+         ANTES de abrir o WhatsApp — nunca só a mensagem. */
       download("territorio-"+t.number+".png",blob);
-      window.open(whatsLink(phone,msg),"_blank");closeModal();
-      showNotice("Este aparelho não compartilha imagem e texto juntos: a imagem foi baixada e a conversa abriu com a mensagem pronta — anexe a imagem baixada e envie os dois.");
-    }).catch(function(err){
+      attachWarning(t,phone,msg);
+    }).catch(function(){
       btn.disabled=false;btn.textContent="Enviar pelo WhatsApp (imagem + mensagem)";
-      if(err&&err.name==="AbortError")return;
-      showError("Não consegui compartilhar. Use “Baixar só a imagem do cartão” e anexe no WhatsApp.")});
+      showError("Não consegui gerar a imagem do cartão. Tente de novo — a mensagem não foi enviada sem a imagem.")});
   };
+}
+function attachWarning(t,phone,msg){
+  openModal("Falta anexar a imagem",
+    '<p class="bigwarn">Anexe a imagem do cartão que foi baixada</p>'
+    +'<p style="font-size:20px">Este aparelho não junta imagem e mensagem sozinho, então a imagem do <b>território '+esc(t.number)+'</b> foi baixada agora. A mensagem (com o link direto do território) já vai escrita — mas ela <b>não pode ir sem a imagem</b>.</p>'
+    +'<ol class="bigsteps">'
+    +'<li>Toque no botão verde abaixo para abrir o WhatsApp.</li>'
+    +'<li>Na conversa, toque no clipe de anexar e escolha a imagem <b>territorio-'+esc(t.number)+'.png</b> que foi baixada.</li>'
+    +'<li>Confira: <b>imagem + mensagem juntas</b>. Aí sim, envie.</li></ol>'
+    +'<button type="button" class="btn whats block copylink" id="attach-open">Entendi — abrir o WhatsApp</button>');
+  $("#attach-open").onclick=function(){
+    window.open(whatsLink(phone,msg),"_blank");closeModal();
+    showNotice("WhatsApp aberto com a mensagem pronta. Não esqueça: anexe a imagem territorio-"+t.number+".png antes de enviar.")};
 }
 function wrapText(ctx,text,maxW){
   var words=String(text).split(/\s+/),lines=[],line="";
@@ -767,6 +843,8 @@ function composeCardImage(t,a){
         if(t.doNotVisit)band.push({text:"NÃO VISITAR: "+t.doNotVisit,
           font:"bold 42px "+sans,color:"#b91c1c"});
         if(t.doVisit)band.push({text:"Visitar: "+t.doVisit,font:"36px "+sans,color:"#111"});
+        band.push({text:"Link deste território: "+territoryLink(t),
+          font:"bold 34px "+sans,color:"#14532d"});
         var lines=[];
         band.forEach(function(b){meas.font=b.font;
           wrapText(meas,b.text,mapW).forEach(function(l){
@@ -925,7 +1003,7 @@ function onImportFile(file){
         if(!state.templates)state.templates=seedState().templates;
         if(!state.ideas)state.ideas=[];
         if(!state.campaigns)state.campaigns=[];
-        save();closeModal();tab="painel";selTerr=selPub=selCamp=null;render();
+        save();closeModal();tab="painel";selTerr=selPub=selCamp=null;clearTerritoryHash();render();
         showNotice("Backup importado. Dados atualizados neste aparelho.")};
     }catch(e){showError("Esse arquivo não é um backup válido do aplicativo de territórios.")}};
   reader.readAsText(file);
@@ -950,7 +1028,7 @@ function viewSettings(v){
   +'<div class="btnrow"><button type="button" class="btn primary" id="bk-export">Exportar backup (JSON)</button>'
   +'<button type="button" class="btn" id="bk-import">Importar backup…</button></div></section>'
   +'<section class="card"><h3 style="margin:0 0 6px;font-size:23px">Modelos de mensagem do WhatsApp</h3>'
-  +'<p class="dim">Variáveis que o aplicativo preenche sozinho: {nome} {territorio} {localidade} {prazo} {nao_visitar}</p>'
+  +'<p class="dim">Variáveis que o aplicativo preenche sozinho: {nome} {territorio} {localidade} {prazo} {nao_visitar} {link} — {link} é o link direto do território (ex.: …/territorios/#territorio-01)</p>'
   +state.templates.map(function(t){
       return '<div class="listrow"><div><b>'+esc(t.name)+'</b>'
       +'<br><span class="dim">'+esc(t.body.slice(0,90))+(t.body.length>90?"…":"")+'</span></div>'
@@ -993,7 +1071,7 @@ function viewSettings(v){
     confirmModal("Restaurar dados originais?",
       "Todas as alterações deste aparelho serão apagadas e voltam os 20 territórios e 11 publicadores originais. Faça um backup antes, se tiver dúvida.",
       "Restaurar originais",function(){
-        state=seedState();save();tab="painel";render();
+        state=seedState();save();tab="painel";selTerr=selPub=selCamp=null;clearTerritoryHash();render();
         showNotice("Dados originais restaurados.")})};
 }
 function templateForm(t){
@@ -1001,7 +1079,7 @@ function templateForm(t){
   openModal(isNew?"Novo modelo de mensagem":"Editar modelo",
     field("Nome do modelo",txt("f-name",t.name,"Ex.: Mensagem carinhosa"))
     +field("Texto da mensagem",area("f-body",t.body,8),
-      "Variáveis: {nome} {territorio} {localidade} {prazo} {nao_visitar}")
+      "Variáveis: {nome} {territorio} {localidade} {prazo} {nao_visitar} {link}")
     +'<button type="button" class="btn primary block" id="f-save">Salvar modelo</button>'
     +(!isNew&&state.templates.length>1
       ?'<div class="btnrow"><button type="button" class="btn danger" id="f-del">Excluir modelo</button></div>':""));
@@ -1014,11 +1092,36 @@ function templateForm(t){
     state.templates=state.templates.filter(function(x){return x.id!==t.id});
     save();closeModal();render();showNotice("Modelo excluído.")};
 }
+/* ===== link direto por território (#territorio-01) ===== */
+function territoryFromHash(){
+  var m=String(location.hash||"").match(/^#territorio-(.+)$/i);
+  if(!m)return null;
+  var num=m[1];
+  try{num=decodeURIComponent(num)}catch(e){}
+  num=num.trim();
+  return state.territories.find(function(t){return t.number===num})
+    ||state.territories.find(function(t){
+      return /^\d+$/.test(num)&&/^\d+$/.test(t.number)
+        &&parseInt(t.number,10)===parseInt(num,10)})
+    ||null;
+}
+function applyHash(){
+  if(!/^#territorio-/i.test(location.hash||""))return false;
+  var t=territoryFromHash();
+  if(t){tab="territorios";selTerr=t.id;selPub=selCamp=null;render();
+    window.scrollTo(0,0);return true}
+  render();
+  showError("Não encontrei esse território neste aparelho. Confira o número do link ou abra pela lista de territórios.");
+  return false;
+}
 /* ===== início ===== */
 load();
 $("#hiddenfile").addEventListener("change",function(e){onMapFile(e.target.files[0])});
 $("#hiddenjson").addEventListener("change",function(e){onImportFile(e.target.files[0])});
-render();
+window.addEventListener("hashchange",function(){
+  if(/^#territorio-/i.test(location.hash||""))applyHash();
+  else if(selTerr){selTerr=null;render()}});
+if(!applyHash())render();
 </script>
 </body>
 </html>
