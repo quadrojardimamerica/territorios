@@ -141,6 +141,23 @@ textarea{min-height:110px;resize:vertical}
 .lastobs .obsmeta{font-weight:800}
 .lastobsmini{background:var(--amberbg);border:2px solid var(--amber);border-radius:12px;
   padding:10px 12px;margin:8px 0;color:var(--text);font-size:17px}
+/* Observação desta designação e observações fixas do território:
+   cada território tem as suas, salvas e sincronizadas. */
+.designobs{background:var(--amberbg);border:3px solid var(--amber);border-radius:14px;
+  padding:14px 16px;margin:12px 0;color:var(--text);font-size:19px}
+.designobs h3{margin:0 0 6px;font-size:21px;color:var(--amber)}
+.designobs p{margin:6px 0;white-space:pre-wrap}
+.designobsmini{background:var(--amberbg);border:2px solid var(--amber);border-radius:12px;
+  padding:10px 12px;margin:8px 0;color:var(--text);font-size:17px;white-space:pre-wrap}
+.fixedobsmini{background:var(--surface2);border:2px solid var(--accent);border-radius:12px;
+  padding:10px 12px;margin:8px 0;color:var(--text);font-size:17px;white-space:pre-wrap}
+.terrfields{background:var(--surface2);border:2px solid var(--accent);border-radius:16px;
+  padding:16px;margin:14px 0}
+.terrfields h3{margin:0 0 6px;font-size:22px}
+.terrfields p{margin:6px 0;font-size:18px}
+textarea.bigmsg{min-height:340px;font-size:19px;line-height:1.5}
+.savedmsg{background:var(--greenbg);border:2px solid var(--accent);border-radius:14px;
+  padding:14px 16px;font-size:18px;white-space:pre-wrap;word-break:break-word;margin:10px 0}
 /* ===== S-13 idêntica ao formulário oficial S-13-T 01/22 =====
    Folha A4 retrato, tabela de ~186mm. Os tamanhos internos usam cqw
    (1cqw = 1% da largura da folha), então a folha encolhe inteira no
@@ -498,16 +515,21 @@ function templateVarsHtml(){
   +'<li><b>{tipo}</b> — tipo do território (ex.: Residencial). É editável no cadastro do território: Residencial, Comercial, Telefônico, Cartas ou outro texto.</li>'
   +'<li><b>{data_designacao}</b> — data em que o território foi designado (ex.: 09/12/2026)</li>'
   +'<li><b>{prazo}</b> — data de devolver (ex.: 19/04/2027)</li>'
-  +'<li><b>{nao_visitar}</b> — os “não visitar” do cartão. Se não houver nenhum registrado, a seção “Detalhe” some sozinha da mensagem.</li>'
+  +'<li><b>{nao_visitar}</b> — o “não visitar” <b>daquele território</b> (ex.: no 13, “Não bater na casa nº 800”; no 01, “Não bater na quadra 11”). É editável na tela do território e na janela de envio, e fica salvo só naquele território. Se estiver vazio, a seção “Detalhe” some sozinha da mensagem.</li>'
+  +'<li><b>{observacao_territorio}</b> — as <b>observações fixas daquele território</b>, editáveis na tela do território e na janela de envio. Se estiver vazio, a linha some. Mesmo num modelo sem essa variável, as observações fixas são acrescentadas à seção Observações.</li>'
   +'<li><b>{observacao}</b> — o texto motivacional da seção Observações, editável no campo “Observação motivacional da mensagem” logo abaixo. Se o campo ficar vazio, a linha some.</li>'
   +'<li><b>{ultima_observacao}</b> — a observação da última devolução (ex.: no parcial, o que ficou faltando), com quem devolveu e a data. <b>Só aparece quando existe observação</b> — na Mensagem carinhosa ela entra como um item a mais na seção Observações; sem observação, não aparece nada. Mesmo num modelo sem essa variável, a observação é acrescentada à mensagem, para o próximo irmão saber como proceder.</li></ul>'
+  +'<p>Estes modelos são só o <b>ponto de partida</b>: cada território pode ter a <b>sua própria mensagem salva</b>. Na janela de envio, edite a “Mensagem deste território” do jeito que quiser e toque em <b>Salvar mensagem deste território</b> — a partir daí, aquela é a mensagem daquele território nos próximos envios. O botão <b>Voltar ao modelo</b> apaga a mensagem própria e recomeça do modelo.</p>'
   +'<p class="dim">A mensagem <b>não leva link nenhum</b> — a mensagem vai escrita dentro da imagem única do cartão. '
   +'Se um modelo tiver {link}, “Veja o cartão…” ou qualquer endereço de link, essa parte é retirada sozinha, sem mexer no resto do seu texto.</p>'}
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8)}
 function seedState(){
   var terr = SEED_TERRITORIES.map(function(t,i){return {
     id:"t"+t.number, number:t.number, name:t.name, locality:t.locality, type:"residencial",
-    notes:t.notes, doNotVisit:(t.number==="01"?"Quadra 11 — não bater":""), doVisit:"",
+    notes:t.notes,
+    doNotVisit:(t.number==="01"?"Quadra 11 — não bater"
+      :t.number==="13"?"Não bater na casa nº 800":""),
+    fixedObservations:"",savedMessage:"",savedMessageMeta:null,doVisit:"",
     mapAsset:"assets/cartao-"+t.number+".jpg", mapData:null};});
   var pubs = SEED_PUBLISHERS.map(function(n,i){return {id:"p"+(i+1),name:n,phone:"",privilege:"",privileges:[],
     group:supervisorGroupForName(n)||"",notes:""}});
@@ -516,15 +538,37 @@ function seedState(){
       defaultMonths:4,backupName:"Jamenson Lisboa",backupPhone:"",lastBackupAt:null,
       cardGreeting:DEFAULT_CARD_GREETING,
       mensagemObservacao:DEFAULT_MENSAGEM_OBSERVACAO,
-      groupSuperintendentsV1:true,ultimaObsTemplateV1:true,carinhosaFotoV1:true},
+      groupSuperintendentsV1:true,ultimaObsTemplateV1:true,carinhosaFotoV1:true,
+      territorio13NaoVisitarV1:true},
     territories:terr, publishers:pubs,
     assignments:[{id:"a1",territoryId:"t01",publisherId:"p1",publisherName:"Adalberto Camargo",kind:"pessoal",
       assignedDate:"2026-12-19",dueDate:"2027-04-19",returnedDate:null,returnKind:null,
-      campaignId:null,notes:""}],
+      campaignId:null,notes:"",sendObservation:""}],
     campaigns:[],
     templates:defaultTemplates(),
     ideas:[]};
 }
+/* Campos por território (não-visitar, observações fixas e mensagem
+   própria salva) e observação por designação: dados antigos ganham
+   os campos vazios, sem apagar nada do que já estava registrado.
+   O território 13 ganha uma vez o "não bater na casa nº 800" que
+   Camargo confirmou, só se o campo dele estiver vazio. */
+function normalizeTerritoryData(){
+  var changed=false;
+  if(!state.settings)state.settings={};
+  (state.territories||[]).forEach(function(t){
+    if(t.doNotVisit==null){t.doNotVisit="";changed=true}
+    if(t.fixedObservations==null){t.fixedObservations="";changed=true}
+    if(t.savedMessage==null){t.savedMessage="";changed=true}
+    if(t.savedMessageMeta===undefined){t.savedMessageMeta=null;changed=true}});
+  (state.assignments||[]).forEach(function(a){
+    if(a.sendObservation==null){a.sendObservation="";changed=true}});
+  if(!state.settings.territorio13NaoVisitarV1){
+    var t13=(state.territories||[]).find(function(t){return t.number==="13"});
+    if(t13&&!String(t13.doNotVisit||"").trim()){
+      t13.doNotVisit="Não bater na casa nº 800";changed=true}
+    state.settings.territorio13NaoVisitarV1=true;changed=true}
+  return changed}
 var state;
 /* true quando já havia dados salvos neste aparelho antes desta abertura
    (é o aparelho do Camargo com os dados atuais, no primeiro login). */
@@ -533,6 +577,7 @@ function load(){
   try{var raw=localStorage.getItem(LS_KEY);
     if(raw){var s=JSON.parse(raw); if(s&&s.territories&&s.publishers){state=s;hadLocalData=true;
       var changed=normalizePubs();
+      if(normalizeTerritoryData())changed=true;
       if(ensureTemplates())changed=true;
       if(ensureCardGreeting())changed=true;
       /* correção da grafia confirmada por Camargo: Gesaias Vencatto */
@@ -656,6 +701,8 @@ function lastCompleted(tid){var done=state.assignments.filter(function(a){
    ("Devolução: …") e continuam aparecendo do mesmo jeito. */
 function assignmentObsHtml(x){
   var out="";
+  if(x.sendObservation)out+='<br><span class="dim">Observação desta designação: '
+    +esc(semChaves(x.sendObservation))+'</span>';
   if(x.notes)out+='<br><span class="dim">'+esc(x.notes)+'</span>';
   if(x.returnNotes)out+='<br><span class="dim">Observação da devolução: '
     +esc(x.returnNotes)+'</span>';
@@ -730,6 +777,152 @@ function lastReturnObsHtml(t,context){
   +(info.obs&&info.keepNotes
     ?'<p><b>Por que ficou com o irmão:</b> '+esc(semChaves(info.keepNotes))+'</p>':"")
   +'<p>'+esc(note)+'</p></section>'}
+/* ===== campos próprios de cada território e da designação =====
+   Cada território tem o seu "não visitar" (ex.: 13 = casa nº 800,
+   01 = quadra 11), as suas observações fixas e a sua mensagem
+   salva. Cada designação pode ter a sua observação. Tudo salvo e
+   sincronizado, e puxado automaticamente para a mensagem e para a
+   imagem única daquele território. Campo vazio = seção não aparece. */
+function cleanObsText(v){return semChaves(cleanTemplateBody(String(v==null?"":v)))}
+function territoryDoNotVisit(t){return cleanObsText(t&&t.doNotVisit)}
+function territoryFixedObs(t){return cleanObsText(t&&t.fixedObservations)}
+function designationObs(a){return cleanObsText(a&&a.sendObservation)}
+function designationObsHtml(a){
+  var obs=designationObs(a);
+  if(!obs)return "";
+  return '<section class="designobs" role="note" aria-label="Observação desta designação">'
+  +'<h3>Observação desta designação</h3><p>'+esc(obs)+'</p>'
+  +'<p>Esta observação está salva nesta designação, aparece neste cartão '
+  +'enquanto o território estiver designado e vai em destaque na seção '
+  +'Observações da imagem única enviada ao irmão.</p></section>'}
+function territoryFieldsHtml(t){
+  var dn=territoryDoNotVisit(t),fx=territoryFixedObs(t);
+  if(!dn&&!fx)return "";
+  return '<section class="terrfields" role="note" aria-label="Não visitar e observações deste território">'
+  +'<h3>Não visitar e observações deste território</h3>'
+  +(dn?'<p class="donot">Não visitar neste território: '+esc(dn)+'</p>':"")
+  +(fx?'<p><b>Observações fixas deste território:</b> '+esc(fx)+'</p>':"")
+  +'<p class="dim">Estes textos são só do território '+esc(t.number)
+  +' e vão automaticamente na mensagem e na imagem única dele.</p></section>'}
+function replaceAllLiteral(text,from,to){
+  if(!from||from===to)return String(text||"");
+  return String(text||"").split(from).join(to)}
+function escapeRegExp(s){return String(s).replace(/[.*+?^${}()|[\]\\]/g,"\\$&")}
+/* Tira item vazio e título de seção sem conteúdo da mensagem final. */
+function cleanupMessageSections(msg){
+  return cleanTemplateBody(String(msg||"")
+    .replace(/(^|\n)•[ \t]*(ATENÇÃO|Não visitar|Observação[^:\n]*|Devolver até|Designação)?[ \t]*:?[ \t]*(\n|$)/gi,"$1")
+    .replace(/(^|\n)(Detalhe|Observações|Designação|Território):[ \t]*\n(?=\n|$)/g,"$1"))}
+function insertSectionBullet(msg,heading,bullet){
+  var lines=String(msg||"").split("\n");
+  var idx=-1;
+  for(var i=0;i<lines.length;i++){
+    if(lines[i].trim().toLowerCase()===(heading+":").toLowerCase()){idx=i;break}}
+  if(idx>=0){lines.splice(idx+1,0,bullet);return lines.join("\n")}
+  var beforeHeadings=heading==="Detalhe"?["Observações","Designação"]
+    :heading==="Observações"?["Designação"]:[];
+  for(var j=0;j<lines.length;j++){
+    var lt=lines[j].trim().replace(/:$/,"");
+    if(beforeHeadings.indexOf(lt)>=0){
+      lines.splice(j,0,heading+":",bullet,"");return lines.join("\n")}}
+  var base=String(msg||"").trim();
+  return (base?base+"\n\n":"")+heading+":\n"+bullet}
+/* Garante um item rotulado na mensagem (não-visitar do território,
+   observação fixa, observação desta designação, última cobertura),
+   sem duplicar se o texto já tiver aquele conteúdo. */
+function ensureLabeledBullet(msg,heading,label,value){
+  var v=cleanObsText(value);
+  if(!v)return msg;
+  if(String(msg||"").indexOf(v)>=0)return msg;
+  var bullet="• "+label+": "+v.replace(/\n/g,"\n  ");
+  return insertSectionBullet(msg,heading,bullet)}
+/* Quando o campo do território muda, a mensagem salva/campo de edição
+   acompanha: troca o texto antigo pelo novo, tira a linha se o campo
+   foi apagado, ou acrescenta o item se ainda não estava. Se a
+   mensagem usa a variável, ela já resolve sozinha — não mexe. */
+function syncTerritoryFieldInText(text,oldVal,newVal,heading,label,varNames){
+  var out=String(text||"");
+  var hasVar=(varNames||[]).some(function(v){return out.indexOf("{"+v+"}")>=0});
+  if(hasVar)return out;
+  var oldT=String(oldVal||"").trim(),newT=String(newVal||"").trim();
+  var oldC=cleanObsText(oldT),newC=cleanObsText(newT);
+  if(oldT&&out.indexOf(oldT)>=0||oldC&&out.indexOf(oldC)>=0){
+    if(newT){
+      out=replaceAllLiteral(out,oldT,newT);
+      if(oldC!==oldT)out=replaceAllLiteral(out,oldC,newC);
+      return out}
+    var drop=oldT&&out.indexOf(oldT)>=0?oldT:oldC;
+    out=out.split("\n").filter(function(line){
+      return line.indexOf(drop)<0}).join("\n");
+    return cleanupMessageSections(out)}
+  if(newC&&out.indexOf(newC)<0)
+    out=ensureLabeledBullet(out,heading,label,newC);
+  return out}
+function syncSavedMessageTerritoryFields(t,oldDoNot,oldFixed){
+  if(!t||!String(t.savedMessage||"").trim())return;
+  var txt=t.savedMessage;
+  txt=syncTerritoryFieldInText(txt,oldDoNot,t.doNotVisit,"Detalhe","ATENÇÃO",
+    ["nao_visitar","naoVisitar"]);
+  txt=syncTerritoryFieldInText(txt,oldFixed,t.fixedObservations,"Observações",
+    "Observação fixa deste território",
+    ["observacao_territorio","observacoes_territorio","observacao_fixa"]);
+  t.savedMessage=txt}
+/* Mensagem salva do território: o texto dele fica como ele deixou;
+   só os dados que mudam (irmão designado e datas) são atualizados
+   quando aparecem escritos no texto. Variáveis {nome}, {prazo} etc.
+   que ele manteve são resolvidas na hora do envio. */
+function refreshSavedMessageData(text,meta,t,p,a){
+  var out=String(text||"");
+  if(!meta)return out;
+  var full=(p&&p.name)||(a?pubNameOf(a):"");
+  if(full==="—")full="";
+  if(meta.publisherName&&full)
+    out=replaceAllLiteral(out,meta.publisherName,full);
+  var oldFirst=String(meta.publisherName||"").trim().split(/\s+/)[0]||"";
+  var newFirst=String(full||"").trim().split(/\s+/)[0]||"";
+  if(oldFirst&&newFirst&&oldFirst!==newFirst)
+    out=out.replace(new RegExp("\\b"+escapeRegExp(oldFirst)+"\\b","g"),newFirst);
+  if(meta.assignedDate&&a&&a.assignedDate)
+    out=replaceAllLiteral(out,fmt(meta.assignedDate),fmt(a.assignedDate));
+  if(meta.dueDate&&a&&a.dueDate)
+    out=replaceAllLiteral(out,fmt(meta.dueDate),fmt(a.dueDate));
+  if(meta.locality&&t&&t.locality)
+    out=replaceAllLiteral(out,meta.locality,t.locality);
+  if(meta.number&&t&&t.number&&meta.number!==t.number)
+    out=replaceAllLiteral(out,"nº "+meta.number,"nº "+t.number);
+  return out}
+function savedMessageMeta(t,p,a){
+  return {publisherName:(p&&p.name)||(a?pubNameOf(a):""),
+    assignedDate:a?a.assignedDate:null,dueDate:a?a.dueDate:null,
+    number:t?t.number:"",locality:t?(t.locality||""):""}}
+/* Salvar como modelo padrão: o texto editado vira modelo, com nome,
+   território e datas trocados de volta pelas variáveis, para o
+   próximo irmão/território não receber os dados deste envio. */
+function templateFromEditedMessage(text,t,p,a){
+  var out=cleanTemplateBody(text);
+  var info=t&&t.id?lastReturnInfo(t.id):null;
+  var ultima=info?ultimaObservacaoTexto(info):"";
+  if(ultima)out=replaceAllLiteral(out,ultima,"{ultima_observacao}");
+  var motiv=mensagemObservacaoTexto().trim();
+  if(motiv)out=replaceAllLiteral(out,motiv,"{observacao}");
+  var fx=territoryFixedObs(t);
+  if(fx)out=replaceAllLiteral(out,fx,"{observacao_territorio}");
+  var dn=territoryDoNotVisit(t);
+  if(dn)out=replaceAllLiteral(out,dn,"{nao_visitar}");
+  var full=(p&&p.name)||(a?pubNameOf(a):"");
+  if(full&&full!=="—")out=replaceAllLiteral(out,full,"{nome_completo}");
+  if(a&&a.assignedDate)out=replaceAllLiteral(out,fmt(a.assignedDate),"{data_designacao}");
+  if(a&&a.dueDate)out=replaceAllLiteral(out,fmt(a.dueDate),"{prazo}");
+  if(t&&t.locality)out=replaceAllLiteral(out,t.locality,"{localidade}");
+  if(t){
+    out=out.replace(new RegExp("(•[ \\t]*)"+escapeRegExp(territoryTypeLabel(t))
+      +"([ \\t]*)$","gm"),"$1{tipo}$2");
+    out=replaceAllLiteral(out,"nº "+t.number,"nº {territorio}");
+    out=replaceAllLiteral(out,"Número: "+t.number,"Número: {territorio}");}
+  var first=String(full||"").trim().split(/\s+/)[0]||"";
+  if(first&&first!==full)
+    out=out.replace(new RegExp("\\b"+escapeRegExp(first)+"\\b","g"),"{nome}");
+  return cleanTemplateBody(out)}
 function mapSrc(t){return t.mapData||t.mapAsset}
 function sortedTerr(){return state.territories.slice().sort(function(a,b){
   return parseFloat(a.number)-parseFloat(b.number)||a.number.localeCompare(b.number)})}
@@ -804,7 +997,13 @@ function terrCard(t){
   +(a?'<p style="margin:6px 0">Com <b>'+esc(pubNameOf(a))+'</b> desde '+fmt(a.assignedDate)
       +'<br>Devolver até <b>'+fmt(a.dueDate)+'</b>'+(a.kind==="grupo"?" · grupo":"")+'</p>'
     :'<p style="margin:6px 0">Livre para designar.</p>')
-  +(t.doNotVisit?'<p class="donot" style="margin:6px 0">Não visitar: '+esc(semChaves(t.doNotVisit))+'</p>':"")
+  +(territoryDoNotVisit(t)?'<p class="donot" style="margin:6px 0">Não visitar neste território: '+esc(territoryDoNotVisit(t))+'</p>':"")
+  +(territoryFixedObs(t)?'<div class="fixedobsmini"><b>Observações fixas deste território:</b> '
+      +esc(territoryFixedObs(t))+'</div>':"")
+  +(a&&designationObs(a)?'<div class="designobsmini"><b>Observação desta designação:</b> '
+      +esc(designationObs(a))+'</div>':"")
+  +(String(t.savedMessage||"").trim()
+      ?'<p class="dim" style="margin:6px 0">Mensagem própria deste território salva ✓</p>':"")
   +(info?'<div class="lastobsmini"><b>Observação da última cobertura'
       +(info.partial?" (parcial)":"")+':</b> '
       +esc(semChaves(info.obs||info.keepNotes
@@ -941,7 +1140,8 @@ function s12Html(t,forPrint){
      +'<p class="maphint">Toque no mapa para trocar a imagem.</p>')
   +'<div class="foot"><div><b>'+esc(t.name)+'</b></div>'
   +'<div>Última data concluída: <b>'+fmt(last)+'</b></div>'
-  +(t.doNotVisit?'<div class="donot">Não visitar: '+esc(semChaves(t.doNotVisit))+'</div>':"")
+  +(territoryDoNotVisit(t)?'<div class="donot">Não visitar neste território: '+esc(territoryDoNotVisit(t))+'</div>':"")
+  +(territoryFixedObs(t)?'<div><b>Observações fixas deste território:</b> '+esc(territoryFixedObs(t))+'</div>':"")
   +(t.doVisit?'<div><b>Visitar:</b> '+esc(semChaves(t.doVisit))+'</div>':"")
   +(t.notes?'<div style="margin-top:6px">'+esc(t.notes)+'</div>':"")
   +'</div></div>'}
@@ -954,6 +1154,36 @@ function viewTerritory(v,t){
   +'<h2 class="sec">Território '+esc(t.number)+' '+pill(t)+'</h2>'
   +s12Html(t,false)
   +lastReturnObsHtml(t,"detalhe")
+  +(a?designationObsHtml(a):"")
+  +'<section class="card"><h3 style="margin:0 0 6px">Não visitar e observações deste território</h3>'
+  +'<p style="margin:4px 0">Estes campos são <b>só do território '+esc(t.number)+'</b> — cada território tem as suas casas e quadras que não pode bater. '
+  +'O que você salvar aqui fica guardado neste território, sincroniza para o outro aparelho e vai automaticamente na mensagem e na imagem única dele. '
+  +'Se um campo ficar vazio, aquela parte não aparece.</p>'
+  +field("Não visitar neste território",area("terr-donot",t.doNotVisit,2),
+    "Ex.: no território 13, “Não bater na casa nº 800”; no 01, “Não bater na quadra 11”. Escreva do seu jeito, só para este território.")
+  +field("Observações fixas deste território",area("terr-fixedobs",t.fixedObservations,3),
+    "Observações que valem sempre para este território, em toda designação. Vão na seção Observações da mensagem e em destaque na imagem.")
+  +'<p class="tplstatus" id="terr-fields-status" role="status"></p>'
+  +'<button type="button" class="btn primary block" id="terr-fields-save">Salvar não-visitar e observações do território '+esc(t.number)+'</button></section>'
+  +'<section class="card"><h3 style="margin:0 0 6px">Mensagem deste território</h3>'
+  +(String(t.savedMessage||"").trim()
+    ?'<p style="margin:4px 0">Este território já tem a <b>sua própria mensagem salva</b> ✓ '
+      +'É ela que abre na janela de envio — não é uma mensagem genérica. '
+      +'Só o irmão designado e as datas são atualizados; o texto que você escreveu fica.</p>'
+      +'<div class="savedmsg">'+esc(t.savedMessage)+'</div>'
+      +(/\{\w+\}/.test(t.savedMessage)
+        ?'<p class="dim">As variáveis entre chaves (ex.: {nome}, {prazo}) são preenchidas sozinhas na hora do envio.</p>':"")
+      +'<div class="btnrow">'
+      +(a?'<button type="button" class="btn primary" id="terr-msg-edit">Editar / enviar a mensagem deste território</button>':"")
+      +'<button type="button" class="btn" id="terr-msg-model">Voltar ao modelo</button></div>'
+      +(a?"":'<p class="dim">Para editar a mensagem, designe o território e abra o envio — o campo abre com a mensagem salva dele.</p>')
+    :'<p style="margin:4px 0">Este território ainda <b>não tem mensagem própria</b>. '
+      +'Ao abrir o envio, o campo vem pré-preenchido a partir do modelo, já com o número, a localidade e o não-visitar dele — '
+      +'só como ponto de partida. Edite do seu jeito e toque em <b>Salvar mensagem deste território</b>: '
+      +'a partir daí, aquela é a mensagem deste território.</p>'
+      +(a?'<button type="button" class="btn primary block" id="terr-msg-edit">Editar / enviar a mensagem deste território</button>'
+        :'<p class="dim">Designe o território para editar e salvar a mensagem dele na janela de envio.</p>'))
+  +'</section>'
   +'<section class="card"><h3 style="margin:0 0 6px">Link direto deste território</h3>'
   +'<p style="margin:4px 0">Este é o link do <b>território '+esc(t.number)+'</b> — quem abrir cai direto neste cartão, com o mapa, o prazo e os “não visitar”. Ele <b>não vai dentro da mensagem</b> do WhatsApp; fica aqui só para você copiar e mandar separado, se quiser.</p>'
   +'<button type="button" class="btn primary block copylink" id="copylink">Copiar link deste território</button>'
@@ -968,7 +1198,7 @@ function viewTerritory(v,t){
     +'<p class="dim">Território bloqueado enquanto estiver em uso — só pode ser designado de novo depois da devolução.</p>'
     +'<button type="button" class="btn returnbtn block" id="returnbtn">Devolver território '+esc(t.number)+' — registrar devolução</button>'
     +'<p class="returnhint">O irmão terminou de trabalhar o território? Toque no botão acima.</p>'
-    +'<p style="margin:16px 0 10px"><b>Um toque só: vai UMA imagem única</b>, com o cartão do território e a mensagem escrita dentro da própria imagem. A mensagem vai <b>sem link</b>, só com o texto do modelo (Mensagem carinhosa ou Mensagem curta) do jeito que você editar.</p>'
+    +'<p style="margin:16px 0 10px"><b>Um toque só: vai UMA imagem única</b>, com o cartão do território e a mensagem escrita dentro da própria imagem. A mensagem vai <b>sem link</b>, com o texto da <b>mensagem deste território</b> do jeito que você editar e salvar — junto com o não-visitar e as observações dele.</p>'
     +'<button type="button" class="btn whats block copylink" id="waimg">Enviar imagem única pelo WhatsApp</button>'
     +'</section>';
   }else{
@@ -991,6 +1221,34 @@ function viewTerritory(v,t){
     :'<p class="dim">Nenhuma designação registrada ainda.</p>')
   +'</section>';
   v.innerHTML=html;wireBack();
+  var terrFieldsStatus=$("#terr-fields-status");
+  ["terr-donot","terr-fixedobs"].forEach(function(id){
+    var el=document.getElementById(id);
+    if(el)el.addEventListener("input",function(){
+      if(terrFieldsStatus){
+        terrFieldsStatus.textContent="Alterações ainda não salvas — toque em Salvar para guardar neste território.";
+        terrFieldsStatus.className="tplstatus warn"}})});
+  $("#terr-fields-save").onclick=function(){
+    var oldDoNot=t.doNotVisit,oldFixed=t.fixedObservations;
+    t.doNotVisit=cleanObsText(val("terr-donot"));
+    t.fixedObservations=cleanObsText(val("terr-fixedobs"));
+    syncSavedMessageTerritoryFields(t,oldDoNot,oldFixed);
+    save();render();
+    showNotice("Não-visitar e observações do território "+t.number
+      +" salvos ✓ Eles vão automaticamente na mensagem e na imagem única dele.")};
+  var tme=$("#terr-msg-edit");
+  if(tme&&a)tme.onclick=function(){whatsModal(t,a,"imagem")};
+  var tmm=$("#terr-msg-model");
+  if(tmm)tmm.onclick=function(){
+    confirmModal("Voltar ao modelo?",
+      "A mensagem própria salva do território "+t.number
+      +" será apagada. No próximo envio, o campo recomeça a partir do modelo, "
+      +"já com o número, a localidade e o não-visitar dele. "
+      +"O não-visitar e as observações fixas do território continuam salvos.",
+      "Voltar ao modelo",function(){
+        t.savedMessage="";t.savedMessageMeta=null;save();render();
+        showNotice("Mensagem própria do território "+t.number
+          +" apagada. O próximo envio recomeça do modelo.")})};
   $("#copylink").onclick=function(){copyTerritoryLink(t)};
   $("#mapbtn").onclick=function(){pickMapImage(t)};
   var ab=$("#assignbtn");if(ab)ab.onclick=function(){assignForm(t)};
@@ -1049,6 +1307,7 @@ function assignForm(t){
   var camps=state.campaigns;
   openModal("Designar território "+t.number,
     lastReturnObsHtml(t,"designar")
+    +territoryFieldsHtml(t)
     +field("Publicador que vai comandar o território",
       '<select id="f-pub">'+state.publishers.slice()
         .sort(function(a,b){return a.name.localeCompare(b.name,"pt-BR")})
@@ -1071,7 +1330,7 @@ function assignForm(t){
       publisherName:(pubById(val("f-pub"))||{}).name||"",kind:val("f-kind"),
       assignedDate:val("f-date")||td,dueDate:val("f-due")||addMonths(td,months),
       returnedDate:null,returnKind:null,returnNotes:"",keepNotes:"",
-      campaignId:val("f-camp")||null,notes:val("f-notes")};
+      campaignId:val("f-camp")||null,notes:val("f-notes"),sendObservation:""};
     var infoAntes=lastReturnInfo(t.id);
     state.assignments.push(a);save();closeModal();selTerr=t.id;render();
     var p=pubById(a.publisherId);
@@ -1149,7 +1408,7 @@ function returnForm(t,a){
       publisherName:nome,
       kind:a.kind,assignedDate:rdate,dueDate:addMonths(rdate,months),returnedDate:null,
       returnKind:null,returnNotes:"",keepNotes:"",
-      campaignId:a.campaignId,notes:"Nova cobertura"})}
+      campaignId:a.campaignId,notes:"Nova cobertura",sendObservation:""})}
     save();closeModal();render();
     showNotice("Território "+t.number+" devolvido por "+nome+" em "+fmt(rdate)
       +" ("+(a.returnKind==="completo"?"completo":"parcial")+"), registrado no S-13. "
@@ -1165,7 +1424,8 @@ function returnForm(t,a){
           :"")))};
 }
 function territoryForm(t){
-  var isNew=!t;t=t||{number:"",name:"",locality:"",type:"residencial",notes:"",doNotVisit:"",doVisit:""};
+  var isNew=!t;t=t||{number:"",name:"",locality:"",type:"residencial",notes:"",doNotVisit:"",
+    fixedObservations:"",savedMessage:"",savedMessageMeta:null,doVisit:""};
   openModal(isNew?"Novo território":"Editar território "+t.number,
     field("Número",txt("f-num",t.number,"Ex.: 21"))
     +field("Nome / limites",txt("f-name",t.name,"Ex.: Jardim América — Av 50A a Av 56A"))
@@ -1177,7 +1437,10 @@ function territoryForm(t){
         .map(function(o){return '<option value="'+o+'"></option>'}).join("")
       +'</datalist>',
       "Escolha uma opção ou escreva outro tipo. Vai na mensagem do WhatsApp, na variável {tipo}.")
-    +field("Não visitar",area("f-donot",t.doNotVisit,2),"Endereços/quadras que pediram para não visitar. Vai na mensagem e na imagem.")
+    +field("Não visitar neste território",area("f-donot",t.doNotVisit,2),
+      "Casas/quadras deste território que pediram para não visitar (ex.: “Não bater na casa nº 800”). Fica salvo só neste território e vai na mensagem e na imagem dele.")
+    +field("Observações fixas deste território",area("f-fixedobs",t.fixedObservations,3),
+      "Observações que valem sempre para este território. Vão na seção Observações da mensagem e em destaque na imagem.")
     +field("Visitar",area("f-dovisit",t.doVisit,2),"Quem pediu visita.")
     +field("Observações / limites do cartão",area("f-notes",t.notes,3))
     +'<button type="button" class="btn primary block" id="f-save">Salvar território</button>'
@@ -1186,9 +1449,13 @@ function territoryForm(t){
     var num=val("f-num");if(!num){showError("Informe o número do território.");return}
     var dup=state.territories.find(function(x){return x.number===num&&x!==t});
     if(dup){showError("Já existe um território número "+num+".");return}
+    var oldDoNot=t.doNotVisit,oldFixed=t.fixedObservations;
     t.number=num;t.name=val("f-name");t.locality=val("f-loc");
     t.type=val("f-type")||"Residencial";
-    t.doNotVisit=val("f-donot");t.doVisit=val("f-dovisit");t.notes=val("f-notes");
+    t.doNotVisit=cleanObsText(val("f-donot"));
+    t.fixedObservations=cleanObsText(val("f-fixedobs"));
+    t.doVisit=val("f-dovisit");t.notes=val("f-notes");
+    syncSavedMessageTerritoryFields(t,oldDoNot,oldFixed);
     if(isNew){t.id=uid();t.mapAsset="assets/cartao-01.jpg";t.mapData=null;
       state.territories.push(t);selTerr=t.id}
     save();closeModal();render();showNotice("Território "+num+" salvo.")};
@@ -1484,20 +1751,22 @@ function fillTemplate(body,t,p,a){
     .split("{naoVisitar}").join(semChaves(t.doNotVisit||"nenhum endereço registrado"))
     .split("{ultima_observacao}").join(semChaves(obsTxt))
     .split("{observacao_ultima_cobertura}").join(semChaves(obsTxt))
+    .split("{observacao_territorio}").join(territoryFixedObs(t))
+    .split("{observacoes_territorio}").join(territoryFixedObs(t))
+    .split("{observacao_fixa}").join(territoryFixedObs(t))
     .split("{observacao}").join(semChaves(mensagemObservacaoTexto()))
     .split("{link}").join(""));
 }
-/* A mensagem final é o modelo editado, com as variáveis preenchidas e
-   SEM link nenhum. É este texto — e só ele — que a prévia mostra e que
-   o envio manda, nos dois caminhos (compartilhar e wa.me).
-   Regras do modelo da foto:
-   - sem "não visitar" registrado, a seção Detalhe some inteira;
+/* Mensagem a partir do modelo (ponto de partida de um território
+   sem mensagem própria), com as variáveis preenchidas e SEM link.
+   Regras:
+   - o "não visitar" é o DAQUELE território; vazio, a seção Detalhe some;
+   - as observações fixas daquele território entram na seção
+     Observações (variável {observacao_territorio} ou acrescentadas);
+     vazias, a linha some;
    - sem texto motivacional, a linha "• {observacao}" some;
-   - a observação da última cobertura (ex.: devolução parcial) entra
-     como um item a mais na seção Observações, logo depois da linha
-     do {observacao} — e só quando existe. Num modelo sem a variável
-     {ultima_observacao} e sem seção Observações, ela é acrescentada
-     ao final. Ela sempre vai para o próximo irmão, e a prévia mostra. */
+   - a observação da última cobertura entra na seção Observações,
+     só quando existe, mesmo num modelo sem a variável. */
 function messageFromTemplate(body,t,p,a){
   var raw=cleanTemplateBody(body);
   var info=t&&t.id?lastReturnInfo(t.id):null;
@@ -1506,6 +1775,11 @@ function messageFromTemplate(body,t,p,a){
     raw=raw.replace(/(^|\n)Detalhe:[ \t]*\n[^\n]*\{nao_visitar\}[^\n]*(\n|$)/g,"$1");
   if(!mensagemObservacaoTexto().trim())
     raw=raw.replace(/(^|\n)•[ \t]*\{observacao\}[ \t]*(\n|$)/g,"$1");
+  if(!territoryFixedObs(t))
+    raw=raw.replace(/(^|\n)[^\n]*\{(?:observacao_territorio|observacoes_territorio|observacao_fixa)\}[^\n]*(\n|$)/g,"$1");
+  else if(!/\{(?:observacao_territorio|observacoes_territorio|observacao_fixa)\}/i.test(raw))
+    raw=insertSectionBullet(raw,"Observações",
+      "• Observação fixa deste território: {observacao_territorio}");
   if(!(a&&a.assignedDate))
     raw=raw.replace(/(^|\n)•[ \t]*\{data_designacao\}[ \t]*(\n|$)/g,"$1");
   if(obsTxt&&!/\{(?:ultima_observacao|observacao_ultima_cobertura)\}/i.test(raw)){
@@ -1518,11 +1792,56 @@ function messageFromTemplate(body,t,p,a){
       raw=raw+"\n\nObservação da última cobertura: {ultima_observacao}";
   }
   var msg=cleanTemplateBody(fillTemplate(raw,t,p,a));
-  /* nada de item vazio nem título de seção sem conteúdo sobrando */
-  msg=msg.replace(/(^|\n)•[ \t]*(\n|$)/g,"$1")
-    .replace(/(^|\n)(Detalhe|Observações|Designação|Território):[ \t]*\n(?=\n|$)/g,"$1");
-  return cleanTemplateBody(semChaves(msg));
+  return cleanupMessageSections(semChaves(msg));
 }
+/* Mensagem editável deste território/designação: o texto do campo é
+   o texto que vai. Se ele manteve variáveis {nome}, {prazo},
+   {nao_visitar}, {observacao_territorio} etc., elas são resolvidas
+   com os dados atuais; texto livre vai como está. Sem chaves, sem link. */
+function resolveEditedMessage(text,t,p,a){
+  var first=((p&&p.name)||"").trim().split(/\s+/)[0]||"";
+  var info=t&&t.id?lastReturnInfo(t.id):null;
+  var ultima=info?ultimaObservacaoTexto(info):"";
+  var out=cleanTemplateBody(text);
+  if(!ultima)out=stripUltimaObsPlaceholder(out);
+  out=out
+    .split("{nome_completo}").join(semChaves((p&&p.name)||""))
+    .split("{nome}").join(semChaves(first))
+    .split("{territorio}").join(semChaves(t?t.number:""))
+    .split("{localidade}").join(semChaves(t?(t.locality||""):""))
+    .split("{tipo}").join(semChaves(territoryTypeLabel(t)))
+    .split("{data_designacao}").join(a&&a.assignedDate?fmt(a.assignedDate):"")
+    .split("{prazo}").join(a&&a.dueDate?fmt(a.dueDate):"")
+    .split("{nao_visitar}").join(territoryDoNotVisit(t))
+    .split("{naoVisitar}").join(territoryDoNotVisit(t))
+    .split("{observacao_territorio}").join(territoryFixedObs(t))
+    .split("{observacoes_territorio}").join(territoryFixedObs(t))
+    .split("{observacao_fixa}").join(territoryFixedObs(t))
+    .split("{ultima_observacao}").join(semChaves(ultima))
+    .split("{observacao_ultima_cobertura}").join(semChaves(ultima))
+    .split("{observacao}").join(semChaves(mensagemObservacaoTexto()))
+    .split("{link}").join("")
+    .replace(/\{\w+\}/g,"");
+  return cleanupMessageSections(semChaves(out))}
+/* Texto final do envio: a mensagem do campo, garantindo que o
+   não-visitar e as observações fixas DAQUELE território, a
+   observação da última cobertura e a observação desta designação
+   (em destaque, no topo da seção Observações) estejam nela — sem
+   duplicar o que já estiver escrito. effT/effA trazem os valores
+   atuais dos campos da janela, mesmo antes de salvar. */
+function finalMessageFromEdited(text,effT,p,effA){
+  var msg=resolveEditedMessage(text,effT,p,effA);
+  msg=ensureLabeledBullet(msg,"Detalhe","ATENÇÃO",territoryDoNotVisit(effT));
+  var info=effT&&effT.id?lastReturnInfo(effT.id):null;
+  var ultima=info?ultimaObservacaoTexto(info):"";
+  if(ultima&&msg.indexOf(ultima)<0)
+    msg=insertSectionBullet(msg,"Observações",
+      "• Observação da última cobertura: "+ultima);
+  msg=ensureLabeledBullet(msg,"Observações",
+    "Observação fixa deste território",territoryFixedObs(effT));
+  msg=ensureLabeledBullet(msg,"Observações",
+    "Observação desta designação",designationObs(effA));
+  return cleanupMessageSections(semChaves(msg))}
 function defaultMessage(t,p,a){
   return messageFromTemplate(state.templates.length?state.templates[0].body:
     defaultTemplates()[0].body,t,p,a);
@@ -1558,25 +1877,73 @@ function whatsModal(t,a,mode){
   var p=pubById(a.publisherId)||{name:a.publisherName||"",phone:""};
   if(!state.templates.length)state.templates=defaultTemplates();
   var first=state.templates[0];
+  var hasSaved=!!String(t.savedMessage||"").trim();
+  /* Campo da mensagem: se o território já tem mensagem própria salva,
+     abre com ela (atualizando só irmão/datas e os campos do
+     território). Se não tem, vem pré-preenchido do modelo, já com
+     número, localidade e não-visitar daquele território — só como
+     ponto de partida para editar e salvar. */
+  var initialMsg;
+  if(hasSaved){
+    initialMsg=refreshSavedMessageData(t.savedMessage,t.savedMessageMeta,t,p,a);
+    initialMsg=syncTerritoryFieldInText(initialMsg,"",t.doNotVisit,
+      "Detalhe","ATENÇÃO",["nao_visitar","naoVisitar"]);
+    initialMsg=syncTerritoryFieldInText(initialMsg,"",t.fixedObservations,
+      "Observações","Observação fixa deste território",
+      ["observacao_territorio","observacoes_territorio","observacao_fixa"]);
+  }else{
+    initialMsg=messageFromTemplate(first.body,t,p,a);
+  }
   openModal("Enviar imagem única",
     '<p>Território <b>'+esc(t.number)+'</b> para <b>'+esc(p.name)+'</b>, devolver até <b>'+fmt(a.dueDate)+'</b>.</p>'
     +lastReturnObsHtml(t,"envio")
-    +field("Modelo de mensagem",
+    +field("Modelo de mensagem (ponto de partida)",
       '<select id="w-tpl">'+state.templates.map(function(x,i){
         return '<option value="'+x.id+'"'+(i===0?" selected":"")+'>'+esc(x.name)+'</option>'}).join("")
-      +'</select>',"Escolha a Mensagem carinhosa, a Mensagem curta ou outro modelo salvo.")
-    +field("Texto do modelo (pode editar aqui mesmo)",area("w-body",first.body,12),
-      "Variáveis preenchidas sozinhas: {nome} {nome_completo} {territorio} {localidade} {tipo} {data_designacao} {prazo} {nao_visitar} {observacao} {ultima_observacao}. Sem “não visitar”, a seção Detalhe some; a observação da última cobertura entra na seção Observações só quando existe. A mensagem não leva link — ela vai escrita dentro da imagem única, abaixo do cartão.")
-    +'<div class="btnrow"><button type="button" class="btn primary" id="w-save-tpl">Salvar este modelo</button>'
+      +'</select>',"O modelo só serve para começar. A mensagem que vale é a do campo abaixo, editada para este território.")
+    +'<p class="tplstatus '+(hasSaved?"ok":"warn")+'" id="w-saved-status" role="status">'
+    +(hasSaved
+      ?"Este território já tem a sua própria mensagem salva ✓ É ela que está no campo abaixo."
+      :"Este território ainda não tem mensagem própria. O campo abaixo veio do modelo, já com os dados dele — edite e toque em “Salvar mensagem deste território”.")
+    +'</p>'
+    +field("Mensagem deste território (editável)",
+      '<textarea id="w-body" class="bigmsg" rows="14">'+esc(initialMsg)+'</textarea>',
+      "Edite livremente para ESTE território: apague, acrescente observações, deixe do seu jeito. "
+      +"A prévia da imagem única se atualiza ao digitar, e a imagem enviada contém exatamente este texto "
+      +"(mais o não-visitar, as observações do território e a observação desta designação, dos campos abaixo). "
+      +"Se mantiver variáveis como {nome}, {prazo}, {nao_visitar} ou {observacao_territorio}, elas são preenchidas sozinhas no envio. Sem link.")
+    +'<div class="btnrow"><button type="button" class="btn primary" id="w-save-terr-msg">Salvar mensagem deste território</button>'
+    +'<button type="button" class="btn" id="w-back-model">Voltar ao modelo</button></div>'
+    +'<div class="btnrow"><button type="button" class="btn" id="w-save-model">Salvar como modelo padrão</button>'
     +'<button type="button" class="btn" id="w-copy">Copiar a mensagem</button></div>'
+    +'<p class="dim" style="margin:4px 0">“Salvar mensagem deste território” guarda o texto só neste território. '
+    +'“Voltar ao modelo” apaga a mensagem própria salva e recomeça do modelo. '
+    +'“Salvar como modelo padrão” grava o texto editado como modelo para os próximos territórios — só grava se você tocar nele.</p>'
     +'<p class="tplstatus" id="w-status" role="status"></p>'
-    +'<p style="margin:10px 0 6px"><b>Prévia — é exatamente esta imagem única que vai ser enviada</b> '
+    +'<section class="terrfields"><h3>Não visitar e observações deste território</h3>'
+    +'<p>Estes campos são <b>só do território '+esc(t.number)+'</b> (ex.: no 13, a casa nº 800; no 01, a quadra 11). '
+    +'Editar aqui e salvar guarda no território, sincroniza e já entra na mensagem e na imagem dele. Campo vazio não aparece.</p>'
+    +field("Não visitar neste território",area("w-donot",t.doNotVisit,2),
+      "Casas/quadras deste território que não pode bater. Escreva do seu jeito.")
+    +field("Observações fixas deste território",area("w-fixedobs",t.fixedObservations,3),
+      "Observações que valem sempre para este território, em toda designação.")
+    +'<button type="button" class="btn primary block" id="w-save-terr-fields">Salvar não-visitar e observações deste território</button>'
+    +'<p class="tplstatus" id="w-terr-status" role="status"></p></section>'
+    +'<section class="terrfields"><h3>Observação desta designação</h3>'
+    +'<p>Observação só para <b>esta designação</b>, para o irmão '+esc(p.name)+'. '
+    +'Quando preenchida, entra em destaque na seção Observações da imagem, fica salva nesta designação '
+    +'e aparece no cartão do território enquanto ele estiver designado.</p>'
+    +field("Observação desta designação (opcional)",area("w-design-obs",a.sendObservation,3),
+      "Ex.: começar pela quadra 2; a casa da esquina pediu para voltar no sábado…")
+    +'<button type="button" class="btn primary block" id="w-save-design-obs">Salvar observação desta designação</button>'
+    +'<p class="tplstatus" id="w-design-status" role="status"></p></section>'
+    +'<p style="margin:14px 0 6px"><b>Prévia — é exatamente esta imagem única que vai ser enviada</b> '
     +'<span class="dim">(cartão do território + mensagem escrita na mesma imagem, sem link)</span></p>'
     +'<img class="sendpreview" id="w-img-preview" hidden alt="Prévia da imagem única do território '
     +esc(t.number)+' com o cartão e a mensagem">'
     +'<p class="dim" id="w-img-status" role="status">Gerando a imagem única…</p>'
     +'<details class="msgdetails"><summary>Ver a mensagem em texto</summary>'
-    +'<div class="msgpreview" id="w-preview">'+esc(messageFromTemplate(first.body,t,p,a))+'</div></details>'
+    +'<div class="msgpreview" id="w-preview"></div></details>'
     +field("Saudação da imagem",txt("w-greeting",cardGreetingTemplate(),"Ex.: Olá, {nome}! Tudo bem?"),
       "Esta saudação aparece na imagem do cartão, logo acima das informações do território. Use {nome} para o primeiro nome do irmão. O que estiver neste campo é o que aparece na imagem — sem link. Se deixar vazio, nenhuma saudação aparece.")
     +'<p style="margin:-4px 0 14px"><b>Na imagem vai aparecer:</b> '
@@ -1597,28 +1964,134 @@ function whatsModal(t,a,mode){
     +'<button type="button" class="btn block" id="w-send-img">Enviar só a imagem do cartão</button>'
     +'<button type="button" class="btn block" id="w-dlimg">Baixar só a imagem do cartão</button>'
     +'</details></section>'
-    +'<p class="dim">Ao tocar em enviar, o modelo editado e a <b>saudação da imagem</b> são <b>salvos automaticamente</b> '
-    +'e o texto vai exatamente como está na prévia.</p>');
+    +'<p class="dim">Enviar usa o <b>texto atual</b> do campo da mensagem. '
+    +'Ela só fica guardada como mensagem deste território se você tocar em '
+    +'<b>“Salvar mensagem deste território”</b> — e só vira modelo padrão se tocar em '
+    +'<b>“Salvar como modelo padrão”</b>. O não-visitar, as observações e a saudação '
+    +'são salvos ao enviar.</p>');
   var bodyEl=$("#w-body"),prevEl=$("#w-preview"),statusEl=$("#w-status"),selEl=$("#w-tpl");
+  var savedStatusEl=$("#w-saved-status");
+  var donotEl=$("#w-donot"),fixedEl=$("#w-fixedobs"),terrStatusEl=$("#w-terr-status");
+  var designEl=$("#w-design-obs"),designStatusEl=$("#w-design-status");
   var greetingEl=$("#w-greeting"),greetingPrevEl=$("#w-greeting-preview");
+  var backArmed=false;
   function currentGreetingRaw(){return greetingEl?greetingEl.value:cardGreetingTemplate()}
   function refreshGreetingPreview(){
     var g=fillCardGreeting(currentGreetingRaw(),t,p,a);
     if(greetingPrevEl)greetingPrevEl.textContent=g||"(nenhuma saudação — campo vazio)"}
   function currentTpl(){return state.templates.find(function(x){return x.id===selEl.value})||state.templates[0]}
-  function currentMsg(){return messageFromTemplate(bodyEl.value,t,p,a)}
+  /* Valores atuais dos campos, mesmo antes de salvar: é com eles que
+     a prévia e a imagem são geradas. */
+  function effTerritory(){
+    var e={};for(var k in t)e[k]=t[k];
+    e.doNotVisit=donotEl.value;e.fixedObservations=fixedEl.value;return e}
+  function effAssignment(){
+    var e={};for(var k in a)e[k]=a[k];
+    e.sendObservation=designEl.value;return e}
+  function currentMsg(){
+    var base=bodyEl.value;
+    base=syncTerritoryFieldInText(base,t.doNotVisit,donotEl.value,
+      "Detalhe","ATENÇÃO",["nao_visitar","naoVisitar"]);
+    base=syncTerritoryFieldInText(base,t.fixedObservations,fixedEl.value,
+      "Observações","Observação fixa deste território",
+      ["observacao_territorio","observacoes_territorio","observacao_fixa"]);
+    return finalMessageFromEdited(base,effTerritory(),p,effAssignment())}
   function setStatus(txt,cls){statusEl.textContent=txt;statusEl.className="tplstatus "+(cls||"")}
+  function setTerrStatus(txt,cls){terrStatusEl.textContent=txt;
+    terrStatusEl.className="tplstatus "+(cls||"")}
+  function setDesignStatus(txt,cls){designStatusEl.textContent=txt;
+    designStatusEl.className="tplstatus "+(cls||"")}
+  function updateSavedStatus(){
+    hasSaved=!!String(t.savedMessage||"").trim();
+    savedStatusEl.textContent=hasSaved
+      ?"Este território já tem a sua própria mensagem salva ✓ É ela que abre aqui nos próximos envios."
+      :"Este território ainda não tem mensagem própria. Edite o campo e toque em “Salvar mensagem deste território”.";
+    savedStatusEl.className="tplstatus "+(hasSaved?"ok":"warn")}
   function refresh(){prevEl.textContent=currentMsg()}
-  bodyEl.addEventListener("input",function(){refresh();scheduleRegenerate();
-    setStatus("Você editou o modelo. Toque em “Salvar este modelo” — ou envie direto: ao enviar, eu salvo a edição e a imagem única sai com o texto da prévia.","warn")});
-  selEl.onchange=function(){var tpl=currentTpl();if(!tpl)return;
-    bodyEl.value=tpl.body;refresh();regenerateCard();
-    setStatus("Modelo “"+tpl.name+"” carregado. A prévia acima é o texto que vai.","ok")};
-  $("#w-save-tpl").onclick=function(){
-    if(!bodyEl.value.trim()){setStatus("Escreva o texto do modelo antes de salvar.","err");bodyEl.focus();return}
-    var tpl=saveTemplate(selEl.value,currentTpl().name,bodyEl.value);
-    bodyEl.value=tpl.body;refresh();regenerateCard();
-    setStatus("Modelo “"+tpl.name+"” salvo ✓ A prévia acima é exatamente a imagem única que vai ser enviada.","ok")};
+  refresh();
+  bodyEl.addEventListener("input",function(){backArmed=false;refresh();scheduleRegenerate();
+    setStatus("Você editou a mensagem deste território. A prévia já mostra o texto novo. "
+      +"Toque em “Salvar mensagem deste território” para guardar — ou envie direto, que o envio usa o texto atual do campo.","warn")});
+  selEl.onchange=function(){var tpl=currentTpl();if(!tpl)return;backArmed=false;
+    bodyEl.value=messageFromTemplate(tpl.body,effTerritory(),p,a);
+    refresh();regenerateCard();
+    setStatus("Modelo “"+tpl.name+"” carregado como ponto de partida, já com os dados deste território. "
+      +(hasSaved?"A mensagem própria salva dele continua guardada — só muda se você tocar em Salvar ou em Voltar ao modelo."
+        :"Edite e toque em “Salvar mensagem deste território” para ela virar a mensagem dele."),"ok")};
+  function saveTerritoryFields(){
+    var oldDoNot=t.doNotVisit,oldFixed=t.fixedObservations;
+    t.doNotVisit=cleanObsText(donotEl.value);
+    t.fixedObservations=cleanObsText(fixedEl.value);
+    donotEl.value=t.doNotVisit;fixedEl.value=t.fixedObservations;
+    syncSavedMessageTerritoryFields(t,oldDoNot,oldFixed);
+    var txt=syncTerritoryFieldInText(bodyEl.value,oldDoNot,t.doNotVisit,
+      "Detalhe","ATENÇÃO",["nao_visitar","naoVisitar"]);
+    txt=syncTerritoryFieldInText(txt,oldFixed,t.fixedObservations,
+      "Observações","Observação fixa deste território",
+      ["observacao_territorio","observacoes_territorio","observacao_fixa"]);
+    bodyEl.value=txt;
+    save();render();refresh()}
+  function saveDesignationObs(){
+    a.sendObservation=cleanObsText(designEl.value);
+    designEl.value=a.sendObservation;
+    save();render();refresh()}
+  $("#w-save-terr-fields").onclick=function(){
+    saveTerritoryFields();regenerateCard();
+    setTerrStatus("Não-visitar e observações do território "+t.number
+      +" salvos ✓ Eles já estão na mensagem e na imagem dele, e sincronizam para o outro aparelho.","ok")};
+  $("#w-save-design-obs").onclick=function(){
+    saveDesignationObs();regenerateCard();
+    setDesignStatus(a.sendObservation
+      ?"Observação desta designação salva ✓ Ela vai em destaque na imagem e aparece no cartão do território enquanto ele estiver designado."
+      :"Observação desta designação apagada ✓ Nada dela vai aparecer na imagem nem no cartão.","ok")};
+  [donotEl,fixedEl].forEach(function(el){
+    el.addEventListener("input",function(){refresh();scheduleRegenerate();
+      setTerrStatus("Você editou os campos deste território. A prévia já mostra o texto novo — "
+        +"toque em Salvar para guardar, ou envie direto que eu salvo ao enviar.","warn")})});
+  designEl.addEventListener("input",function(){refresh();scheduleRegenerate();
+    setDesignStatus("Você editou a observação desta designação. A prévia já mostra — "
+      +"toque em Salvar para guardar, ou envie direto que eu salvo ao enviar.","warn")});
+  $("#w-save-terr-msg").onclick=function(){
+    if(!bodyEl.value.trim()){
+      setStatus("Escreva a mensagem deste território antes de salvar.","err");
+      bodyEl.focus();return}
+    saveTerritoryFields();
+    t.savedMessage=cleanTemplateBody(bodyEl.value);
+    t.savedMessageMeta=savedMessageMeta(t,p,a);
+    bodyEl.value=t.savedMessage;
+    save();render();updateSavedStatus();refresh();regenerateCard();
+    setStatus("Mensagem do território "+t.number+" salva ✓ "
+      +"Daqui para frente, esta é a mensagem dele: fechar e reabrir, ela continua aqui, "
+      +"só atualizando o irmão designado e as datas.","ok")};
+  $("#w-back-model").onclick=function(){
+    if(hasSaved&&!backArmed){
+      backArmed=true;
+      setStatus("Voltar ao modelo apaga a mensagem própria salva do território "+t.number
+        +". Se é isso mesmo, toque de novo em “Voltar ao modelo”.","warn");
+      return}
+    backArmed=false;
+    t.savedMessage="";t.savedMessageMeta=null;save();render();
+    var tpl=currentTpl();
+    bodyEl.value=messageFromTemplate(tpl.body,effTerritory(),p,a);
+    updateSavedStatus();refresh();regenerateCard();
+    setStatus("Voltou ao modelo “"+tpl.name+"” ✓ A mensagem própria do território "
+      +t.number+" foi apagada e o campo recomeçou do modelo, já com os dados dele. "
+      +"O não-visitar e as observações fixas continuam salvos.","ok")};
+  $("#w-save-model").onclick=function(){
+    if(!bodyEl.value.trim()){
+      setStatus("Escreva a mensagem antes de salvar como modelo.","err");
+      bodyEl.focus();return}
+    var tpl=currentTpl();
+    var body=templateFromEditedMessage(bodyEl.value,effTerritory(),p,a);
+    saveTemplate(tpl.id,tpl.name,body);
+    /* vira o modelo padrão: passa a abrir primeiro nos próximos envios */
+    state.templates=[tpl].concat(state.templates.filter(function(x){return x.id!==tpl.id}));
+    save();
+    selEl.innerHTML=state.templates.map(function(x){
+      return '<option value="'+x.id+'"'+(x.id===tpl.id?" selected":"")+'>'+esc(x.name)+'</option>'}).join("");
+    setStatus("Modelo padrão salvo ✓ O texto editado virou o modelo “"+tpl.name
+      +"”, com nome, território e datas trocados pelas variáveis para o próximo irmão. "
+      +"A mensagem própria deste território não mudou.","ok")};
   $("#w-copy").onclick=function(){
     copyText(currentMsg(),
       function(){setStatus("Mensagem copiada ✓ É só colar onde quiser — sem link, do jeitinho da prévia.","ok")},
@@ -1626,15 +2099,15 @@ function whatsModal(t,a,mode){
   var stepEl=$("#w-step-status");
   function setStep(txt,cls){stepEl.textContent=txt;
     stepEl.className="stepstatus "+(cls||"")}
-  /* A imagem única (cartão + mensagem escrita dentro dela) já fica
-     gerada ao abrir a janela e a prévia mostra exatamente ela:
-     assim o toque no botão verde compartilha na hora, sem perder o
-     gesto. Editar o modelo ou a saudação gera a imagem de novo com
-     o texto atual dos campos, mesmo sem tocar em salvar. */
+  /* A imagem única já fica gerada ao abrir a janela e a prévia mostra
+     exatamente ela. Editar a mensagem, o não-visitar, as observações
+     ou a saudação gera a imagem de novo com o texto atual dos campos. */
   var cardBlob=null,cardKeyUsed=null,cardPromise=null,regenTimer=null;
   var imgPrevEl=$("#w-img-preview"),imgStatusEl=$("#w-img-status"),previewUrl=null;
   function cardKey(){
-    return cleanCardGreeting(currentGreetingRaw())+"\n---\n"+currentMsg()}
+    return cleanCardGreeting(currentGreetingRaw())+"\n---\n"+currentMsg()
+      +"\n---\n"+cleanObsText(donotEl.value)+"\n"+cleanObsText(fixedEl.value)
+      +"\n"+cleanObsText(designEl.value)}
   function showPreview(blob){
     if(!imgPrevEl)return;
     if(previewUrl)URL.revokeObjectURL(previewUrl);
@@ -1644,9 +2117,10 @@ function whatsModal(t,a,mode){
       "Imagem única pronta: cartão + mensagem juntos, do jeitinho que vai para o irmão."}
   function regenerateCard(){
     var raw=currentGreetingRaw(),msg=currentMsg(),key=cardKey();
+    var effT=effTerritory(),effA=effAssignment();
     cardKeyUsed=key;cardBlob=null;
     if(imgStatusEl)imgStatusEl.textContent="Gerando a imagem única…";
-    cardPromise=composeCardImage(t,a,raw,msg).then(function(blob){
+    cardPromise=composeCardImage(effT,effA,raw,msg).then(function(blob){
       if(cardKeyUsed===key){cardBlob=blob;showPreview(blob)}
       return blob}).catch(function(){
       if(cardKeyUsed===key&&imgStatusEl)imgStatusEl.textContent=
@@ -1666,41 +2140,44 @@ function whatsModal(t,a,mode){
     var pr=(cardPromise&&cardKeyUsed===key)?cardPromise:regenerateCard();
     pr.then(function(blob){
       if(blob&&cardKeyUsed===cardKey()){fn(blob);return}
-      composeCardImage(t,a,currentGreetingRaw(),currentMsg()).then(function(b2){
-        cardBlob=b2;cardKeyUsed=cardKey();showPreview(b2);fn(b2)}).catch(onErr)})}
-  /* Reserva discreta: só o cartão, sem a mensagem escrita. */
+      composeCardImage(effTerritory(),effAssignment(),currentGreetingRaw(),currentMsg())
+        .then(function(b2){
+          cardBlob=b2;cardKeyUsed=cardKey();showPreview(b2);fn(b2)}).catch(onErr)})}
+  /* Reserva discreta: só o cartão, sem a mensagem escrita — mas com o
+     não-visitar e as observações deste território na parte fixa. */
   function withCardOnlyBlob(fn,onErr){
-    composeCardImage(t,a,currentGreetingRaw()).then(fn).catch(onErr)}
-  /* Prepara o envio com o texto ATUAL do campo editável — mesmo sem
-     tocar em “Salvar este modelo”: a edição é salva automaticamente
-     aqui, e a mensagem dentro da imagem é o texto da prévia. */
+    composeCardImage(effTerritory(),effAssignment(),currentGreetingRaw()).then(fn).catch(onErr)}
+  /* Prepara o envio com o texto ATUAL dos campos. Salva o telefone, a
+     saudação, o não-visitar/observações do território e a observação
+     desta designação. A mensagem só fica guardada neste território ou
+     como modelo se ele tocou nos botões de salvar. */
   function prepareSend(){
     if(!bodyEl.value.trim()){
-      setStatus("Escreva o texto do modelo antes de enviar.","err");
-      setStep("Escreva o texto do modelo antes de enviar.","err");
+      setStatus("Escreva a mensagem deste território antes de enviar.","err");
+      setStep("Escreva a mensagem deste território antes de enviar.","err");
       bodyEl.focus();return null}
     var phone=val("w-phone");
     if(p.id&&phone&&phone!==p.phone)p.phone=phone;
-    var tpl=saveTemplate(selEl.value,currentTpl().name,bodyEl.value);
-    bodyEl.value=tpl.body;refresh();
+    saveTerritoryFields();
+    saveDesignationObs();
     if(greetingEl){greetingEl.value=saveCardGreeting(currentGreetingRaw());
       refreshGreetingPreview()}
+    refresh();
     return {phone:phone,msg:currentMsg()}}
-  /* Reserva: a mensagem em texto fica copiada neste aparelho. */
   function copyReserve(msg,okText,errText){
     copyText(msg,
       function(){setStep(okText,"ok")},
       function(){if(errText)setStep(errText,"warn")},true)}
   $("#w-dlimg").onclick=function(){
+    saveTerritoryFields();saveDesignationObs();
     if(greetingEl){greetingEl.value=saveCardGreeting(currentGreetingRaw());
       refreshGreetingPreview()}
     withCardOnlyBlob(function(blob){
       download("territorio-"+t.number+"-cartao.png",blob);
-      setStatus("Imagem só do cartão do território "+t.number+" baixada.","ok")},
+      setStatus("Imagem só do cartão do território "+t.number+" baixada, com o não-visitar e as observações dele.","ok")},
     function(){setStatus("Não consegui gerar a imagem do cartão.","err")})};
   /* Alternativa: só a mensagem (texto) — abre o WhatsApp com o texto
-     da prévia já escrito (wa.me com o número do irmão, ou sem número
-     para escolher o contato). */
+     da prévia já escrito. */
   $("#w-send-text").onclick=function(){
     var s=prepareSend();if(!s)return;
     copyReserve(s.msg,
@@ -1734,10 +2211,8 @@ function whatsModal(t,a,mode){
         "territorio-"+t.number+"-cartao.png")},
     function(){btn.disabled=false;
       setStep("Não consegui gerar a imagem do cartão. Tente de novo.","err")})};
-  /* Envio principal, num toque só (pedido de Camargo): UMA imagem
-     única com o cartão no topo e a mensagem completa escrita dentro
-     dela, compartilhada pelo sistema escolhendo o WhatsApp. Sem
-     texto separado — nada vai fora da imagem. */
+  /* Envio principal, num toque só: UMA imagem única com o cartão no
+     topo e a mensagem deste território escrita dentro dela. */
   $("#w-send-both").onclick=function(){
     var s=prepareSend();if(!s)return;
     var btn=this;btn.disabled=true;
@@ -1746,7 +2221,7 @@ function whatsModal(t,a,mode){
       null);
     withSingleBlob(function(blob){
       shareImage(blob,btn,
-        "Imagem única enviada ✓ O cartão e a mensagem foram juntos, na mesma imagem. A mensagem em texto também ficou copiada neste aparelho, se precisar colar.",
+        "Imagem única enviada ✓ O cartão e a mensagem deste território foram juntos, na mesma imagem. A mensagem em texto também ficou copiada neste aparelho, se precisar colar.",
         "territorio-"+t.number+".png")},
     function(){btn.disabled=false;
       setStep("Não consegui gerar a imagem única. Tente de novo — a prévia continua aqui.","err")})};
@@ -1783,40 +2258,61 @@ function composeCardImage(t,a,greetingRaw,messageText){
           font:"38px "+sans,color:"#111"});
         band.push({text:"Última data concluída: "+fmt(lastCompleted(t.id)),
           font:"36px "+sans,color:"#333"});
-        if(t.doNotVisit)band.push({text:"NÃO VISITAR: "+t.doNotVisit,
+        /* Parte fixa da imagem: designado e datas sempre aqui, mesmo
+           se a mensagem salva for texto livre sem variáveis. E os
+           campos DAQUELE território, em destaque: não-visitar,
+           observações fixas e observação desta designação.
+           Campo vazio = nenhuma linha. */
+        if(territoryDoNotVisit(t))band.push({
+          text:"NÃO VISITAR NESTE TERRITÓRIO: "+territoryDoNotVisit(t),
           font:"bold 42px "+sans,color:"#b91c1c"});
+        if(territoryFixedObs(t))band.push({
+          text:"Observações fixas deste território: "+territoryFixedObs(t),
+          font:"bold 38px "+sans,color:"#14532d"});
+        if(designationObs(a))band.push({
+          text:"Observação desta designação: "+designationObs(a),
+          font:"bold 40px "+sans,color:"#92400e"});
         /* Observação da última cobertura (ex.: devolução parcial),
-           logo abaixo do "não visitar", para o próximo irmão saber
-           como proceder. Sem observação, nenhuma linha aparece. */
+           para o próximo irmão saber como proceder. */
         var infoImg=lastReturnInfo(t.id);
         var obsImg=infoImg?ultimaObservacaoTexto(infoImg):"";
         if(obsImg)band.push({text:"Observação da última cobertura: "+obsImg,
           font:"bold 38px "+sans,color:"#92400e"});
         if(t.doVisit)band.push({text:"Visitar: "+t.doVisit,font:"36px "+sans,color:"#111"});
         /* Sem link na imagem (decisão de Camargo): mapa, título,
-           saudação, designado, datas, "não visitar", a observação
-           da última cobertura e — na imagem única — a mensagem
-           completa escrita logo abaixo do cartão. */
+           saudação, designado, datas, os campos daquele território
+           e — na imagem única — a mensagem dele escrita logo abaixo. */
         var lines=[];
         band.forEach(function(b){meas.font=b.font;
           wrapText(meas,semChaves(b.text),mapW).forEach(function(l){
             lines.push({text:l,font:b.font,color:b.color})})});
         var lineH=56,headH=150,bandH=lines.length*lineH+36;
-        /* Mensagem completa dentro da própria imagem, em letra
-           grande e legível no WhatsApp, com quebras automáticas e
-           os parágrafos do modelo. Sem chaves { }, sem link. */
+        /* Mensagem deste território dentro da própria imagem, em
+           letra grande e legível no WhatsApp, com quebras
+           automáticas. Sem chaves { }, sem link. Os itens de
+           destaque (não-visitar, observações do território e desta
+           designação) vão em negrito, com fundo colorido. */
         var msgText=semChaves(messageText||"").trim();
         var msgLines=[],msgFont="42px "+sans,msgLineH=58,msgPad=30;
         if(msgText){
-          meas.font=msgFont;
           msgText.split("\n").forEach(function(rawLine){
             var line=rawLine.trim();
             if(!line){msgLines.push({text:"",h:28,indent:0});return}
             var bullet=line.indexOf("•")===0;
+            var style=null;
+            if(/^•\s*(ATENÇÃO|Não visitar)/i.test(line))
+              style={font:"bold 42px "+sans,color:"#b91c1c",bg:"#fee2e2"};
+            else if(/^•\s*Observação desta designação:/i.test(line))
+              style={font:"bold 42px "+sans,color:"#92400e",bg:"#fef3c7"};
+            else if(/^•\s*Observação fixa deste território:/i.test(line))
+              style={font:"bold 42px "+sans,color:"#14532d",bg:"#dcfce7"};
+            else if(/^•\s*Observação da última cobertura:/i.test(line))
+              style={font:"bold 42px "+sans,color:"#92400e",bg:"#fef3c7"};
+            meas.font=style?style.font:msgFont;
             wrapText(meas,line,mapW-msgPad*2-(bullet?30:0))
               .forEach(function(l,i){
                 msgLines.push({text:l,h:msgLineH,
-                  indent:(bullet&&i>0)?30:0})})});
+                  indent:(bullet&&i>0)?30:0,style:style})})});
         }
         var msgSumH=msgLines.reduce(function(sum,l){return sum+l.h},0);
         var msgH=msgText?msgPad+72+msgSumH+14:0;
@@ -1843,8 +2339,12 @@ function composeCardImage(t,a,greetingRaw,messageText){
           var my=panelY+msgPad+42;
           ctx.font="bold 42px "+sans;ctx.fillStyle="#14532d";
           ctx.fillText("Mensagem",pad+msgPad,my);my+=18;
-          ctx.font=msgFont;ctx.fillStyle="#111111";
           msgLines.forEach(function(l){my+=l.h;
+            if(l.style&&l.text){
+              ctx.fillStyle=l.style.bg;
+              ctx.fillRect(pad+8,my-l.h+6,mapW-16,l.h)}
+            ctx.font=l.style?l.style.font:msgFont;
+            ctx.fillStyle=l.style?l.style.color:"#111111";
             if(l.text)ctx.fillText(l.text,pad+msgPad+l.indent,my-14)});
         }
         c.toBlob(function(blob){blob?resolve(blob):reject(new Error("canvas"))},"image/png");
@@ -2116,7 +2616,7 @@ function onImportFile(file){
         ensureTemplates();ensureCardGreeting();
         if(!state.ideas)state.ideas=[];
         if(!state.campaigns)state.campaigns=[];
-        normalizePubs();applyGroupSuperintendentsOnce();
+        normalizePubs();normalizeTerritoryData();applyGroupSuperintendentsOnce();
         save();closeModal();tab="painel";selTerr=selPub=selCamp=null;clearTerritoryHash();render();
         showNotice("Backup importado. Dados atualizados e sincronizando para o outro aparelho.")};
     }catch(e){showError("Esse arquivo não é um backup válido do aplicativo de territórios.")}};
@@ -2158,7 +2658,7 @@ function viewSettings(v){
   +'<p class="tplstatus" id="s-greeting-status" role="status"></p>'
   +'<button type="button" class="btn primary block" id="s-greeting-save">Salvar saudação da imagem</button></section>'
   +'<section class="card"><h3 style="margin:0 0 6px;font-size:23px">Modelos de mensagem do WhatsApp</h3>'
-  +'<p>Edite aqui a <b>Mensagem carinhosa</b> e a <b>Mensagem curta</b> do seu jeito e toque em <b>Salvar</b> em cada uma. A <b>prévia</b> mostra como a mensagem chega para o irmão — e é exatamente esse texto, sem link, que vai escrito dentro da imagem única, abaixo do cartão.</p>'
+  +'<p>Edite aqui a <b>Mensagem carinhosa</b> e a <b>Mensagem curta</b> do seu jeito e toque em <b>Salvar</b> em cada uma. Estes modelos são o <b>ponto de partida</b> de um território que ainda não tem mensagem própria: na janela de envio, cada território edita e salva a <b>sua própria mensagem</b>, com o não-visitar e as observações dele. A <b>prévia</b> abaixo é só um exemplo, sem link.</p>'
   +templateVarsHtml()
   +field("Observação motivacional da mensagem",area("s-obs",mensagemObservacaoTexto(),4),
     "Este texto preenche a variável {observacao}, na seção Observações da Mensagem carinhosa. Escreva do seu jeito; se deixar vazio, a linha some da mensagem.")
@@ -2300,7 +2800,7 @@ function templateForm(t){
   openModal(isNew?"Novo modelo de mensagem":"Editar modelo",
     field("Nome do modelo",txt("f-name",t.name,"Ex.: Mensagem carinhosa"))
     +field("Texto do modelo",area("f-body",t.body,12),
-      "Variáveis: {nome} {nome_completo} {territorio} {localidade} {tipo} {data_designacao} {prazo} {nao_visitar} {observacao} {ultima_observacao}. Sem “não visitar”, a seção Detalhe some; a observação da última cobertura entra na seção Observações só quando existe. Sem link — a mensagem vai escrita dentro da imagem única, abaixo do cartão.")
+      "Variáveis: {nome} {nome_completo} {territorio} {localidade} {tipo} {data_designacao} {prazo} {nao_visitar} {observacao_territorio} {observacao} {ultima_observacao}. O não-visitar e as observações fixas são os daquele território; vazios, as seções somem. Sem link — a mensagem vai escrita dentro da imagem única, abaixo do cartão.")
     +'<p style="margin:0 0 6px"><b>Prévia</b> <span class="dim">(exemplo — sem link)</span></p>'
     +'<div class="msgpreview" id="f-preview"></div>'
     +'<p class="tplstatus" id="f-status" role="status"></p>'
@@ -2551,6 +3051,7 @@ function normalizeLoadedState(){
   if(!Array.isArray(state.campaigns)){state.campaigns=[];changed=true}
   if(!Array.isArray(state.ideas)){state.ideas=[];changed=true}
   if(normalizePubs())changed=true;
+  if(normalizeTerritoryData())changed=true;
   if(ensureTemplates())changed=true;
   if(ensureCardGreeting())changed=true;
   if(applyGroupSuperintendentsOnce())changed=true;
