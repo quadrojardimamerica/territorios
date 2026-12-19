@@ -201,6 +201,13 @@ footer{color:var(--dim);text-align:center;padding:26px 10px 8px;font-size:16px}
   text-align:center;margin:8px 0 14px}
 .bigsteps{font-size:21px;line-height:1.5;margin:0 0 16px;padding-left:28px}
 .bigsteps li{margin:0 0 10px}
+.tplbox{border:2px solid var(--border);border-radius:16px;padding:16px;margin:0 0 16px;background:var(--surface2)}
+.msgpreview{white-space:pre-wrap;word-break:break-word;background:var(--greenbg);
+  border:2px solid var(--accent);border-radius:14px;padding:14px 16px;font-size:19px;margin:0 0 12px}
+.tplstatus{min-height:26px;margin:6px 0;font-weight:800}
+.tplstatus.ok{color:var(--accent2)} .tplstatus.warn{color:var(--amber)} .tplstatus.err{color:var(--red)}
+@media (prefers-color-scheme:dark){.tplstatus.ok{color:var(--accent)}}
+.varlist{margin:8px 0;padding-left:22px}.varlist li{margin:4px 0}
 </style>
 </head>
 <body>
@@ -253,6 +260,65 @@ function isGroupSupervisor(pub){
 function supervisorTitle(pub){
   return isGroupSupervisor(pub)?"Superintendente do "+pub.group:""}
 var LS_KEY = "territorios-congregacao-v1";
+/* Modelos de mensagem: a mensagem NÃO leva link nenhum (decisão de
+   Camargo) — a imagem do cartão já vai junto no envio. O link direto
+   do território continua no aplicativo, só para copiar separado. */
+function defaultTemplates(){return [
+  {id:"tpl1",name:"Mensagem carinhosa",body:"Olá, {nome}! Tudo bem?\n\nVocê recebeu o território nº {territorio}, na localidade {localidade}. Por favor, devolva até {prazo}.\n\nNão visitar:\n{nao_visitar}\n\nQuando terminar de trabalhar o território, me avise para eu registrar a devolução. Muito obrigado pelo seu esforço no serviço!"},
+  {id:"tpl2",name:"Mensagem curta",body:"Olá, {nome}! Território nº {territorio} ({localidade}) para você, devolver até {prazo}. Não visitar: {nao_visitar}. Obrigado!"}]}
+/* Tira de um modelo antigo a parte do link: a frase "Veja o cartão…",
+   a variável {link} e qualquer linha só com endereço. O resto do texto
+   editado fica exatamente como a pessoa escreveu. */
+function cleanTemplateBody(body){
+  var txt=String(body||"").replace(/\r\n?/g,"\n");
+  txt=txt.replace(/[ \t]*veja o cart[aã]o[^.!?\n]*?(?:\{link\}|https?:\/\/\S+)[.!?]?/gi,"");
+  txt=txt.split("\n").filter(function(line){
+    var l=line.trim();
+    if(!l)return true;
+    if(/veja o cart[aã]o/i.test(l)&&(/\{link\}/i.test(l)||/https?:\/\//i.test(l)||/:$/.test(l)))return false;
+    if(l.indexOf("{link}")>=0)return false;
+    if(/quadrojardimamerica\.github\.io/i.test(l))return false;
+    if(/^https?:\/\/\S+$/.test(l))return false;
+    return true}).join("\n");
+  /* nenhum link vai na mensagem, seja qual for o endereço */
+  txt=txt.replace(/\{link\}/gi,"")
+    .replace(/https?:\/\/\S+/gi,"")
+    .replace(/\bwww\.\S+/gi,"")
+    .replace(/[ \t]+\n/g,"\n").replace(/\n{3,}/g,"\n\n")
+    .replace(/ {2,}/g," ").replace(/ ([.!?,;:])/g,"$1");
+  return txt.trim()}
+/* Garante a Mensagem carinhosa e a Mensagem curta e limpa o link dos
+   modelos já salvos neste aparelho. Retorna true se algo mudou. */
+function ensureTemplates(){
+  var changed=false;
+  if(!Array.isArray(state.templates)||!state.templates.length){
+    state.templates=defaultTemplates();return true}
+  var defs=defaultTemplates();
+  defs.forEach(function(d){
+    if(!state.templates.some(function(t){return t.id===d.id})){
+      state.templates.push(d);changed=true}});
+  state.templates.forEach(function(t){
+    var clean=cleanTemplateBody(t.body);
+    if(clean!==t.body){t.body=clean;changed=true}
+    if(!t.name){t.name="Modelo de mensagem";changed=true}});
+  return changed}
+function saveTemplate(id,name,body){
+  var tpl=state.templates.find(function(x){return x.id===id});
+  if(!tpl)return null;
+  var nm=String(name||"").trim(); if(nm)tpl.name=nm;
+  tpl.body=cleanTemplateBody(body);
+  save();return tpl}
+function templateVarsHtml(){
+  return '<p style="margin:10px 0 4px"><b>Variáveis que o aplicativo preenche sozinho:</b></p>'
+  +'<ul class="varlist">'
+  +'<li><b>{nome}</b> — primeiro nome do irmão (ex.: Jamenson)</li>'
+  +'<li><b>{nome_completo}</b> — nome completo do irmão</li>'
+  +'<li><b>{territorio}</b> — número do território (ex.: 01)</li>'
+  +'<li><b>{localidade}</b> — localidade do território (ex.: Jardim América)</li>'
+  +'<li><b>{prazo}</b> — data de devolver (ex.: 19/04/2027)</li>'
+  +'<li><b>{nao_visitar}</b> — os “não visitar” do cartão</li></ul>'
+  +'<p class="dim">A mensagem <b>não leva link nenhum</b> — a imagem do cartão já vai junto no envio. '
+  +'Se um modelo tiver {link}, “Veja o cartão…” ou qualquer endereço de link, essa parte é retirada sozinha, sem mexer no resto do seu texto.</p>'}
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8)}
 function seedState(){
   var terr = SEED_TERRITORIES.map(function(t,i){return {
@@ -270,9 +336,7 @@ function seedState(){
       assignedDate:"2026-12-19",dueDate:"2027-04-19",returnedDate:null,returnKind:null,
       campaignId:null,notes:""}],
     campaigns:[],
-    templates:[
-      {id:"tpl1",name:"Mensagem carinhosa",body:"Olá, {nome}! Tudo bem?\n\nVocê recebeu o território nº {territorio}, na localidade {localidade}. Por favor, devolva até {prazo}.\n\nNão visitar:\n{nao_visitar}\n\nVeja o cartão deste território aqui:\n{link}\n\nQuando terminar de trabalhar o território, me avise para eu registrar a devolução. Muito obrigado pelo seu esforço no serviço!"},
-      {id:"tpl2",name:"Mensagem curta",body:"Olá, {nome}! Território nº {territorio} ({localidade}) para você, devolver até {prazo}. Não visitar: {nao_visitar}. Veja o cartão aqui: {link} Obrigado!"}],
+    templates:defaultTemplates(),
     ideas:[]};
 }
 var state;
@@ -280,6 +344,7 @@ function load(){
   try{var raw=localStorage.getItem(LS_KEY);
     if(raw){var s=JSON.parse(raw); if(s&&s.territories&&s.publishers){state=s;
       var changed=normalizePubs();
+      if(ensureTemplates())changed=true;
       /* correção da grafia confirmada por Camargo: Gesaias Vencatto */
       state.publishers.forEach(function(p){
         if(p.name==="Jezaías Vencato"||p.name==="Gesaías Vencato"||p.name==="Gesaias Vencato"){
@@ -620,7 +685,7 @@ function viewTerritory(v,t){
   +'<h2 class="sec">Território '+esc(t.number)+' '+pill(t)+'</h2>'
   +s12Html(t,false)
   +'<section class="card"><h3 style="margin:0 0 6px">Link direto deste território</h3>'
-  +'<p style="margin:4px 0">Este é o link do <b>território '+esc(t.number)+'</b> — quem abrir cai direto neste cartão, com o mapa, o prazo e os “não visitar”. É este link que vai no WhatsApp (não é o link do Quadro de Anúncios).</p>'
+  +'<p style="margin:4px 0">Este é o link do <b>território '+esc(t.number)+'</b> — quem abrir cai direto neste cartão, com o mapa, o prazo e os “não visitar”. Ele <b>não vai dentro da mensagem</b> do WhatsApp; fica aqui só para você copiar e mandar separado, se quiser.</p>'
   +'<button type="button" class="btn primary block copylink" id="copylink">Copiar link deste território</button>'
   +'<p class="linkbox" id="territorylink">'+esc(territoryLink(t))+'</p></section>';
   if(a){var camp=a.campaignId?campById(a.campaignId):null;
@@ -633,7 +698,7 @@ function viewTerritory(v,t){
     +'<p class="dim">Território bloqueado enquanto estiver em uso — só pode ser designado de novo depois da devolução.</p>'
     +'<button type="button" class="btn returnbtn block" id="returnbtn">Devolver território '+esc(t.number)+' — registrar devolução</button>'
     +'<p class="returnhint">O irmão terminou de trabalhar o território? Toque no botão acima.</p>'
-    +'<p style="margin:16px 0 10px"><b>A imagem do cartão sempre vai junto com a mensagem</b> — com o link direto deste território dentro da mensagem. Nunca só a mensagem, nunca só o link.</p>'
+    +'<p style="margin:16px 0 10px"><b>A imagem do cartão sempre vai junto com a mensagem</b> — e a mensagem vai <b>sem link</b>, só com o texto do modelo (Mensagem carinhosa ou Mensagem curta) do jeito que você editar. Nunca só a mensagem, nunca só a imagem.</p>'
     +'<button type="button" class="btn whats block copylink" id="waimg">Enviar pelo WhatsApp (imagem + mensagem)</button>'
     +'</section>';
   }else{
@@ -1102,66 +1167,123 @@ function campaignForm(c){
 }
 /* ===== WhatsApp: imagem + mensagem juntas ===== */
 function fillTemplate(body,t,p,a){
-  var first=(p.name||"").trim().split(/\s+/)[0]||p.name;
-  return body.replace(/\{nome\}/g,first)
-    .replace(/\{territorio\}/g,t.number)
-    .replace(/\{localidade\}/g,t.locality||"—")
-    .replace(/\{prazo\}/g,fmt(a.dueDate))
-    .replace(/\{nao_visitar\}/g,t.doNotVisit||"nenhum endereço registrado")
-    .replace(/\{link\}/g,territoryLink(t));
+  var first=(p.name||"").trim().split(/\s+/)[0]||p.name||"";
+  return String(body||"")
+    .split("{nome_completo}").join(p.name||"")
+    .split("{nome}").join(first)
+    .split("{territorio}").join(t.number)
+    .split("{localidade}").join(t.locality||"—")
+    .split("{prazo}").join(fmt(a.dueDate))
+    .split("{nao_visitar}").join(t.doNotVisit||"nenhum endereço registrado")
+    .split("{naoVisitar}").join(t.doNotVisit||"nenhum endereço registrado")
+    .split("{link}").join("");
 }
+/* A mensagem final é o modelo editado, com as variáveis preenchidas e
+   SEM link nenhum. É este texto — e só ele — que a prévia mostra e que
+   o envio manda, nos dois caminhos (compartilhar e wa.me). */
 function messageFromTemplate(body,t,p,a){
-  var msg=fillTemplate(body,t,p,a),link=territoryLink(t);
-  /* Modelos antigos (sem {link}) também levam o link direto do território. */
-  if(msg.indexOf(link)<0)
-    msg=msg.replace(/\s+$/,"")+"\n\nVeja o cartão deste território aqui:\n"+link;
-  return msg;
+  return cleanTemplateBody(fillTemplate(cleanTemplateBody(body),t,p,a));
 }
 function defaultMessage(t,p,a){
   return messageFromTemplate(state.templates.length?state.templates[0].body:
     "Olá, {nome}! Você recebeu o território nº {territorio} ({localidade}). Devolver até {prazo}. Não visitar: {nao_visitar}. Obrigado!",t,p,a);
 }
+/* Exemplo real para a prévia em Ajustes: território 01 e quem está com
+   ele (ou o responsável pelo backup, se estiver livre). */
+function previewContext(){
+  var t=sortedTerr()[0]||{number:"01",locality:"Jardim América",doNotVisit:"Quadra 11 — não bater"};
+  var a=t.id?openAssign(t.id):null;
+  var p=a?pubById(a.publisherId):null;
+  if(!p)p={name:state.settings.backupName||"Jamenson Lisboa",phone:""};
+  if(!a)a={dueDate:addMonths(todayStr(),state.settings.defaultMonths||4)};
+  return {t:t,p:p,a:a};
+}
+/* Copia um texto. Com silent=true, só tenta a área de transferência sem
+   atrapalhar a tela (reserva para quando o WhatsApp mostra só a imagem
+   e descarta o texto que foi junto). */
+function copyText(text,onOk,onErr,silent){
+  function fallback(){
+    if(silent){if(onErr)onErr();return}
+    var ta=document.createElement("textarea");ta.value=text;
+    ta.setAttribute("readonly","");ta.style.position="fixed";ta.style.opacity="0";
+    document.body.appendChild(ta);ta.select();
+    try{document.execCommand("copy");if(onOk)onOk()}
+    catch(e){if(onErr)onErr()}
+    ta.remove()}
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(function(){if(onOk)onOk()}).catch(fallback);
+  }else fallback();
+}
 function whatsModal(t,a,mode){
   var p=pubById(a.publisherId)||{name:a.publisherName||"",phone:""};
-  openModal(mode==="imagem"?"Enviar imagem + mensagem":"Enviar mensagem",
+  if(!state.templates.length)state.templates=defaultTemplates();
+  var first=state.templates[0];
+  openModal("Enviar imagem + mensagem",
     '<p>Território <b>'+esc(t.number)+'</b> para <b>'+esc(p.name)+'</b>, devolver até <b>'+fmt(a.dueDate)+'</b>.</p>'
     +field("Modelo de mensagem",
       '<select id="w-tpl">'+state.templates.map(function(x,i){
         return '<option value="'+x.id+'"'+(i===0?" selected":"")+'>'+esc(x.name)+'</option>'}).join("")
-      +'</select>','Modelos editáveis em Ajustes. Variáveis: {nome} {territorio} {localidade} {prazo} {nao_visitar} {link}')
-    +field("Mensagem",area("w-msg",defaultMessage(t,p,a),8))
-    +'<p style="margin:4px 0">A mensagem já leva o <b>link direto do território '+esc(t.number)+'</b>:</p>'
-    +'<p class="linkbox" style="margin:0 0 14px">'+esc(territoryLink(t))+'</p>'
+      +'</select>',"Escolha a Mensagem carinhosa, a Mensagem curta ou outro modelo salvo.")
+    +field("Texto do modelo (pode editar aqui mesmo)",area("w-body",first.body,7),
+      "Variáveis preenchidas sozinhas: {nome} {nome_completo} {territorio} {localidade} {prazo} {nao_visitar}. A mensagem não leva link — a imagem do cartão vai junto.")
+    +'<div class="btnrow"><button type="button" class="btn primary" id="w-save-tpl">Salvar este modelo</button>'
+    +'<button type="button" class="btn" id="w-copy">Copiar a mensagem</button></div>'
+    +'<p class="tplstatus" id="w-status" role="status"></p>'
+    +'<p style="margin:10px 0 6px"><b>Prévia — é exatamente este texto que vai ser enviado</b> '
+    +'<span class="dim">(sem link; a imagem do cartão vai junto)</span></p>'
+    +'<div class="msgpreview" id="w-preview">'+esc(messageFromTemplate(first.body,t,p,a))+'</div>'
     +field("WhatsApp do irmão (com DDD)",txt("w-phone",p.phone,"Ex.: 19 99999-9999","tel"),
       "Se ficar vazio, o WhatsApp abre para você escolher o contato.")
     +'<button type="button" class="btn whats block copylink" id="w-send">Enviar pelo WhatsApp (imagem + mensagem)</button>'
-    +'<p class="dim">A imagem do cartão (mapa + informações), a mensagem e o link direto do território vão <b>juntos, num envio só</b>: escolha o WhatsApp e o irmão na tela de compartilhamento do celular. Se o aparelho não juntar os dois, a imagem é baixada e o aplicativo avisa em letras grandes para anexar antes de enviar.</p>'
+    +'<p class="dim">A imagem do cartão e a mensagem da prévia vão <b>juntas, num envio só</b>: escolha o WhatsApp e o irmão na tela de compartilhamento do celular. A mensagem também fica <b>copiada neste aparelho</b>: se o WhatsApp mostrar só a imagem, toque e segure na conversa e escolha <b>Colar</b> — a mensagem entra inteirinha. Se o aparelho não juntar imagem e mensagem, a imagem é baixada e o aplicativo avisa em letras grandes para anexar antes de enviar.</p>'
     +'<div class="btnrow"><button type="button" class="btn" id="w-dlimg">Baixar só a imagem do cartão</button></div>');
-  $("#w-tpl").onchange=function(e){
-    var tpl=state.templates.find(function(x){return x.id===e.target.value});
-    if(tpl)$("#w-msg").value=messageFromTemplate(tpl.body,t,p,a)};
+  var bodyEl=$("#w-body"),prevEl=$("#w-preview"),statusEl=$("#w-status"),selEl=$("#w-tpl");
+  function currentTpl(){return state.templates.find(function(x){return x.id===selEl.value})||state.templates[0]}
+  function currentMsg(){return messageFromTemplate(bodyEl.value,t,p,a)}
+  function setStatus(txt,cls){statusEl.textContent=txt;statusEl.className="tplstatus "+(cls||"")}
+  function refresh(){prevEl.textContent=currentMsg()}
+  bodyEl.addEventListener("input",function(){refresh();
+    setStatus("Você editou o modelo. Toque em “Salvar este modelo” — ou envie direto: ao enviar, eu salvo a edição e mando exatamente o texto da prévia.","warn")});
+  selEl.onchange=function(){var tpl=currentTpl();if(!tpl)return;
+    bodyEl.value=tpl.body;refresh();
+    setStatus("Modelo “"+tpl.name+"” carregado. A prévia acima é o texto que vai.","ok")};
+  $("#w-save-tpl").onclick=function(){
+    if(!bodyEl.value.trim()){setStatus("Escreva o texto do modelo antes de salvar.","err");bodyEl.focus();return}
+    var tpl=saveTemplate(selEl.value,currentTpl().name,bodyEl.value);
+    bodyEl.value=tpl.body;refresh();
+    setStatus("Modelo “"+tpl.name+"” salvo ✓ A prévia acima é exatamente o texto que vai ser enviado.","ok")};
+  $("#w-copy").onclick=function(){
+    copyText(currentMsg(),
+      function(){setStatus("Mensagem copiada ✓ É só colar onde quiser — sem link, do jeitinho da prévia.","ok")},
+      function(){setStatus("Não consegui copiar sozinho. Segure o dedo sobre a prévia e toque em Copiar.","err")})};
   $("#w-dlimg").onclick=function(){
     composeCardImage(t,a).then(function(blob){
       download("territorio-"+t.number+".png",blob);
-      showNotice("Imagem do cartão do território "+t.number+" baixada.")})
-    .catch(function(){showError("Não consegui gerar a imagem do cartão.")})};
+      setStatus("Imagem do cartão do território "+t.number+" baixada.","ok")})
+    .catch(function(){setStatus("Não consegui gerar a imagem do cartão.","err")})};
   $("#w-send").onclick=function(){
-    var msg=val("w-msg"),phone=val("w-phone");
-    if(p.id&&phone&&phone!==p.phone){p.phone=phone;save()}
-    /* A imagem SEMPRE vai junto: mesmo se o texto for editado e o link
-       sair, o link direto do território volta para a mensagem. */
-    if(msg.indexOf(territoryLink(t))<0)
-      msg=msg.replace(/\s+$/,"")+"\n\nVeja o cartão deste território aqui:\n"+territoryLink(t);
+    if(!bodyEl.value.trim()){setStatus("Escreva o texto do modelo antes de enviar.","err");bodyEl.focus();return}
+    var phone=val("w-phone");
+    if(p.id&&phone&&phone!==p.phone)p.phone=phone;
+    /* Salva o modelo editado ANTES de enviar: a prévia e o texto enviado
+       são o mesmo texto, palavra por palavra, sem link acrescentado. */
+    var tpl=saveTemplate(selEl.value,currentTpl().name,bodyEl.value);
+    bodyEl.value=tpl.body;refresh();
+    var msg=currentMsg();
+    /* Reserva: a mensagem fica copiada. Alguns WhatsApp mostram só a
+       imagem no compartilhamento e descartam o texto — aí é só colar. */
+    copyText(msg,null,null,true);
     var btn=$("#w-send");btn.disabled=true;btn.textContent="Gerando a imagem…";
     composeCardImage(t,a).then(function(blob){
       var file=new File([blob],"territorio-"+t.number+".png",{type:"image/png"});
       if(navigator.canShare&&navigator.canShare({files:[file]})&&navigator.share){
         return navigator.share({files:[file],text:msg}).then(function(){
-          closeModal();showNotice("Imagem e mensagem enviadas juntas. Obrigado!")},
+          closeModal();showNotice("Imagem e mensagem enviadas juntas. Se no WhatsApp aparecer só a imagem, a mensagem está copiada: toque e segure na conversa e escolha Colar.")},
         function(err){
           if(err&&err.name==="AbortError"){
             btn.disabled=false;
-            btn.textContent="Enviar pelo WhatsApp (imagem + mensagem)";return}
+            btn.textContent="Enviar pelo WhatsApp (imagem + mensagem)";
+            setStatus("Envio cancelado — nada foi enviado. A prévia continua aqui, do mesmo jeito.","warn");return}
           download("territorio-"+t.number+".png",blob);
           attachWarning(t,phone,msg)});
       }
@@ -1171,13 +1293,13 @@ function whatsModal(t,a,mode){
       attachWarning(t,phone,msg);
     }).catch(function(){
       btn.disabled=false;btn.textContent="Enviar pelo WhatsApp (imagem + mensagem)";
-      showError("Não consegui gerar a imagem do cartão. Tente de novo — a mensagem não foi enviada sem a imagem.")});
+      setStatus("Não consegui gerar a imagem do cartão. Tente de novo — a mensagem não foi enviada sem a imagem.","err")});
   };
 }
 function attachWarning(t,phone,msg){
   openModal("Falta anexar a imagem",
     '<p class="bigwarn">Anexe a imagem do cartão que foi baixada</p>'
-    +'<p style="font-size:20px">Este aparelho não junta imagem e mensagem sozinho, então a imagem do <b>território '+esc(t.number)+'</b> foi baixada agora. A mensagem (com o link direto do território) já vai escrita — mas ela <b>não pode ir sem a imagem</b>.</p>'
+    +'<p style="font-size:20px">Este aparelho não junta imagem e mensagem sozinho, então a imagem do <b>território '+esc(t.number)+'</b> foi baixada agora. A mensagem já vai escrita (sem link, do jeitinho da prévia) e também ficou copiada neste aparelho — mas ela <b>não pode ir sem a imagem</b>.</p>'
     +'<ol class="bigsteps">'
     +'<li>Toque no botão verde abaixo para abrir o WhatsApp.</li>'
     +'<li>Na conversa, toque no clipe de anexar e escolha a imagem <b>territorio-'+esc(t.number)+'.png</b> que foi baixada.</li>'
@@ -1215,8 +1337,8 @@ function composeCardImage(t,a){
         if(t.doNotVisit)band.push({text:"NÃO VISITAR: "+t.doNotVisit,
           font:"bold 42px "+sans,color:"#b91c1c"});
         if(t.doVisit)band.push({text:"Visitar: "+t.doVisit,font:"36px "+sans,color:"#111"});
-        band.push({text:"Link deste território: "+territoryLink(t),
-          font:"bold 34px "+sans,color:"#14532d"});
+        /* Sem link na imagem (decisão de Camargo): só mapa, título,
+           designado, datas e "não visitar". */
         var lines=[];
         band.forEach(function(b){meas.font=b.font;
           wrapText(meas,b.text,mapW).forEach(function(l){
@@ -1460,6 +1582,7 @@ function onImportFile(file){
         state=pendingImport;pendingImport=null;
         if(!state.settings)state.settings=seedState().settings;
         if(!state.templates)state.templates=seedState().templates;
+        ensureTemplates();
         if(!state.ideas)state.ideas=[];
         if(!state.campaigns)state.campaigns=[];
         normalizePubs();applyGroupSuperintendentsOnce();
@@ -1488,11 +1611,21 @@ function viewSettings(v){
   +'<div class="btnrow"><button type="button" class="btn primary" id="bk-export">Exportar backup (JSON)</button>'
   +'<button type="button" class="btn" id="bk-import">Importar backup…</button></div></section>'
   +'<section class="card"><h3 style="margin:0 0 6px;font-size:23px">Modelos de mensagem do WhatsApp</h3>'
-  +'<p class="dim">Variáveis que o aplicativo preenche sozinho: {nome} {territorio} {localidade} {prazo} {nao_visitar} {link} — {link} é o link direto do território (ex.: …/territorios/#territorio-01)</p>'
+  +'<p>Edite aqui a <b>Mensagem carinhosa</b> e a <b>Mensagem curta</b> do seu jeito e toque em <b>Salvar</b> em cada uma. A <b>prévia</b> mostra como a mensagem chega para o irmão — e é exatamente esse texto, sem link, que vai junto com a imagem do cartão.</p>'
+  +templateVarsHtml()
   +state.templates.map(function(t){
-      return '<div class="listrow"><div><b>'+esc(t.name)+'</b>'
-      +'<br><span class="dim">'+esc(t.body.slice(0,90))+(t.body.length>90?"…":"")+'</span></div>'
-      +'<button type="button" class="btn" data-tpl="'+t.id+'">Editar</button></div>'}).join("")
+      var ctx=previewContext();
+      return '<div class="tplbox">'
+      +field("Nome do modelo",txt("tpl-name-"+t.id,t.name,"Ex.: Mensagem carinhosa"))
+      +field("Texto do modelo",area("tpl-body-"+t.id,t.body,7),
+        "Escreva do seu jeito. As variáveis entre chaves são preenchidas sozinhas na hora de enviar.")
+      +'<p style="margin:0 0 6px"><b>Prévia</b> <span class="dim">(exemplo com o território '+esc(ctx.t.number)+' para '+esc(ctx.p.name)+' — sem link)</span></p>'
+      +'<div class="msgpreview" id="tpl-preview-'+t.id+'">'+esc(messageFromTemplate(t.body,ctx.t,ctx.p,ctx.a))+'</div>'
+      +'<p class="tplstatus" id="tpl-status-'+t.id+'" role="status"></p>'
+      +'<div class="btnrow"><button type="button" class="btn primary" data-tpl-save="'+t.id+'">Salvar “'+esc(t.name)+'”</button>'
+      +((t.id!=="tpl1"&&t.id!=="tpl2"&&state.templates.length>1)
+        ?'<button type="button" class="btn danger" data-tpl-del="'+t.id+'">Excluir modelo</button>':"")
+      +'</div></div>'}).join("")
   +'<div class="btnrow"><button type="button" class="btn" id="tpl-new">+ Novo modelo</button></div></section>'
   +'<section class="card"><h3 style="margin:0 0 6px;font-size:23px">Cantinho de ideias</h3>'
   +'<p class="dim">Anote aqui as ideias de melhoria (suas e do Jamenson) para não esquecer.</p>'
@@ -1516,9 +1649,36 @@ function viewSettings(v){
   $("#bk-export").onclick=function(){downloadBackup();
     showNotice("Backup completo baixado. Importe esse arquivo no outro aparelho.")};
   $("#bk-import").onclick=function(){var f=$("#hiddenjson");f.value="";f.click()};
-  Array.prototype.forEach.call(v.querySelectorAll("[data-tpl]"),function(b){
-    b.onclick=function(){templateForm(state.templates.find(function(x){
-      return x.id===b.getAttribute("data-tpl")}))}});
+  Array.prototype.forEach.call(v.querySelectorAll("[data-tpl-save]"),function(b){
+    var id=b.getAttribute("data-tpl-save");
+    var nameEl=document.getElementById("tpl-name-"+id);
+    var bodyEl=document.getElementById("tpl-body-"+id);
+    var prevEl=document.getElementById("tpl-preview-"+id);
+    var statusEl=document.getElementById("tpl-status-"+id);
+    function refresh(){var ctx=previewContext();
+      prevEl.textContent=messageFromTemplate(bodyEl.value,ctx.t,ctx.p,ctx.a);
+      statusEl.textContent="Alterações ainda não salvas — toque em Salvar para guardar.";
+      statusEl.className="tplstatus warn"}
+    bodyEl.addEventListener("input",refresh);
+    nameEl.addEventListener("input",refresh);
+    b.onclick=function(){
+      if(!nameEl.value.trim()||!bodyEl.value.trim()){
+        statusEl.textContent="Informe o nome e o texto do modelo antes de salvar.";
+        statusEl.className="tplstatus err";return}
+      var tpl=saveTemplate(id,nameEl.value,bodyEl.value);
+      nameEl.value=tpl.name;bodyEl.value=tpl.body;
+      var ctx=previewContext();
+      prevEl.textContent=messageFromTemplate(tpl.body,ctx.t,ctx.p,ctx.a);
+      b.textContent="Salvar “"+tpl.name+"”";
+      statusEl.textContent="Modelo “"+tpl.name+"” salvo ✓ É este texto, sem link, que vai no envio.";
+      statusEl.className="tplstatus ok"}});
+  Array.prototype.forEach.call(v.querySelectorAll("[data-tpl-del]"),function(b){
+    b.onclick=function(){
+      var tpl=state.templates.find(function(x){return x.id===b.getAttribute("data-tpl-del")});
+      confirmModal("Excluir modelo?","O modelo “"+(tpl?tpl.name:"")+"” será apagado deste aparelho.",
+        "Excluir modelo",function(){
+          state.templates=state.templates.filter(function(x){return x.id!==b.getAttribute("data-tpl-del")});
+          save();render();showNotice("Modelo excluído.")})}});
   $("#tpl-new").onclick=function(){templateForm(null)};
   $("#idea-add").onclick=function(){
     var t=val("idea-text");if(!t){showError("Escreva a ideia primeiro.");return}
@@ -1538,19 +1698,24 @@ function templateForm(t){
   var isNew=!t;t=t||{name:"",body:""};
   openModal(isNew?"Novo modelo de mensagem":"Editar modelo",
     field("Nome do modelo",txt("f-name",t.name,"Ex.: Mensagem carinhosa"))
-    +field("Texto da mensagem",area("f-body",t.body,8),
-      "Variáveis: {nome} {territorio} {localidade} {prazo} {nao_visitar} {link}")
-    +'<button type="button" class="btn primary block" id="f-save">Salvar modelo</button>'
-    +(!isNew&&state.templates.length>1
-      ?'<div class="btnrow"><button type="button" class="btn danger" id="f-del">Excluir modelo</button></div>':""));
+    +field("Texto do modelo",area("f-body",t.body,8),
+      "Variáveis: {nome} {nome_completo} {territorio} {localidade} {prazo} {nao_visitar}. Sem link — a imagem do cartão vai junto.")
+    +'<p style="margin:0 0 6px"><b>Prévia</b> <span class="dim">(exemplo — sem link)</span></p>'
+    +'<div class="msgpreview" id="f-preview"></div>'
+    +'<p class="tplstatus" id="f-status" role="status"></p>'
+    +'<button type="button" class="btn primary block" id="f-save">Salvar modelo</button>');
+  var bodyEl=$("#f-body"),prevEl=$("#f-preview"),statusEl=$("#f-status");
+  function refresh(){var ctx=previewContext();
+    prevEl.textContent=messageFromTemplate(bodyEl.value,ctx.t,ctx.p,ctx.a)}
+  bodyEl.addEventListener("input",refresh);refresh();
   $("#f-save").onclick=function(){
-    if(!val("f-name")||!val("f-body")){showError("Informe o nome e o texto do modelo.");return}
-    t.name=val("f-name");t.body=val("f-body");
-    if(isNew){t.id=uid();state.templates.push(t)}
-    save();closeModal();render();showNotice("Modelo “"+t.name+"” salvo.")};
-  var del=$("#f-del");if(del)del.onclick=function(){
-    state.templates=state.templates.filter(function(x){return x.id!==t.id});
-    save();closeModal();render();showNotice("Modelo excluído.")};
+    if(!val("f-name")||!bodyEl.value.trim()){
+      statusEl.textContent="Informe o nome e o texto do modelo antes de salvar.";
+      statusEl.className="tplstatus err";return}
+    if(isNew){t.id=uid();t.name=val("f-name");t.body=cleanTemplateBody(bodyEl.value);
+      state.templates.push(t);save()}
+    else saveTemplate(t.id,val("f-name"),bodyEl.value);
+    closeModal();render();showNotice("Modelo “"+t.name+"” salvo. É este texto, sem link, que vai no envio.")};
 }
 /* ===== link direto por território (#territorio-01) ===== */
 function territoryFromHash(){
