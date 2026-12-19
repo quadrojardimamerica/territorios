@@ -24,7 +24,12 @@
   document.documentElement.setAttribute("data-theme","light");
   document.documentElement.setAttribute("data-theme-pref","auto");}})();
 </script>
-<link rel="icon" href="data:,">
+<link rel="icon" href="assets/pwa/icone-192.png">
+<link rel="apple-touch-icon" href="assets/pwa/icone-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Territórios">
 <title>Territórios da Congregação</title>
 <style>
 :root{
@@ -422,6 +427,52 @@ button.mapagrande{display:block;width:100%;padding:0;border:0;background:none}
 .authnotice{background:var(--greenbg);color:var(--accent2);border:2px solid var(--accent);
   border-radius:14px;padding:14px 16px;font-weight:800;margin:12px 0;font-size:19px}
 button[disabled]{opacity:.6;cursor:wait}
+/* ===== melhorias de 19/12/2026 (aprovadas por Camargo) ===== */
+/* Mapa em tela cheia com zoom de dois dedos */
+#mapzoom{position:fixed;inset:0;z-index:90;background:#0c150e;display:none;flex-direction:column}
+#mapzoom.on{display:flex}
+#mapzoom .mzbar{display:flex;align-items:center;gap:10px;padding:10px 12px;color:#fff}
+#mapzoom .mzbar b{flex:1;font-size:19px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#mapzoom .mzbtn{min-width:56px;min-height:56px;border-radius:14px;border:2px solid rgba(255,255,255,.5);
+  background:rgba(255,255,255,.12);color:#fff;font-weight:900;font-size:22px;padding:6px 14px}
+#mapzoom .mzstage{flex:1;overflow:hidden;position:relative;touch-action:none}
+#mapzoom .mzimg{position:absolute;left:50%;top:50%;max-width:none;transform-origin:center center;user-select:none;-webkit-user-drag:none}
+#mapzoom .mzhint{color:#d7e8d7;text-align:center;padding:8px 14px 14px;font-size:16px;font-weight:700}
+.mapzoomhint{color:var(--dim);font-weight:700;text-align:center;margin:8px 0 0;font-size:16px}
+/* Avisos de vencimento e resumo da semana */
+.vencrow{display:flex;align-items:center;gap:12px;width:100%;text-align:left;color:var(--text);
+  background:var(--surface);border:2px solid var(--border);border-radius:16px;padding:13px 15px;margin:0 0 10px;min-height:70px}
+.vencrow .num{flex:0 0 auto;width:54px;height:54px;border-radius:14px;background:var(--surface2);color:var(--accent2);
+  display:flex;align-items:center;justify-content:center;font-size:23px;font-weight:900}
+.vencrow .info{flex:1;min-width:0}.vencrow .quem{display:block;font-weight:900;font-size:18px}
+.vencrow .prazo{display:block;color:var(--dim);font-weight:700;font-size:16px}
+.vencrow.late{border-color:var(--red);background:var(--redbg)}
+.vencrow.soon{border-color:var(--amber);background:var(--amberbg)}
+/* Últimas coberturas no cartão */
+.coberturas{background:var(--surface);border:1px solid var(--border);border-radius:18px;box-shadow:var(--shadow);padding:14px 18px;margin:0 0 16px}
+.coberturas h3{margin:0 0 8px;font-size:20px}
+.coberturas ul{margin:0;padding:0;list-style:none}
+.coberturas li{padding:8px 0;border-top:1px solid var(--border);font-size:18px}
+.coberturas li:first-of-type{border-top:0}
+.coberturas .quando{color:var(--dim);font-weight:700}
+/* Quadras do território */
+.quadragrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px;margin:12px 0}
+.quadracard{border:2px solid var(--border);border-radius:16px;overflow:hidden;background:var(--surface);text-align:left;padding:0;color:var(--text);width:100%}
+.quadracard img{width:100%;display:block;background:#fff}
+.quadracard .qbody{padding:10px 14px 14px}
+.quadracard .qbody b{font-size:20px}
+.qstatus{display:inline-block;padding:3px 12px;border-radius:999px;font-weight:800;font-size:15px;margin-left:8px;vertical-align:middle}
+.qstatus.feita{background:var(--greenbg);color:var(--accent2)}
+.qstatus.falta{background:var(--amberbg);color:var(--amber)}
+.qruas{color:var(--dim);font-weight:700;font-size:16px;margin-top:4px;line-height:1.35}
+.mapatotalbtn{display:block;width:100%;padding:0;border:0;background:none}
+.mapatotalbtn img{width:100%;border-radius:16px;border:1px solid var(--border);display:block}
+.qcheck{display:flex;align-items:center;gap:12px;min-height:58px;padding:12px 14px;border:2px solid var(--border);
+  border-radius:12px;background:var(--surface);font-weight:800;cursor:pointer;margin:0 0 10px}
+.qcheck:has(input:checked){border-color:var(--accent);background:var(--surface2)}
+.qcheck input{width:28px;height:28px;flex:0 0 auto;accent-color:var(--accent);margin:0}
+.installcard{background:var(--greenbg);border:2px solid var(--accent);border-radius:18px;padding:18px;margin:0 0 16px}
+
 </style>
 </head>
 <body>
@@ -442,6 +493,7 @@ button[disabled]{opacity:.6;cursor:wait}
   <div id="msg"></div>
   <main id="view"></main>
 </div>
+<div id="mapzoom" role="dialog" aria-modal="true" aria-label="Mapa ampliado"></div>
 <div id="modalroot"></div>
 <div id="printarea"></div>
 <input type="file" id="hiddenfile" accept="image/*" hidden>
@@ -804,7 +856,19 @@ function normalizeTerritoryData(){
     if(t.savedMessage==null){t.savedMessage="";changed=true}
     if(t.savedMessageMeta===undefined){t.savedMessageMeta=null;changed=true}});
   (state.assignments||[]).forEach(function(a){
-    if(a.sendObservation==null){a.sendObservation="";changed=true}});
+    if(a.sendObservation==null){a.sendObservation="";changed=true}
+    if(!Array.isArray(a.quadrasFeitas)){a.quadrasFeitas=[];changed=true}});
+  if(!Array.isArray(state.quadras)){state.quadras=[];changed=true}
+  /* Quadras recortadas por Camargo (espaço Recortar Quadras): a
+     Quadra 8 do território 01 entra uma vez, com as ruas que ele
+     escreveu. As próximas quadras que ele recortar entram aqui. */
+  if(!state.settings.quadrasV1){
+    if(!state.quadras.some(function(q){return q.id==="q-t01-08"}))
+      state.quadras.push({id:"q-t01-08",territoryNumber:"01",numero:8,cor:"#16a34a",
+        ruas:{cima:"Av 50 A",baixo:"Av 52 A",esquerda:"Rua 7 JA",direita:"Rua 6 JA"},
+        imagem:"assets/quadras/territorio-01/quadra-08.jpg",
+        mapaTotal:"assets/quadras/territorio-01/mapa-total.jpg"});
+    state.settings.quadrasV1=true;changed=true}
   if(!state.settings.territorio13NaoVisitarV1){
     var t13=(state.territories||[]).find(function(t){return t.number==="13"});
     if(t13&&!String(t13.doNotVisit||"").trim()){
@@ -907,7 +971,7 @@ function load(){
       if(changed)saveLocalOnly();
       return}}
   }catch(e){}
-  state=seedState(); hadLocalData=false; saveLocalOnly();
+  state=seedState(); hadLocalData=false; normalizeTerritoryData(); saveLocalOnly();
 }
 /* Salva só o cache deste aparelho (abertura, migração e dados que
    acabaram de vir do servidor — nada disso é uma alteração nova). */
@@ -1024,6 +1088,9 @@ function assignmentObsHtml(x){
     +esc(x.returnNotes)+'</span>';
   if(x.keepNotes)out+='<br><span class="dim">Por que ficou com o irmão: '
     +esc(x.keepNotes)+'</span>';
+  if(x.returnedDate&&Array.isArray(x.quadrasFeitas)&&x.quadrasFeitas.length)
+    out+='<br><span class="dim">Quadras trabalhadas: '
+      +esc(x.quadrasFeitas.slice().sort(function(m,n){return m-n}).join(", "))+'</span>';
   return out}
 /* ===== observação da última cobertura =====
    Quando o território é devolvido parcialmente (ou com observação),
@@ -1353,6 +1420,344 @@ function openTerritory(id){
 function clearTerritoryHash(){
   try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}
 }
+
+/* ===== melhorias aprovadas em 19/12/2026 =====
+   4 mapa com zoom · 5 histórico no cartão · 2 avisos de vencimento
+   6 lembrete de backup · 3 envio em um toque · 1 app instalável
+   + quadras recortadas por Camargo ligadas à devolução parcial. */
+function firstName(full){return String(full||"").trim().split(/\s+/)[0]||""}
+function quadrasOf(t){
+  return (state.quadras||[]).filter(function(q){
+    return q.territoryNumber===t.number})
+    .sort(function(x,y){return x.numero-y.numero})}
+function quadraProgress(t){
+  /* progresso = quadras feitas na cobertura mais recente:
+     a designação aberta (se já registrou) ou a última devolução */
+  var qs=quadrasOf(t);if(!qs.length)return {feitas:[],faltam:[],total:0};
+  var hist=state.assignments.filter(function(x){return x.territoryId===t.id})
+    .sort(function(x,y){return x.assignedDate<y.assignedDate?1:-1});
+  var feitas=[];
+  for(var i=0;i<hist.length;i++){
+    var x=hist[i];
+    if(x.returnedDate&&x.returnKind==="completo"){feitas=qs.map(function(q){return q.numero});break}
+    if(Array.isArray(x.quadrasFeitas)&&x.quadrasFeitas.length){feitas=x.quadrasFeitas.slice();break}
+    if(x.returnedDate)break;
+  }
+  var faltam=qs.map(function(q){return q.numero})
+    .filter(function(n){return feitas.indexOf(n)<0});
+  return {feitas:feitas,faltam:faltam,total:qs.length}}
+function quadrasSectionHtml(t){
+  var qs=quadrasOf(t);if(!qs.length)return "";
+  var pr=quadraProgress(t);
+  var total=qs[0].mapaTotal||"";
+  return '<h3 class="sec">Quadras</h3><section class="card">'
+  +'<p style="margin:4px 0">Progresso das quadras: <b>'+pr.feitas.length+' de '
+  +pr.total+'</b> quadra'+(pr.total===1?"":"s")+' trabalhada'+(pr.total===1?"":"s")
+  +(pr.faltam.length?'. Falta'+(pr.faltam.length===1?"":"m")+': <b>'
+    +esc(pr.faltam.join(", "))+'</b>.':'. Todas trabalhadas ✓')
+  +' O progresso se atualiza na devolução (completa ou parcial).</p>'
+  +(total?'<button type="button" class="mapatotalbtn" data-zoom-src="'+esc(total)
+    +'" data-zoom-title="Mapa total do território '+esc(t.number)
+    +' — quadras numeradas" aria-label="Ampliar o mapa total do território '
+    +esc(t.number)+'"><img src="'+esc(total)+'" alt="Mapa total do território '
+    +esc(t.number)+' com as quadras numeradas"></button>'
+    +'<p class="mapzoomhint">Mapa total — toque para ampliar</p>':"")
+  +'<div class="quadragrid">'+qs.map(function(q){
+      var feita=pr.feitas.indexOf(q.numero)>=0;
+      var ruas=[q.ruas&&q.ruas.cima,q.ruas&&q.ruas.baixo,
+        q.ruas&&q.ruas.esquerda,q.ruas&&q.ruas.direita]
+        .filter(function(x){return x}).join(" · ");
+      return '<button type="button" class="quadracard" data-zoom-src="'+esc(q.imagem)
+      +'" data-zoom-title="Quadra '+q.numero+' — Território '+esc(t.number)
+      +'" aria-label="Ampliar a imagem da Quadra '+q.numero+'">'
+      +'<img src="'+esc(q.imagem)+'" alt="Quadra '+q.numero+' do território '
+      +esc(t.number)+'">'
+      +'<span class="qbody"><b>Quadra '+q.numero+'</b>'
+      +'<span class="qstatus '+(feita?"feita":"falta")+'">'
+      +(feita?"Trabalhada ✓":"Falta trabalhar")+'</span>'
+      +(ruas?'<span class="qruas">'+esc(ruas)+'</span>':"")
+      +'</span></button>'}).join("")+'</div>'
+  +'<button type="button" class="btn whats block" id="send-quadras">'
+  +'Enviar mapa total e quadras para o dirigente</button>'
+  +'<p class="dim">O dirigente recebe o mapa total e a imagem de cada quadra, '
+  +'e repassa a cada dupla só as quadras dela.</p></section>'}
+function wireQuadras(t){
+  Array.prototype.forEach.call(document.querySelectorAll("[data-zoom-src]"),
+    function(b){b.onclick=function(){
+      openMapZoom(b.getAttribute("data-zoom-src"),b.getAttribute("data-zoom-title"))}});
+  var sb=$("#send-quadras");
+  if(sb)sb.onclick=function(){sendQuadras(t,sb)}}
+function sendQuadras(t,btn){
+  var qs=quadrasOf(t);if(!qs.length)return;
+  var label=btn.textContent;btn.disabled=true;btn.textContent="Preparando as imagens…";
+  var urls=[];
+  if(qs[0].mapaTotal)urls.push({url:qs[0].mapaTotal,
+    name:"territorio-"+t.number+"-mapa-total.jpg"});
+  qs.forEach(function(q){urls.push({url:q.imagem,
+    name:"territorio-"+t.number+"-quadra-"+q.numero+".jpg"})});
+  Promise.all(urls.map(function(u){
+    return fetch(u.url).then(function(r){return r.blob()})
+      .then(function(b){return new File([b],u.name,{type:b.type||"image/jpeg"})})}))
+  .then(function(files){
+    btn.disabled=false;btn.textContent=label;
+    if(navigator.canShare&&navigator.canShare({files:files})&&navigator.share){
+      navigator.share({files:files}).then(function(){
+        showNotice("Mapa total e quadras do território "+t.number
+          +" enviados ✓ Escolha o WhatsApp e o dirigente.")})
+      .catch(function(err){
+        if(!err||err.name!=="AbortError")
+          showError("Não consegui compartilhar as quadras agora. Tente de novo.")});
+    }else{
+      files.forEach(function(f){download(f.name,f)});
+      showNotice("Imagens baixadas. Abra o WhatsApp, na conversa do dirigente "
+        +"toque no clipe de anexar e escolha as imagens do território "+t.number+".")}})
+  .catch(function(){btn.disabled=false;btn.textContent=label;
+    showError("Não consegui preparar as imagens das quadras. Tente de novo.")})}
+/* Últimas coberturas (Melhoria 5): quem trabalhou, quando devolveu
+   e se foi completo ou parcial — direto no cartão do território. */
+function ultimasCoberturasHtml(t){
+  var hist=state.assignments.filter(function(x){
+      return x.territoryId===t.id&&x.returnedDate})
+    .sort(function(x,y){return x.returnedDate<y.returnedDate?1:-1}).slice(0,3);
+  if(!hist.length)return "";
+  return '<div class="coberturas"><h3>Últimas coberturas</h3><ul>'
+  +hist.map(function(x){
+      return '<li><b>'+esc(pubNameOf(x))+'</b> <span class="quando">— devolvido em '
+      +fmt(x.returnedDate)+' ('+(x.returnKind==="completo"?"completo":"parcial")+')</span>'
+      +(Array.isArray(x.quadrasFeitas)&&x.quadrasFeitas.length
+        ?'<br><span class="dim">Quadras trabalhadas: '
+          +esc(x.quadrasFeitas.slice().sort(function(m,n){return m-n}).join(", "))+'</span>':"")
+      +'</li>'}).join("")
+  +'</ul></div>'}
+/* Avisos de vencimento (Melhoria 2) */
+function dueInfo(t){
+  var a=openAssign(t.id);if(!a)return null;
+  var d=daysBetween(todayStr(),a.dueDate);
+  return {a:a,days:d}}
+function dueList(){
+  return sortedTerr().map(function(t){
+      var i=dueInfo(t);return i?{t:t,a:i.a,days:i.days}:null})
+    .filter(function(x){return x})
+    .sort(function(x,y){return x.days-y.days})}
+function dueRowHtml(x){
+  var late=x.days<0;
+  var prazo=late?("Venceu há "+Math.abs(x.days)+(Math.abs(x.days)===1?" dia":" dias")
+      +" — devolver era até "+fmt(x.a.dueDate))
+    :x.days===0?("Vence hoje, "+fmt(x.a.dueDate))
+    :("Faltam "+x.days+(x.days===1?" dia":" dias")+" — devolver até "+fmt(x.a.dueDate));
+  return '<button type="button" class="vencrow '+(late?"late":"soon")
+  +'" data-open-terr="'+x.t.id+'"><span class="num">'+esc(x.t.number)+'</span>'
+  +'<span class="info"><span class="quem">Com '+esc(pubNameOf(x.a))+'</span>'
+  +'<span class="prazo">'+esc(prazo)+'</span></span>'
+  +'<span class="seta" aria-hidden="true">›</span></button>'}
+function weeklySummaryDue(){
+  var seen=state.settings.weeklySummarySeenAt;
+  if(!seen)return true;
+  return daysBetween(String(seen).slice(0,10),todayStr())>=7}
+function weeklySummaryText(){
+  var list=dueList(),late=list.filter(function(x){return x.days<0}),
+    soon=list.filter(function(x){return x.days>=0&&x.days<=14}),
+    livres=sortedTerr().filter(function(t){return !openAssign(t.id)});
+  var linhas=["Resumo da semana dos territórios — "+fmt(todayStr())];
+  linhas.push("Vencidos: "+late.length+" · Vencendo em até 14 dias: "+soon.length
+    +" · Livres: "+livres.length+" · Em uso: "+list.length);
+  late.concat(soon).forEach(function(x){
+    linhas.push("Território "+x.t.number+" com "+pubNameOf(x.a)+" — "
+      +(x.days<0?"vencido há "+Math.abs(x.days)+" dia(s)":"faltam "+x.days+" dia(s)")
+      +", devolver até "+fmt(x.a.dueDate))});
+  return linhas.join("\n")}
+function weeklyCardHtml(){
+  var list=dueList(),late=list.filter(function(x){return x.days<0}),
+    soon=list.filter(function(x){return x.days>=0&&x.days<=14});
+  if(!weeklySummaryDue()&&!late.length)return "";
+  var name=state.settings.backupName||"Jamenson Lisboa";
+  return '<section class="card"><h2 class="cardtitle" style="margin:0 0 6px;font-size:24px">'
+  +iconHtml("relatorios","small")+'Resumo da semana</h2>'
+  +'<p style="margin:4px 0"><b>'+late.length+'</b> vencido'+(late.length===1?"":"s")
+  +' · <b>'+soon.length+'</b> vencendo em até 14 dias.</p>'
+  +late.concat(soon).slice(0,8).map(dueRowHtml).join("")
+  +'<div class="btnrow"><button type="button" class="btn whats" id="send-weekly">'
+  +'Enviar resumo para '+esc(firstName(name))+' pelo WhatsApp</button>'
+  +'<button type="button" class="btn" id="seen-weekly">Já vi — mostrar de novo na semana que vem</button></div></section>'}
+function wireWeekly(){
+  Array.prototype.forEach.call(document.querySelectorAll("[data-open-terr]"),
+    function(b){b.onclick=function(){openTerritory(b.getAttribute("data-open-terr"))}});
+  var sw=$("#send-weekly");
+  if(sw)sw.onclick=function(){
+    var msg=weeklySummaryText(),phone=state.settings.backupPhone;
+    copyText(msg,function(){},function(){},true);
+    if(phone)window.open(whatsLink(phone,msg),"_blank");
+    else if(navigator.share)navigator.share({text:msg}).catch(function(){});
+    else showNotice("Resumo copiado ✓ Cole no WhatsApp para enviar.");
+    state.settings.weeklySummarySeenAt=new Date().toISOString();save()};
+  var sn=$("#seen-weekly");
+  if(sn)sn.onclick=function(){
+    state.settings.weeklySummarySeenAt=new Date().toISOString();save();render();
+    showNotice("Resumo guardado. Ele volta na semana que vem — ou antes, se algum território vencer.")}}
+/* Mapa em tela cheia com zoom (Melhoria 4): abre com o território
+   inteiro centralizado, todas as ruas visíveis; dois dedos ampliam,
+   arrastar move, botões ajudam quem preferir tocar. */
+var mzState=null;
+function openMapZoom(src,title){
+  var root=$("#mapzoom");if(!root||!src)return;
+  root.innerHTML='<div class="mzbar"><b>'+esc(title||"Mapa")+'</b>'
+  +'<button type="button" class="mzbtn" id="mz-out" aria-label="Diminuir">−</button>'
+  +'<button type="button" class="mzbtn" id="mz-fit" style="font-size:16px">Mapa inteiro</button>'
+  +'<button type="button" class="mzbtn" id="mz-in" aria-label="Ampliar">+</button>'
+  +'<button type="button" class="mzbtn" id="mz-close" aria-label="Fechar">✕</button></div>'
+  +'<div class="mzstage" id="mz-stage"><img class="mzimg" id="mz-img" src="'+esc(src)
+  +'" alt="'+esc(title||"Mapa")+'"></div>'
+  +'<div class="mzhint">Amplie com dois dedos ou com os botões + e − · arraste para mover · “Mapa inteiro” volta a mostrar tudo</div>';
+  root.classList.add("on");
+  var stage=$("#mz-stage"),img=$("#mz-img");
+  mzState={scale:1,fit:1,x:0,y:0,pointers:{},startDist:0,startScale:1,
+    startX:0,startY:0,midX:0,midY:0};
+  function apply(){
+    img.style.transform="translate(-50%,-50%) translate("+mzState.x+"px,"+mzState.y+"px) scale("+mzState.scale+")"}
+  function fit(){
+    if(!img.naturalWidth)return;
+    var r=stage.getBoundingClientRect();
+    mzState.fit=Math.min(r.width/img.naturalWidth,r.height/img.naturalHeight);
+    mzState.scale=mzState.fit;mzState.x=0;mzState.y=0;apply()}
+  function zoomTo(ns,cx,cy){
+    ns=Math.max(mzState.fit,Math.min(mzState.fit*8,ns));
+    var r=stage.getBoundingClientRect();
+    var px=(cx==null?r.width/2:cx)-r.width/2,py=(cy==null?r.height/2:cy)-r.height/2;
+    var k=ns/mzState.scale;
+    mzState.x=px-(px-mzState.x)*k;mzState.y=py-(py-mzState.y)*k;
+    mzState.scale=ns;apply()}
+  img.onload=fit;if(img.complete&&img.naturalWidth)fit();
+  $("#mz-close").onclick=closeMapZoom;
+  $("#mz-fit").onclick=fit;
+  $("#mz-in").onclick=function(){zoomTo(mzState.scale*1.4)};
+  $("#mz-out").onclick=function(){zoomTo(mzState.scale/1.4)};
+  stage.addEventListener("pointerdown",function(e){
+    stage.setPointerCapture(e.pointerId);
+    mzState.pointers[e.pointerId]={x:e.clientX,y:e.clientY};
+    var pts=Object.values(mzState.pointers);
+    if(pts.length===2){
+      mzState.startDist=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);
+      mzState.startScale=mzState.scale;
+      mzState.midX=(pts[0].x+pts[1].x)/2;mzState.midY=(pts[0].y+pts[1].y)/2;
+      mzState.startX=mzState.x;mzState.startY=mzState.y}
+    else{mzState.startX=mzState.x;mzState.startY=mzState.y;
+      mzState.midX=e.clientX;mzState.midY=e.clientY}});
+  stage.addEventListener("pointermove",function(e){
+    if(!mzState.pointers[e.pointerId])return;
+    mzState.pointers[e.pointerId]={x:e.clientX,y:e.clientY};
+    var pts=Object.values(mzState.pointers),r=stage.getBoundingClientRect();
+    if(pts.length===2&&mzState.startDist>0){
+      var d=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);
+      var mx=(pts[0].x+pts[1].x)/2,my=(pts[0].y+pts[1].y)/2;
+      mzState.x=mzState.startX;mzState.y=mzState.startY;mzState.scale=mzState.startScale;
+      zoomTo(mzState.startScale*d/mzState.startDist,mx-r.left,my-r.top);
+      mzState.x+=(mx-mzState.midX);mzState.y+=(my-mzState.midY);apply()}
+    else if(pts.length===1){
+      mzState.x=mzState.startX+(e.clientX-mzState.midX);
+      mzState.y=mzState.startY+(e.clientY-mzState.midY);apply()}});
+  function endPointer(e){delete mzState.pointers[e.pointerId];
+    mzState.startX=mzState.x;mzState.startY=mzState.y;
+    var pts=Object.values(mzState.pointers);
+    if(pts.length===1){mzState.midX=pts[0].x;mzState.midY=pts[0].y}}
+  stage.addEventListener("pointerup",endPointer);
+  stage.addEventListener("pointercancel",endPointer);
+  stage.addEventListener("wheel",function(e){e.preventDefault();
+    var r=stage.getBoundingClientRect();
+    zoomTo(mzState.scale*(e.deltaY<0?1.15:1/1.15),e.clientX-r.left,e.clientY-r.top)},
+    {passive:false});
+  stage.addEventListener("dblclick",function(e){
+    var r=stage.getBoundingClientRect();
+    if(mzState.scale>mzState.fit*1.05)fit();
+    else zoomTo(mzState.fit*2.5,e.clientX-r.left,e.clientY-r.top)})}
+function closeMapZoom(){
+  var root=$("#mapzoom");if(root){root.classList.remove("on");root.innerHTML=""}
+  mzState=null}
+document.addEventListener("keydown",function(e){
+  if(e.key==="Escape"&&mzState)closeMapZoom()});
+/* Envio em um toque (Melhoria 3): do cartão do território, um toque
+   gera a imagem única com a mensagem salva DESTE território e abre o
+   compartilhamento. Para editar antes, continua o botão
+   “Editar mensagem”. Sem número inventado: sem WhatsApp cadastrado,
+   o celular mostra a lista de contatos. */
+function oneTouchMessage(t,a){
+  var p=pubById(a.publisherId)||{name:a.publisherName||"",phone:""};
+  var base;
+  if(String(t.savedMessage||"").trim()){
+    base=refreshSavedMessageData(t.savedMessage,t.savedMessageMeta,t,p,a);
+    base=syncTerritoryFieldInText(base,"",t.doNotVisit,
+      "Detalhe","ATENÇÃO",["nao_visitar","naoVisitar"]);
+    base=syncTerritoryFieldInText(base,"",t.fixedObservations,
+      "Observações","Observação fixa deste território",
+      ["observacao_territorio","observacoes_territorio","observacao_fixa"]);
+  }else{
+    if(!state.templates.length)state.templates=defaultTemplates();
+    base=messageFromTemplate(state.templates[0].body,t,p,a);
+  }
+  return finalMessageFromEdited(base,t,p,a)}
+function sendOneTouch(t,a){
+  var p=pubById(a.publisherId)||{name:a.publisherName||"",phone:""};
+  var btn=$("#waimg"),label=btn?btn.textContent:"";
+  if(btn){btn.disabled=true;btn.textContent="Gerando a imagem única…"}
+  var msg=oneTouchMessage(t,a);
+  copyText(msg,function(){},function(){},true);
+  composeCardImage(t,a,cardGreetingTemplate(),msg).then(function(blob){
+    var file=new File([blob],"territorio-"+t.number+".jpg",
+      {type:blob.type||"image/jpeg"});
+    function done(){if(btn){btn.disabled=false;btn.textContent=label}}
+    if(navigator.canShare&&navigator.canShare({files:[file]})&&navigator.share){
+      navigator.share({files:[file]}).then(function(){done();
+        showNotice("Imagem única enviada para "+p.name+" ✓ Cartão e mensagem "
+          +"deste território juntos, sem link. Para editar a mensagem antes "
+          +"de enviar, toque em “Editar mensagem”.")})
+      .catch(function(err){done();
+        if(!err||err.name!=="AbortError"){
+          download(file.name,blob);
+          showNotice("A imagem foi baixada ("+file.name+"). Abra o WhatsApp, "
+            +"na conversa de "+p.name+" toque no clipe de anexar e escolha essa imagem.")}});
+    }else{
+      done();download(file.name,blob);
+      showNotice("A imagem foi baixada ("+file.name+"). Abra o WhatsApp, "
+        +"na conversa de "+p.name+" toque no clipe de anexar e escolha essa imagem. "
+        +"A mensagem em texto também ficou copiada neste aparelho.")}})
+  .catch(function(){
+    if(btn){btn.disabled=false;btn.textContent=label}
+    showError("Não consegui gerar a imagem única agora. Toque em “Editar mensagem” "
+      +"para ver a prévia e enviar por lá.");
+    whatsModal(t,a,"imagem")})}
+/* Aplicativo instalável (Melhoria 1) */
+var deferredInstall=null;
+window.addEventListener("beforeinstallprompt",function(e){
+  e.preventDefault();deferredInstall=e;
+  if(typeof render==="function"&&!$("#app").hidden)render()});
+window.addEventListener("appinstalled",function(){
+  deferredInstall=null;
+  showNotice("Aplicativo instalado ✓ O ícone “Territórios” está na tela inicial "
+    +"e funciona mesmo sem internet.")});
+function isInstalledApp(){
+  return (window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)
+    ||window.navigator.standalone===true}
+function installCardHtml(){
+  if(isInstalledApp())return "";
+  return '<section class="installcard"><h2 class="cardtitle" style="margin:0 0 6px;font-size:24px">'
+  +iconHtml("territorios","small")+'Aplicativo no celular</h2>'
+  +'<p style="margin:4px 0">Instale o aplicativo para abrir com um toque no ícone '
+  +'<b>Territórios</b>, igual aos outros aplicativos — e ele funciona '
+  +'<b>mesmo sem internet</b> no campo, sincronizando quando o sinal voltar.</p>'
+  +(deferredInstall
+    ?'<button type="button" class="btn primary bigmain" id="install-app">Instalar aplicativo</button>'
+    :'<p class="dim">No Chrome: toque nos <b>três pontinhos</b> do navegador e em '
+      +'<b>“Instalar aplicativo”</b> (ou “Adicionar à tela inicial”). '
+      +'No iPhone: toque em <b>Compartilhar</b> e em <b>“Adicionar à Tela de Início”</b>.</p>')
+  +'</section>'}
+function wireInstall(){
+  var b=$("#install-app");
+  if(b)b.onclick=function(){
+    if(!deferredInstall)return;
+    deferredInstall.prompt();
+    deferredInstall.userChoice.then(function(r){
+      if(r&&r.outcome==="accepted")deferredInstall=null;
+      render()})}}
+
 /* ===== painel ===== */
 function backupDue(){var last=state.settings.lastBackupAt;if(!last)return true;
   return daysBetween(last.slice(0,10),todayStr())>=2}
@@ -1379,6 +1784,7 @@ function viewPainel(v){
   var atencao=ts.filter(function(t){
     var st=statusOf(t);return st==="vencido"||st==="avencer"});
   var vencidos=ts.filter(function(t){return statusOf(t)==="vencido"});
+  var vencendo14=dueList().filter(function(x){return x.days>=0&&x.days<=14});
   v.innerHTML='<div class="numeros">'
   +'<button type="button" class="numero livres" data-goto-filter="livres"><b>'
     +livres.length+'</b><span>Livres</span></button>'
@@ -1392,12 +1798,26 @@ function viewPainel(v){
         ?"1 território vencido — toque para ver qual é."
         :vencidos.length+" territórios vencidos — toque para ver quais são.")
       +'</span><span class="seta" aria-hidden="true">›</span></button>':"")
+  /* Avisos de vencimento: quem está vencido ou vence em até 14 dias,
+     com nome e prazo — toque abre o território. */
+  +((vencidos.length||vencendo14.length)
+    ?'<section class="card"><h2 class="cardtitle" style="margin:0 0 10px;font-size:24px">'
+      +iconHtml("relatorios","small")+'Avisos de vencimento</h2>'
+      +dueList().filter(function(x){return x.days<=14}).map(dueRowHtml).join("")
+      +'</section>':"")
   +'<button type="button" class="btn primary bigmain" data-goto-filter="todos">'
-  +iconHtml("territorios","small")+'Ver territórios</button>';
+  +iconHtml("territorios","small")+'Ver territórios</button>'
+  /* Lembrete do backup do S-13 a cada 2 dias, com o botão pronto. */
+  +(backupDue()?backupCardHtml():"")
+  +weeklyCardHtml()
+  +installCardHtml();
   Array.prototype.forEach.call(v.querySelectorAll("[data-goto-filter]"),function(b){
     b.onclick=function(){
       terrFilter=b.getAttribute("data-goto-filter");
       tab="territorios";selTerr=selPub=selCamp=null;render();window.scrollTo(0,0)}});
+  Array.prototype.forEach.call(v.querySelectorAll("[data-open-terr]"),function(b){
+    b.onclick=function(){openTerritory(b.getAttribute("data-open-terr"))}});
+  wireBackup();wireWeekly();wireInstall();
 }
 function campProgress(c){var covered=Object.keys(c.covered||{}).length;
   var goal=c.goal||state.territories.length;
@@ -1471,9 +1891,10 @@ function viewTerritory(v,t){
   +'<h2 class="tela">Território '+esc(t.number)+'</h2>'
   +'<p class="subtela">'+esc(det)+'</p>'
   +'<button type="button" class="mapagrande" id="mapbtn" '
-  +'aria-label="Mapa do território '+esc(t.number)+' — toque para trocar a imagem">'
+  +'aria-label="Mapa do território '+esc(t.number)+' — toque para ampliar em tela cheia">'
   +'<img src="'+esc(mapSrc(t))+'" alt="Mapa do cartão do território '+esc(t.number)
   +' ('+esc(t.locality||"")+')"></button>'
+  +'<p class="mapzoomhint">Toque no mapa para ampliar em tela cheia, com todas as ruas</p>'
   +'<div class="situacao">'
   +'<div class="linha"><span class="rot">Situação</span><span class="val">'
   +esc(STATUS[statusOf(t)][0])+'</span></div>'
@@ -1484,6 +1905,7 @@ function viewTerritory(v,t){
     :'<div class="linha"><span class="rot">Última vez concluído</span>'
       +'<span class="val">'+fmt(lastCompleted(t.id))+'</span></div>')
   +'</div>'
+  +ultimasCoberturasHtml(t)
   +(territoryDoNotVisit(t)
     ?'<div class="naovisitarbox"><b>Não visitar</b>'
       +esc(territoryDoNotVisit(t))+'</div>':"")
@@ -1492,11 +1914,15 @@ function viewTerritory(v,t){
   +lastReturnObsHtml(t,"detalhe")
   +(a?designationObsHtml(a):"")
   +(a?'<button type="button" class="btn whats bigmain" id="waimg">'
-      +'Enviar pelo WhatsApp</button>'
+      +'Enviar para '+esc(firstName(pubNameOf(a)))+' pelo WhatsApp</button>'
       +'<button type="button" class="btn bigmain devolvermain" id="returnbtn">'
       +'Devolver</button>'
     :'<button type="button" class="btn primary bigmain" id="assignbtn">'
       +'Designar</button>')
+  +(a?'<p class="dim" style="margin:8px 0 0">Um toque: a imagem única sai direto, '
+      +'com a mensagem salva deste território. Para editar a mensagem antes de '
+      +'enviar, toque em “Editar mensagem”.</p>':"")
+  +quadrasSectionHtml(t)
   +'<div class="discretos">'
   +'<button type="button" id="toggle-msg" aria-expanded="false">Editar mensagem</button>'
   +'<button type="button" id="toggle-opcoes" aria-expanded="false">Mais opções</button>'
@@ -1610,11 +2036,12 @@ function viewTerritory(v,t){
         showNotice("Mensagem própria do território "+t.number
           +" apagada. O próximo envio recomeça do modelo.")})};
   $("#copylink").onclick=function(){copyTerritoryLink(t)};
-  $("#mapbtn").onclick=function(){pickMapImage(t)};
+  $("#mapbtn").onclick=function(){openMapZoom(mapSrc(t),"Território "+t.number+" — "+(t.locality||""))};
   var cm=$("#changemap");if(cm)cm.onclick=function(){pickMapImage(t)};
   var ab=$("#assignbtn");if(ab)ab.onclick=function(){assignForm(t)};
   var rb=$("#returnbtn");if(rb)rb.onclick=function(){returnForm(t,a)};
-  var wi=$("#waimg");if(wi)wi.onclick=function(){whatsModal(t,a,"imagem")};
+  var wi=$("#waimg");if(wi)wi.onclick=function(){sendOneTouch(t,a)};
+  wireQuadras(t);
   $("#prints12").onclick=function(){printHtml("Cartão de Mapa de Território (S-12)",
     state.settings.congregation+" — "+state.settings.locality,s12Html(t,true))};
   $("#editterr").onclick=function(){territoryForm(t)};
@@ -1739,6 +2166,18 @@ function returnForm(t,a){
     +field("Observação (opcional)",area("f-rnotes","",3),
       "Sobre o trabalho feito. Ex.: no parcial, o que ficou faltando; quadra que faltou, endereço novo para não visitar… Esta observação fica visível ao designar e ao enviar o território para o próximo irmão — vai incluída na mensagem e na imagem do cartão.")
     +'</div>'
+    /* Quadras trabalhadas: o progresso quadra por quadra acompanha
+       a devolução parcial e aparece no cartão do território. */
+    +(quadrasOf(t).length
+      ?'<div class="privfield"><span class="privtitle">Quais quadras foram trabalhadas?</span>'
+        +'<small>Marque as quadras concluídas nesta cobertura. Na devolução completa, todas entram sozinhas.</small>'
+        +quadrasOf(t).map(function(q){
+            var pr=quadraProgress(t);
+            var on=pr.feitas.indexOf(q.numero)>=0;
+            return '<label class="qcheck"><input type="checkbox" name="f-quadra" value="'
+            +q.numero+'"'+(on?" checked":"")+'>Quadra '+q.numero
+            +(on?' <span class="dim">(já estava feita)</span>':"")+'</label>'}).join("")
+        +'</div>':"")
     /* Passo 2: destino do território. Se ficar com o irmão, aparece
        outro quadro de observação, com o porquê. */
     +'<div class="privfield"><span class="privtitle">2. Para onde vai o território?</span>'
@@ -1774,6 +2213,12 @@ function returnForm(t,a){
        a do trabalho feito sempre; a do porquê, só quando o
        território permanece com o irmão. */
     a.returnNotes=val("f-rnotes");
+    if(quadrasOf(t).length){
+      a.quadrasFeitas=a.returnKind==="completo"
+        ?quadrasOf(t).map(function(q){return q.numero})
+        :Array.prototype.map.call(
+            document.querySelectorAll('input[name="f-quadra"]:checked'),
+            function(el){return Number(el.value)})}
     a.keepNotes=fica?val("f-keepnotes"):"";
     if(a.returnKind==="completo"&&a.campaignId){var c=campById(a.campaignId);
       if(c){c.covered=c.covered||{};c.covered[t.id]=rdate}}
@@ -1781,7 +2226,8 @@ function returnForm(t,a){
       publisherName:nome,
       kind:a.kind,assignedDate:rdate,dueDate:addMonths(rdate,months),returnedDate:null,
       returnKind:null,returnNotes:"",keepNotes:"",
-      campaignId:a.campaignId,notes:"Nova cobertura",sendObservation:""})}
+      campaignId:a.campaignId,notes:"Nova cobertura",sendObservation:"",
+      quadrasFeitas:(a.quadrasFeitas||[]).slice()})}
     save();closeModal();render();
     showNotice("Território "+t.number+" devolvido por "+nome+" em "+fmt(rdate)
       +" ("+(a.returnKind==="completo"?"completo":"parcial")+"), registrado no S-13. "
@@ -4096,6 +4542,11 @@ window.addEventListener("hashchange",function(){
   if(!session)return;
   if(/^#territorio-/i.test(location.hash||""))applyHash();
   else if(selTerr){selTerr=null;render()}});
+/* Aplicativo instalável e sem internet: guarda o aplicativo e os
+   cartões neste aparelho; os dados sincronizam quando o sinal volta. */
+if("serviceWorker" in navigator&&location.protocol.indexOf("http")===0){
+  window.addEventListener("load",function(){
+    navigator.serviceWorker.register("sw.js").catch(function(){})})}
 startSyncLoops();
 (function startApp(){
   var authHash=parseAuthHash(location.hash);
