@@ -71,6 +71,7 @@ p.dim,.dim{color:var(--dim)}
 .btn.block{display:flex;width:100%}
 .btnrow{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
 .btnrow .btn{flex:1 1 200px}
+.btnrow.tight .btn{flex:1 1 120px}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 16px}
 .chips button{min-height:48px;padding:8px 16px;border-radius:999px;border:2px solid var(--border);
   background:var(--surface);font-weight:800}
@@ -168,12 +169,12 @@ function seedState(){
     id:"t"+t.number, number:t.number, name:t.name, locality:t.locality, type:"residencial",
     notes:t.notes, doNotVisit:(t.number==="01"?"Quadra 11 — não bater":""), doVisit:"",
     mapAsset:"assets/cartao-"+t.number+".jpg", mapData:null};});
-  var pubs = SEED_PUBLISHERS.map(function(n,i){return {id:"p"+(i+1),name:n,phone:"",notes:""}});
+  var pubs = SEED_PUBLISHERS.map(function(n,i){return {id:"p"+(i+1),name:n,phone:"",group:"",notes:""}});
   return {version:1,
     settings:{congregation:"Jardim América",locality:"Jardim América — Rio Claro, SP",
       defaultMonths:4,backupName:"Jamenson Lisboa",backupPhone:"",lastBackupAt:null},
     territories:terr, publishers:pubs,
-    assignments:[{id:"a1",territoryId:"t01",publisherId:"p1",kind:"pessoal",
+    assignments:[{id:"a1",territoryId:"t01",publisherId:"p1",publisherName:"Adalberto Camargo",kind:"pessoal",
       assignedDate:"2026-12-19",dueDate:"2027-04-19",returnedDate:null,returnKind:null,
       campaignId:null,notes:""}],
     campaigns:[],
@@ -185,7 +186,7 @@ function seedState(){
 var state;
 function load(){
   try{var raw=localStorage.getItem(LS_KEY);
-    if(raw){var s=JSON.parse(raw); if(s&&s.territories&&s.publishers){state=s;
+    if(raw){var s=JSON.parse(raw); if(s&&s.territories&&s.publishers){state=s;normalizePubs();
       /* correção da grafia confirmada por Camargo: Gesaias Vencatto */
       var changed=false;
       state.publishers.forEach(function(p){
@@ -215,6 +216,15 @@ function daysBetween(a,b){return Math.round((new Date(b+"T12:00:00")-new Date(a+
 function serviceYear(iso){var p=iso.split("-").map(Number);return p[1]>=9?p[0]:p[0]-1}
 function terrById(id){return state.territories.find(function(t){return t.id===id})}
 function pubById(id){return state.publishers.find(function(p){return p.id===id})}
+/* Nome de quem comandou: se o publicador for excluído da lista, o nome
+   guardado na designação mantém o histórico do S-13 intacto. */
+function pubNameOf(a){var p=a?pubById(a.publisherId):null;
+  return p?p.name:((a&&a.publisherName)||"—")}
+function normalizePubs(){
+  state.publishers.forEach(function(p){
+    if(p.group==null)p.group="";if(p.phone==null)p.phone="";if(p.notes==null)p.notes=""});
+  state.assignments.forEach(function(a){
+    if(!a.publisherName){var p=pubById(a.publisherId);if(p)a.publisherName=p.name}})}
 function campById(id){return state.campaigns.find(function(c){return c.id===id})}
 function openAssign(tid){return state.assignments.find(function(a){
   return a.territoryId===tid&&!a.returnedDate})}
@@ -296,7 +306,7 @@ function terrCard(t){
   return '<article class="tcard"><img src="'+esc(mapSrc(t))+'" alt="Mapa do território '+esc(t.number)+'" loading="lazy">'
   +'<div class="body"><h3>Território '+esc(t.number)+' '+pill(t)+'</h3>'
   +'<p class="dim" style="margin:2px 0">'+esc(t.name)+'</p>'
-  +(a?'<p style="margin:6px 0">Com <b>'+esc(p?p.name:"—")+'</b> desde '+fmt(a.assignedDate)
+  +(a?'<p style="margin:6px 0">Com <b>'+esc(pubNameOf(a))+'</b> desde '+fmt(a.assignedDate)
       +'<br>Devolver até <b>'+fmt(a.dueDate)+'</b>'+(a.kind==="grupo"?" · grupo":"")+'</p>'
     :'<p style="margin:6px 0">Livre para designar.</p>')
   +(t.doNotVisit?'<p class="donot" style="margin:6px 0">Não visitar: '+esc(t.doNotVisit)+'</p>':"")
@@ -389,7 +399,7 @@ function viewTerritories(v){
     if(terrFilter!=="todos"&&terrFilter!=="emuso"&&statusOf(t)!==terrFilter)return false;
     if(!q)return true;
     var a=openAssign(t.id),p=a?pubById(a.publisherId):null;
-    return (t.number+" "+t.name+" "+t.locality+" "+(p?p.name:"")).toLowerCase().indexOf(q)>=0});
+    return (t.number+" "+t.name+" "+t.locality+" "+(a?pubNameOf(a):"")).toLowerCase().indexOf(q)>=0});
   v.innerHTML='<h2 class="sec">Territórios ('+ts.length+')</h2>'
   +'<input type="search" class="search" id="tsearch" placeholder="Buscar por número, localidade ou irmão…" value="'+esc(terrSearch)+'" aria-label="Buscar território">'
   +'<div class="chips">'+chips.map(function(c){
@@ -435,7 +445,7 @@ function viewTerritory(v,t){
   +'<p class="linkbox" id="territorylink">'+esc(territoryLink(t))+'</p></section>';
   if(a){var camp=a.campaignId?campById(a.campaignId):null;
     html+='<section class="card"><h3 style="margin:0 0 6px">Designação atual</h3>'
-    +'<dl class="kv"><dt>Com</dt><dd><b>'+esc(p?p.name:"—")+'</b>'+(a.kind==="grupo"?" (grupo)":" (pessoal)")+'</dd>'
+    +'<dl class="kv"><dt>Com</dt><dd><b>'+esc(pubNameOf(a))+'</b>'+(a.kind==="grupo"?" (grupo)":" (pessoal)")+'</dd>'
     +'<dt>Designado em</dt><dd>'+fmt(a.assignedDate)+'</dd>'
     +'<dt>Devolver até</dt><dd><b>'+fmt(a.dueDate)+'</b></dd>'
     +(camp?'<dt>Campanha</dt><dd>'+esc(camp.name)+'</dd>':"")
@@ -454,8 +464,8 @@ function viewTerritory(v,t){
   +(t.mapData?'<button type="button" class="btn" id="restoremap">Voltar ao mapa original</button>':"")
   +'</div>'
   +'<h3 class="sec">Histórico (vai para o S-13)</h3><section class="card">'
-  +(hist.length?'<ul class="hist">'+hist.map(function(x){var pp=pubById(x.publisherId);
-      return '<li><b>'+esc(pp?pp.name:"—")+'</b>'+(x.kind==="grupo"?" (grupo)":"")
+  +(hist.length?'<ul class="hist">'+hist.map(function(x){
+      return '<li><b>'+esc(pubNameOf(x))+'</b>'+(x.kind==="grupo"?" (grupo)":"")
       +'<br>Designado em '+fmt(x.assignedDate)+' · prazo '+fmt(x.dueDate)
       +(x.returnedDate?'<br>Devolvido em <b>'+fmt(x.returnedDate)+'</b> — '
         +(x.returnKind==="completo"?"completo":"parcial")
@@ -538,7 +548,8 @@ function assignForm(t){
     +'<button type="button" class="btn primary block" id="f-save">Designar e registrar no S-13</button>');
   $("#f-date").onchange=function(e){$("#f-due").value=addMonths(e.target.value,months)};
   $("#f-save").onclick=function(){
-    var a={id:uid(),territoryId:t.id,publisherId:val("f-pub"),kind:val("f-kind"),
+    var a={id:uid(),territoryId:t.id,publisherId:val("f-pub"),
+      publisherName:(pubById(val("f-pub"))||{}).name||"",kind:val("f-kind"),
       assignedDate:val("f-date")||td,dueDate:val("f-due")||addMonths(td,months),
       returnedDate:null,returnKind:null,campaignId:val("f-camp")||null,notes:val("f-notes")};
     state.assignments.push(a);save();closeModal();selTerr=t.id;render();
@@ -549,7 +560,7 @@ function assignForm(t){
 function returnForm(t,a){
   var p=pubById(a.publisherId),td=todayStr(),months=state.settings.defaultMonths||4;
   openModal("Devolver território "+t.number,
-    '<p>Estava com <b>'+esc(p?p.name:"—")+'</b> desde '+fmt(a.assignedDate)
+    '<p>Estava com <b>'+esc(pubNameOf(a))+'</b> desde '+fmt(a.assignedDate)
     +', prazo '+fmt(a.dueDate)+'.</p>'
     +field("Data da devolução",txt("f-rdate",td,"","date"))
     +field("Como foi trabalhado?",
@@ -568,11 +579,12 @@ function returnForm(t,a){
       if(c){c.covered=c.covered||{};c.covered[t.id]=rdate}}
     var fica=val("f-rdest")==="fica";
     if(fica){state.assignments.push({id:uid(),territoryId:t.id,publisherId:a.publisherId,
+      publisherName:pubNameOf(a),
       kind:a.kind,assignedDate:rdate,dueDate:addMonths(rdate,months),returnedDate:null,
       returnKind:null,campaignId:a.campaignId,notes:"Nova cobertura"})}
     save();closeModal();render();
     showNotice("Devolução do território "+t.number+" registrada"
-      +(fica?" e nova cobertura aberta para "+(p?p.name:"")+".":". Território livre."))};
+      +(fica?" e nova cobertura aberta para "+pubNameOf(a)+".":". Território livre."))};
 }
 function territoryForm(t){
   var isNew=!t;t=t||{number:"",name:"",locality:"",type:"residencial",notes:"",doNotVisit:"",doVisit:""};
@@ -611,26 +623,37 @@ function territoryForm(t){
 function viewPublishers(v){
   var q=pubSearch.trim().toLowerCase(),td=todayStr();
   var pubs=state.publishers.slice().sort(function(a,b){return a.name.localeCompare(b.name,"pt-BR")})
-    .filter(function(p){return !q||p.name.toLowerCase().indexOf(q)>=0});
+    .filter(function(p){return !q||(p.name+" "+(p.group||"")).toLowerCase().indexOf(q)>=0});
   v.innerHTML='<h2 class="sec">Publicadores ('+state.publishers.length+')</h2>'
-  +'<p class="dim">Irmãos que podem receber o privilégio de comandar território. Cadastre o WhatsApp de cada um para enviar de um toque só.</p>'
-  +'<input type="search" class="search" id="psearch" placeholder="Buscar irmão…" value="'+esc(pubSearch)+'" aria-label="Buscar publicador">'
-  +'<section class="card">'+(pubs.length?pubs.map(function(p){
+  +'<p class="dim">Irmãos que podem receber o privilégio de comandar território. Aqui você pode <b>adicionar</b> um novo publicador, <b>editar</b> quem já está na lista (se errar o nome ou o WhatsApp, é só arrumar) e <b>excluir</b> quem não deve mais ficar na lista. Tudo fica salvo neste aparelho na hora.</p>'
+  +'<button type="button" class="btn primary block copylink" id="newpub">+ Adicionar novo publicador</button>'
+  +'<input type="search" class="search" id="psearch" style="margin-top:14px" placeholder="Buscar irmão…" value="'+esc(pubSearch)+'" aria-label="Buscar publicador">'
+  +'<section class="card" style="margin-top:14px">'+(pubs.length?pubs.map(function(p){
       var held=state.assignments.filter(function(a){return a.publisherId===p.id&&!a.returnedDate});
       var late=held.filter(function(a){return a.dueDate<td});
-      return '<div class="listrow"><div><b style="font-size:20px">'+esc(p.name)+'</b>'
+      return '<div class="listrow" style="display:block"><div><b style="font-size:20px">'+esc(p.name)+'</b>'
       +'<br><span class="dim">'+(p.phone?"WhatsApp: "+esc(p.phone):"WhatsApp ainda não cadastrado")
+      +(p.group?' · Grupo de serviço: '+esc(p.group):"")
       +' · '+held.length+' território(s) em mãos'
       +(late.length?' · <span class="donot">'+late.length+' vencido(s)</span>':"")+'</span></div>'
-      +'<button type="button" class="btn" data-open-pub="'+p.id+'">Abrir</button></div>'}).join("")
+      +'<div class="btnrow tight" style="margin-bottom:0">'
+      +'<button type="button" class="btn primary" data-open-pub="'+p.id+'">Abrir</button>'
+      +'<button type="button" class="btn" data-edit-pub="'+p.id+'">Editar</button>'
+      +'<button type="button" class="btn danger" data-del-pub="'+p.id+'">Excluir</button>'
+      +'</div></div>'}).join("")
     :'<p class="dim">Nenhum publicador encontrado.</p>')+'</section>'
-  +'<div class="btnrow"><button type="button" class="btn primary" id="newpub">+ Novo publicador</button></div>';
+  +'<button type="button" class="btn primary block copylink" id="newpub2">+ Adicionar novo publicador</button>';
   $("#psearch").oninput=function(e){pubSearch=e.target.value;
     var pos=e.target.selectionStart;viewPublishers(v);
     var el=$("#psearch");el.focus();el.setSelectionRange(pos,pos)};
   Array.prototype.forEach.call(v.querySelectorAll("[data-open-pub]"),function(b){
     b.onclick=function(){selPub=b.getAttribute("data-open-pub");render();window.scrollTo(0,0)}});
+  Array.prototype.forEach.call(v.querySelectorAll("[data-edit-pub]"),function(b){
+    b.onclick=function(){publisherForm(pubById(b.getAttribute("data-edit-pub")))}});
+  Array.prototype.forEach.call(v.querySelectorAll("[data-del-pub]"),function(b){
+    b.onclick=function(){deletePublisher(pubById(b.getAttribute("data-del-pub")))}});
   $("#newpub").onclick=function(){publisherForm(null)};
+  $("#newpub2").onclick=function(){publisherForm(null)};
 }
 function viewPublisher(v,p){
   if(!p){selPub=null;return render()}
@@ -640,8 +663,11 @@ function viewPublisher(v,p){
   v.innerHTML=backBtn("Voltar aos publicadores")
   +'<h2 class="sec">'+esc(p.name)+'</h2>'
   +'<section class="card"><dl class="kv"><dt>WhatsApp</dt><dd>'+esc(p.phone||"não cadastrado")+'</dd>'
+  +'<dt>Grupo de serviço</dt><dd>'+esc(p.group||"não informado")+'</dd>'
   +(p.notes?'<dt>Obs.</dt><dd>'+esc(p.notes)+'</dd>':"")+'</dl>'
-  +'<div class="btnrow"><button type="button" class="btn" id="editpub">Editar / cadastrar WhatsApp</button></div></section>'
+  +'<div class="btnrow tight" style="margin-bottom:0">'
+  +'<button type="button" class="btn primary" id="editpub">Editar</button>'
+  +'<button type="button" class="btn danger" id="delpub">Excluir</button></div></section>'
   +'<h3 class="sec">Territórios em mãos ('+held.length+')</h3>'
   +(held.length?'<div class="grid">'+held.map(function(a){
       return terrCard(terrById(a.territoryId))}).join("")+'</div>'
@@ -653,28 +679,73 @@ function viewPublisher(v,p){
     :'<p class="dim">Nenhuma devolução registrada ainda.</p>')+'</section>';
   wireBack();wireTerrCards(v);
   $("#editpub").onclick=function(){publisherForm(p)};
+  $("#delpub").onclick=function(){deletePublisher(p)};
 }
 function publisherForm(p){
-  var isNew=!p;p=p||{name:"",phone:"",notes:""};
-  openModal(isNew?"Novo publicador":"Editar "+p.name,
-    field("Nome",txt("f-name",p.name,"Nome do irmão"))
+  var isNew=!p;p=p||{name:"",phone:"",group:"",notes:""};
+  openModal(isNew?"Adicionar novo publicador":"Editar publicador",
+    '<div id="f-err"></div>'
+    +field("Nome do publicador",txt("f-name",p.name,"Nome do irmão"))
     +field("WhatsApp (com DDD)",txt("f-phone",p.phone,"Ex.: 19 99999-9999","tel"),
       "Com o número cadastrado, o envio abre direto na conversa do irmão.")
+    +field("Grupo de serviço",txt("f-group",p.group,"Ex.: Grupo 1"),
+      "Grupo de saída de campo do irmão, se tiver. Pode deixar vazio.")
     +field("Observações",area("f-notes",p.notes,2))
-    +'<button type="button" class="btn primary block" id="f-save">Salvar publicador</button>'
+    +'<button type="button" class="btn primary block copylink" id="f-save">'
+    +(isNew?"Adicionar publicador":"Salvar alterações")+'</button>'
     +(!isNew?'<div class="btnrow"><button type="button" class="btn danger" id="f-del">Excluir publicador</button></div>':""));
+  function formError(t){$("#f-err").innerHTML='<div class="errorbox" role="alert">'+esc(t)+'</div>'}
   $("#f-save").onclick=function(){
-    if(!val("f-name")){showError("Informe o nome do irmão.");return}
-    p.name=val("f-name");p.phone=val("f-phone");p.notes=val("f-notes");
-    if(isNew){p.id=uid();state.publishers.push(p)}
-    save();closeModal();render();showNotice(p.name+" salvo.")};
-  var del=$("#f-del");if(del)del.onclick=function(){
-    var has=state.assignments.some(function(a){return a.publisherId===p.id});
-    if(has){showError("Este irmão tem designações no histórico do S-13, então não pode ser excluído. Você pode editar o nome e o WhatsApp.");return}
-    confirmModal("Excluir "+p.name+"?","O cadastro será apagado deste aparelho.",
-      "Excluir publicador",function(){
-        state.publishers=state.publishers.filter(function(x){return x.id!==p.id});
-        selPub=null;save();render();showNotice("Publicador excluído.")})};
+    var name=val("f-name");
+    if(!name){formError("Informe o nome do irmão.");return}
+    var norm=function(x){return x.trim().toLowerCase().replace(/\s+/g," ")};
+    var dup=state.publishers.find(function(x){return x!==p&&norm(x.name)===norm(name)});
+    if(dup){formError("Já existe um publicador chamado "+dup.name+" na lista. "
+      +"Se for a mesma pessoa, feche esta janela e toque em Editar no nome dele para arrumar.");return}
+    p.name=name;p.phone=val("f-phone");p.group=val("f-group");p.notes=val("f-notes");
+    if(isNew){p.id=uid();state.publishers.push(p);pubSearch=""}
+    save();closeModal();render();
+    showNotice(isNew?p.name+" adicionado à lista de publicadores e salvo neste aparelho."
+      :"Alterações de "+p.name+" salvas neste aparelho.")};
+  var del=$("#f-del");if(del)del.onclick=function(){deletePublisher(p)};
+}
+function deletePublisher(p){
+  if(!p)return;
+  var held=state.assignments.filter(function(a){return a.publisherId===p.id&&!a.returnedDate});
+  if(held.length){
+    var nums=held.map(function(a){var t=terrById(a.territoryId);
+      return "nº "+(t?t.number:"?")}).join(", ");
+    openModal("Ainda não dá para excluir "+p.name,
+      '<p style="font-size:19px"><b>'+esc(p.name)+'</b> está com território em uso agora: <b>'
+      +esc(nums)+'</b>.</p>'
+      +'<p style="font-size:19px">Para excluir, <b>primeiro registre a devolução</b> desse território. '
+      +'Depois da devolução, a exclusão fica liberada.</p>'
+      +'<div class="btnrow"><button type="button" class="btn primary" id="del-open">Abrir '+esc(p.name)+'</button></div>');
+    $("#del-open").onclick=function(){closeModal();selPub=p.id;render();window.scrollTo(0,0)};
+    return;
+  }
+  var hist=state.assignments.filter(function(a){return a.publisherId===p.id&&a.returnedDate});
+  openModal("Excluir "+p.name+"?",
+    '<p style="font-size:19px"><b>'+esc(p.name)+'</b> vai sair da lista de publicadores e não vai '
+    +'mais aparecer para receber território.</p>'
+    +(hist.length
+      ?'<p style="font-size:19px">O histórico dele <b>continua no S-13</b>: as '+hist.length
+       +' designação(ões) já devolvida(s) ficam registradas com o nome dele, como registro histórico. '
+       +'Nenhum território é apagado.</p>'
+      :'<p style="font-size:19px">Ele não tem designações registradas, então nada muda no S-13.</p>')
+    +'<p style="font-size:19px"><b>Tem certeza que quer excluir?</b></p>'
+    +'<div class="btnrow tight">'
+    +'<button type="button" class="btn primary" id="del-no">Não, manter</button>'
+    +'<button type="button" class="btn danger" id="del-yes">Sim, excluir</button></div>');
+  $("#del-no").onclick=closeModal;
+  $("#del-yes").onclick=function(){
+    /* Guarda o nome nas designações antigas: o S-13 não perde o histórico. */
+    state.assignments.forEach(function(a){
+      if(a.publisherId===p.id)a.publisherName=p.name});
+    state.publishers=state.publishers.filter(function(x){return x.id!==p.id});
+    selPub=null;tab="publicadores";save();closeModal();render();
+    showNotice(p.name+" excluído da lista de publicadores."
+      +(hist.length?" O histórico dele continua registrado no S-13.":""))};
 }
 /* ===== campanhas ===== */
 function viewCampaigns(v){
@@ -760,7 +831,7 @@ function defaultMessage(t,p,a){
     "Olá, {nome}! Você recebeu o território nº {territorio} ({localidade}). Devolver até {prazo}. Não visitar: {nao_visitar}. Obrigado!",t,p,a);
 }
 function whatsModal(t,a,mode){
-  var p=pubById(a.publisherId)||{name:"",phone:""};
+  var p=pubById(a.publisherId)||{name:a.publisherName||"",phone:""};
   openModal(mode==="imagem"?"Enviar imagem + mensagem":"Enviar mensagem",
     '<p>Território <b>'+esc(t.number)+'</b> para <b>'+esc(p.name)+'</b>, devolver até <b>'+fmt(a.dueDate)+'</b>.</p>'
     +field("Modelo de mensagem",
@@ -844,7 +915,7 @@ function composeCardImage(t,a){
         var band=[];
         band.push({text:"Território nº "+t.number+(t.name?" — "+t.name:""),
           font:"bold 46px "+sans,color:"#14532d"});
-        if(a&&p)band.push({text:"Designado para: "+p.name+(a.kind==="grupo"?" (grupo)":""),
+        if(a)band.push({text:"Designado para: "+pubNameOf(a)+(a.kind==="grupo"?" (grupo)":""),
           font:"bold 40px "+sans,color:"#111"});
         if(a)band.push({text:"Designado em "+fmt(a.assignedDate)+" · Devolver até "+fmt(a.dueDate),
           font:"38px "+sans,color:"#111"});
@@ -890,8 +961,8 @@ function s13Rows(yearStart){
     var slots=state.assignments.filter(function(a){
       return a.territoryId===t.id&&a.assignedDate>=start&&a.assignedDate<=end})
       .sort(function(a,b){return a.assignedDate<b.assignedDate?-1:1})
-      .map(function(a){var p=pubById(a.publisherId);
-        return {name:p?p.name:"—",assigned:a.assignedDate,returned:a.returnedDate}});
+      .map(function(a){return {name:pubNameOf(a),
+          assigned:a.assignedDate,returned:a.returnedDate}});
     return {number:t.number,name:t.name,lastCompleted:lastCompleted(t.id),slots:slots}});
 }
 function s13TableHtml(yearStart){
@@ -947,7 +1018,7 @@ function viewReports(v){
       "Última vez concluído","Não visitar","Visitar","Observações"];
     var lines=[head.map(csvCell).join(";")];
     sortedTerr().forEach(function(t){var a=openAssign(t.id),p=a?pubById(a.publisherId):null;
-      lines.push([t.number,t.name,t.locality,STATUS[statusOf(t)][0],p?p.name:"",
+      lines.push([t.number,t.name,t.locality,STATUS[statusOf(t)][0],a?pubNameOf(a):"",
         a?fmt(a.assignedDate):"",a?fmt(a.dueDate):"",fmt(lastCompleted(t.id)),
         t.doNotVisit,t.doVisit,t.notes].map(csvCell).join(";"))});
     download("territorios.csv","\ufeff"+lines.join("\r\n"),"text/csv;charset=utf-8");
@@ -1013,6 +1084,7 @@ function onImportFile(file){
         if(!state.templates)state.templates=seedState().templates;
         if(!state.ideas)state.ideas=[];
         if(!state.campaigns)state.campaigns=[];
+        normalizePubs();
         save();closeModal();tab="painel";selTerr=selPub=selCamp=null;clearTerritoryHash();render();
         showNotice("Backup importado. Dados atualizados neste aparelho.")};
     }catch(e){showError("Esse arquivo não é um backup válido do aplicativo de territórios.")}};
