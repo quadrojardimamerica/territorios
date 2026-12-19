@@ -471,6 +471,12 @@ button[disabled]{opacity:.6;cursor:wait}
   border-radius:12px;background:var(--surface);font-weight:800;cursor:pointer;margin:0 0 10px}
 .qcheck:has(input:checked){border-color:var(--accent);background:var(--surface2)}
 .qcheck input{width:28px;height:28px;flex:0 0 auto;accent-color:var(--accent);margin:0}
+/* Envio das quadras uma a uma (pedido de Camargo, 19/12/2026) */
+.qsendlist{margin:10px 0}
+.qsendrow{display:flex;align-items:center;gap:12px;padding:10px 12px;border:2px solid var(--border);border-radius:14px;background:var(--surface);margin:0 0 10px}
+.qsendrow img{width:64px;height:64px;object-fit:cover;border-radius:10px;border:1px solid var(--border);background:#fff;flex:0 0 auto}
+.qsendrow .qsendname{font-weight:800;font-size:19px;flex:1}
+.qsendrow .btn{flex:0 0 auto}
 .installcard{background:var(--greenbg);border:2px solid var(--accent);border-radius:18px;padding:18px;margin:0 0 16px}
 
 </style>
@@ -1533,6 +1539,76 @@ function sendQuadras(t,btn){
         +"toque no clipe de anexar e escolha as imagens do território "+t.number+".")}})
   .catch(function(){btn.disabled=false;btn.textContent=label;
     showError("Não consegui preparar as imagens das quadras. Tente de novo.")})}
+/* Envio das quadras UMA A UMA (pedido de Camargo, 19/12/2026):
+   a imagem única continua exatamente como está; logo abaixo do
+   envio, cada quadra pode ser enviada separada, para depois
+   repassar a cada dupla só a quadra dela. */
+function quadrasSendSectionHtml(t){
+  var qs=quadrasOf(t);if(!qs.length)return "";
+  return '<section class="sendsteps"><h3>Enviar também os mapas das quadras</h3>'
+  +'<p>Depois da imagem única, envie aqui o mapa de <b>cada quadra, um por um</b>, '
+  +'separado — assim, no campo, cada dupla recebe só a quadra dela. '
+  +'Toque em <b>“Enviar esta quadra”</b>, escolha o WhatsApp e o irmão, e envie. '
+  +'Repita para as outras quadras que quiser mandar.</p>'
+  +'<div class="qsendlist">'+qs.map(function(q){
+      return '<div class="qsendrow"><img src="'+esc(q.imagem)+'" alt="Quadra '
+      +q.numero+' do território '+esc(t.number)+'">'
+      +'<span class="qsendname">Quadra '+q.numero+'</span>'
+      +'<button type="button" class="btn whats" data-qsend="'+q.numero+'">'
+      +'Enviar esta quadra</button></div>'}).join("")+'</div>'
+  +'<button type="button" class="btn block" id="w-dl-quadras">Baixar todas as quadras</button>'
+  +'<p class="dim">“Baixar todas as quadras” guarda as imagens uma a uma neste aparelho, '
+  +'para anexar depois no WhatsApp.</p>'
+  +'<p class="stepstatus" id="w-qsend-status" role="status"></p></section>'}
+function wireQuadrasSend(t){
+  var st=$("#w-qsend-status");
+  function setQStatus(txt,cls){if(st){st.textContent=txt;st.className="stepstatus "+(cls||"")}}
+  Array.prototype.forEach.call(document.querySelectorAll("[data-qsend]"),
+    function(b){b.onclick=function(){
+      sendOneQuadra(t,parseInt(b.getAttribute("data-qsend"),10),b,setQStatus)}});
+  var dl=$("#w-dl-quadras");
+  if(dl)dl.onclick=function(){downloadAllQuadras(t,dl,setQStatus)}}
+function fetchQuadraFile(t,q){
+  return fetch(q.imagem).then(function(r){
+    if(!r.ok)throw new Error("imagem");
+    return r.blob()})
+  .then(function(b){return new File([b],
+    "territorio-"+t.number+"-quadra-"+q.numero+".jpg",
+    {type:b.type||"image/jpeg"})})}
+function sendOneQuadra(t,numero,btn,setQStatus){
+  var q=quadrasOf(t).filter(function(x){return x.numero===numero})[0];
+  if(!q)return;
+  var label=btn.textContent;btn.disabled=true;btn.textContent="Preparando…";
+  fetchQuadraFile(t,q).then(function(f){
+    btn.disabled=false;btn.textContent=label;
+    if(navigator.canShare&&navigator.canShare({files:[f]})&&navigator.share){
+      navigator.share({files:[f]}).then(function(){
+        setQStatus("Quadra "+numero+" enviada ✓ Escolha o WhatsApp e o irmão. "
+          +"Se quiser, envie outra quadra aqui embaixo.","ok")})
+      .catch(function(err){
+        if(!err||err.name!=="AbortError")
+          setQStatus("Não consegui compartilhar a Quadra "+numero+" agora. Tente de novo.","err")});
+    }else{
+      download(f.name,f);
+      setQStatus("Imagem da Quadra "+numero+" baixada ✓ Abra o WhatsApp, na conversa "
+        +"do irmão toque no clipe de anexar e escolha a imagem da Quadra "+numero+".","ok")}})
+  .catch(function(){btn.disabled=false;btn.textContent=label;
+    setQStatus("Não consegui preparar a imagem da Quadra "+numero+". Tente de novo.","err")})}
+function downloadAllQuadras(t,btn,setQStatus){
+  var qs=quadrasOf(t);if(!qs.length)return;
+  var label=btn.textContent;btn.disabled=true;
+  var i=0;
+  function next(){
+    if(i>=qs.length){btn.disabled=false;btn.textContent=label;
+      setQStatus("Todas as quadras baixadas ✓ Abra o WhatsApp e anexe as imagens "
+        +"uma a uma, para cada dupla.","ok");return}
+    var q=qs[i];i++;
+    btn.textContent="Baixando a Quadra "+q.numero+"…";
+    fetchQuadraFile(t,q).then(function(f){download(f.name,f);
+      setTimeout(next,350)})
+    .catch(function(){btn.disabled=false;btn.textContent=label;
+      setQStatus("Não consegui baixar a Quadra "+q.numero+". Tente de novo.","err")})}
+  next()}
 /* Últimas coberturas (Melhoria 5): quem trabalhou, quando devolveu
    e se foi completo ou parcial — direto no cartão do território. */
 function ultimasCoberturasHtml(t){
@@ -2853,6 +2929,7 @@ function whatsModal(t,a,mode){
     +'<button type="button" class="btn block" id="w-send-img">Enviar só a imagem do cartão</button>'
     +'<button type="button" class="btn block" id="w-dlimg">Baixar só a imagem do cartão</button>'
     +'</details></section>'
+    +quadrasSendSectionHtml(t)
     +'<p class="dim">Enviar usa o <b>texto atual</b> do campo da mensagem. '
     +'Ela só fica guardada como mensagem deste território se você tocar em '
     +'<b>“Salvar mensagem deste território”</b> — e só vira modelo padrão se tocar em '
@@ -3114,6 +3191,7 @@ function whatsModal(t,a,mode){
         "territorio-"+t.number+".jpg")},
     function(){btn.disabled=false;
       setStep("Não consegui gerar a imagem única. Tente de novo — a prévia continua aqui.","err")})};
+  wireQuadrasSend(t);
 }
 function wrapText(ctx,text,maxW){
   var words=String(text).split(/\s+/),lines=[],line="";
