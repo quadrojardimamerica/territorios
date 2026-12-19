@@ -3,22 +3,49 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="color-scheme" content="light dark">
+<meta name="color-scheme" id="meta-color-scheme" content="light dark">
+<meta name="theme-color" id="meta-theme-color" content="#f3f6f0">
+<script>
+/* Modo claro/escuro aplicado antes de desenhar a tela, para não
+   piscar: vale a escolha salva neste aparelho (territorios-tema-v1,
+   espelho de settings.theme dos dados sincronizados); sem escolha,
+   "automático" segue o modo do celular. */
+(function(){try{
+  var pref=localStorage.getItem("territorios-tema-v1");
+  if(pref!=="light"&&pref!=="dark"&&pref!=="auto"){
+    var saved=JSON.parse(localStorage.getItem("territorios-congregacao-v1")||"null");
+    pref=saved&&saved.settings?saved.settings.theme:null;}
+  if(pref!=="light"&&pref!=="dark")pref="auto";
+  var dark=pref==="dark"||(pref==="auto"&&window.matchMedia
+    &&window.matchMedia("(prefers-color-scheme: dark)").matches);
+  document.documentElement.setAttribute("data-theme",dark?"dark":"light");
+  document.documentElement.setAttribute("data-theme-pref",pref);
+}catch(e){
+  document.documentElement.setAttribute("data-theme","light");
+  document.documentElement.setAttribute("data-theme-pref","auto");}})();
+</script>
 <link rel="icon" href="data:,">
 <title>Territórios da Congregação</title>
 <style>
 :root{
-  color-scheme:light dark;
+  color-scheme:light;
   --bg:#f3f6f0; --surface:#ffffff; --surface2:#e9f1e5; --text:#18281c; --dim:#55665a;
   --border:#d3dfcd; --accent:#166534; --accent2:#14532d; --onaccent:#fff;
   --amber:#92400e; --amberbg:#fef3c7; --red:#b91c1c; --redbg:#fee2e2;
   --greenbg:#dcfce7; --whats:#128c4a; --editred:#c40000; --editredbg:#fff5f5; --shadow:0 2px 10px rgba(20,60,30,.10);
 }
-@media (prefers-color-scheme:dark){
-  :root{--bg:#0f160f;--surface:#1a241a;--surface2:#23301f;--text:#eef4ec;--dim:#a9bba6;
-  --border:#33452f;--accent:#4ade80;--accent2:#22c55e;--onaccent:#0b1f10;
-  --amber:#fbbf24;--amberbg:#3a2c07;--red:#f87171;--redbg:#3d1414;--greenbg:#14301c;--whats:#25d366;--editred:#ff7a7a;--editredbg:#2a1212;
-  --shadow:0 2px 10px rgba(0,0,0,.4)}
+/* Modo escuro (escolha do usuário ou automático pelo celular):
+   fundo escuro confortável, sem preto puro; cartões um pouco mais
+   claros; verde, vermelho dos campos editáveis e avisos continuam
+   vivos e legíveis. As folhas S-12/S-13 e a imagem do WhatsApp
+   continuam em fundo claro, como papel. */
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#111711;--surface:#1d281e;--surface2:#273627;--text:#f2f6f0;--dim:#b7c8b2;
+  --border:#3d543e;--accent:#4ade80;--accent2:#8be9a8;--onaccent:#0a2010;
+  --amber:#fcd34d;--amberbg:#3d2f0a;--red:#fca5a5;--redbg:#431717;
+  --greenbg:#173d22;--whats:#128c4a;--editred:#ff8a8a;--editredbg:#331414;
+  --shadow:0 2px 10px rgba(0,0,0,.45)
 }
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
@@ -31,8 +58,34 @@ button{cursor:pointer}
 .wrap{max-width:1080px;margin:0 auto;padding:16px 16px 48px}
 header.top{padding:22px 0 6px}
 header.top h1{font-family:Georgia,"Times New Roman",serif;font-size:34px;line-height:1.15;margin:0;color:var(--accent2)}
-@media (prefers-color-scheme:dark){header.top h1{color:var(--accent)}}
 header.top p.sub{margin:4px 0 0;color:var(--dim);font-size:19px}
+header.top .toprow{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}
+header.top .titlebox{min-width:0}
+/* Botão do modo claro/escuro no topo, com o ícone 3D do sol ou da
+   lua aprovado por Camargo e o texto dizendo para onde o toque leva. */
+.themebtn{flex:0 0 auto;display:inline-flex;align-items:center;gap:10px;
+  min-height:60px;padding:8px 16px 8px 10px;border-radius:16px;
+  border:2px solid var(--border);background:var(--surface);color:var(--text);
+  font-weight:900;font-size:18px;box-shadow:var(--shadow)}
+.themebtn .appicon{width:40px;height:40px}
+@media (max-width:640px){
+  header.top h1{font-size:27px}
+  header.top p.sub{font-size:17px}
+  .themebtn{min-height:56px;padding:6px 12px 6px 8px;font-size:16px;gap:8px}
+  .themebtn .appicon{width:34px;height:34px;border-radius:9px}
+}
+/* Opções Claro / Escuro / Automático em Ajustes */
+.themeopts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0 4px}
+@media (max-width:760px){.themeopts{grid-template-columns:1fr}}
+.themeopt{display:flex;align-items:center;gap:12px;width:100%;text-align:left;
+  min-height:74px;padding:12px 14px;border:3px solid var(--border);border-radius:16px;
+  background:var(--surface);color:var(--text);font-weight:900;font-size:20px}
+.themeopt small{display:block;color:var(--dim);font-weight:700;font-size:16px;line-height:1.3}
+.themeopt .appicon{width:46px;height:46px;border-radius:13px}
+.themeopt .appicon.small{width:36px;height:36px;border-radius:10px}
+.themeopt.on{border-color:var(--accent);background:var(--surface2)}
+.themeopt .check{margin-left:auto;flex:0 0 auto;color:var(--accent2);
+  font-size:26px;font-weight:900;min-width:26px;text-align:center}
 .aviso{margin:16px 0 4px;background:var(--amberbg);color:var(--amber);border:2px solid currentColor;
   border-radius:14px;padding:14px 16px;font-weight:700;font-size:18px}
 /* Navegação com os ícones 3D aprovados por Camargo: ícone em cima,
@@ -92,7 +145,6 @@ p.dim,.dim{color:var(--dim)}
 .pill.priv{background:var(--surface2);color:var(--accent2);border:1px solid var(--border)}
 .pill.grp{background:var(--amberbg);color:var(--amber)}
 .pill.sup{background:var(--accent);color:var(--onaccent)}
-@media (prefers-color-scheme:dark){.pill.priv{color:var(--accent)}}
 .filters2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0 2px}
 @media (max-width:560px){.filters2{grid-template-columns:1fr}}
 .pubmeta{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 2px}
@@ -112,7 +164,6 @@ p.dim,.dim{color:var(--dim)}
 .btn.returnbtn{min-height:68px;font-size:21px;background:var(--amberbg);
   border:3px solid var(--amber);color:var(--amber)}
 .returnhint{margin:6px 0 0;text-align:center;color:var(--dim);font-weight:700}
-@media (prefers-color-scheme:dark){.pill.ok{color:var(--accent)}}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:54px;
   padding:12px 20px;border-radius:14px;border:2px solid var(--border);background:var(--surface);
   font-weight:800;font-size:18px;text-decoration:none;text-align:center}
@@ -143,7 +194,6 @@ textarea{min-height:110px;resize:vertical}
 .listrow:last-child{border-bottom:0}
 .notice{position:sticky;top:118px;z-index:40;background:var(--greenbg);color:var(--accent2);
   border:2px solid var(--accent);border-radius:14px;padding:14px 16px;font-weight:800;margin:10px 0}
-@media (prefers-color-scheme:dark){.notice{color:var(--accent)}}
 @media (max-width:900px){.notice{top:214px}}
 @media (max-width:700px){.notice{top:202px}}
 .errorbox{background:var(--redbg);color:var(--red);border:2px solid var(--red);border-radius:14px;
@@ -273,7 +323,6 @@ footer{color:var(--dim);text-align:center;padding:26px 10px 8px;font-size:16px}
   border:2px solid var(--accent);border-radius:14px;padding:14px 16px;font-size:19px;margin:0 0 12px}
 .tplstatus{min-height:26px;margin:6px 0;font-weight:800}
 .tplstatus.ok{color:var(--accent2)} .tplstatus.warn{color:var(--amber)} .tplstatus.err{color:var(--red)}
-@media (prefers-color-scheme:dark){.tplstatus.ok{color:var(--accent)}}
 .varlist{margin:8px 0;padding-left:22px}.varlist li{margin:4px 0}
 /* Envio em imagem única (pedido de Camargo): UMA imagem só com o
    cartão do território no topo e a mensagem escrita dentro dela,
@@ -297,18 +346,15 @@ footer{color:var(--dim);text-align:center;padding:26px 10px 8px;font-size:16px}
 .stepstatus{font-size:19px;font-weight:800;margin:12px 0 0;min-height:28px}
 .stepstatus.ok{color:var(--accent2)} .stepstatus.warn{color:var(--amber)}
 .stepstatus.err{color:var(--red)}
-@media (prefers-color-scheme:dark){.stepstatus.ok{color:var(--accent)}}
 /* ===== entrada (login) e sincronização ===== */
 #app[hidden],#authroot[hidden]{display:none!important}
 .aviso.sync-ok{background:var(--greenbg);color:var(--accent2)}
 .aviso.sync-err{background:var(--redbg);color:var(--red)}
-@media (prefers-color-scheme:dark){.aviso.sync-ok{color:var(--accent)}}
 .authwrap{max-width:560px;margin:0 auto;padding:30px 16px calc(48px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
 .authcard{background:var(--surface);border:1px solid var(--border);border-radius:20px;
   padding:26px 22px;box-shadow:var(--shadow)}
 .authcard h1{font-family:Georgia,"Times New Roman",serif;font-size:32px;line-height:1.15;
   margin:0;color:var(--accent2)}
-@media (prefers-color-scheme:dark){.authcard h1{color:var(--accent)}}
 .authcard .sub{margin:4px 0 18px;color:var(--dim);font-size:19px}
 .authcard h2{font-size:25px;margin:0 0 8px}
 .authcard p{font-size:19px}
@@ -319,7 +365,6 @@ footer{color:var(--dim);text-align:center;padding:26px 10px 8px;font-size:16px}
 .showpass input{width:28px;height:28px;accent-color:var(--accent);margin:0}
 .authnotice{background:var(--greenbg);color:var(--accent2);border:2px solid var(--accent);
   border-radius:14px;padding:14px 16px;font-weight:800;margin:12px 0;font-size:19px}
-@media (prefers-color-scheme:dark){.authnotice{color:var(--accent)}}
 button[disabled]{opacity:.6;cursor:wait}
 </style>
 </head>
@@ -327,8 +372,14 @@ button[disabled]{opacity:.6;cursor:wait}
 <div id="authroot" hidden></div>
 <div id="app" class="wrap" hidden>
   <header class="top">
-    <h1>Territórios da Congregação</h1>
-    <p class="sub" id="subtitle">Jardim América — Rio Claro, SP</p>
+    <div class="toprow">
+      <div class="titlebox">
+        <h1>Territórios da Congregação</h1>
+        <p class="sub" id="subtitle">Jardim América — Rio Claro, SP</p>
+      </div>
+      <button type="button" class="themebtn" id="theme-toggle" aria-pressed="false"
+        aria-label="Ativar modo escuro"><span class="appicon" aria-hidden="true"><img src="assets/icones/icone-lua.png" alt="" onerror="this.parentNode.style.display='none'"></span><span>Modo escuro</span></button>
+    </div>
     <div class="aviso sync-warn" id="syncbar" role="status">Sincronização automática entre os aparelhos.</div>
   </header>
   <nav class="tabs" id="tabs" aria-label="Seções do aplicativo"></nav>
@@ -374,6 +425,103 @@ function isGroupSupervisor(pub){
 function supervisorTitle(pub){
   return isGroupSupervisor(pub)?"Superintendente do "+pub.group:""}
 var LS_KEY = "territorios-congregacao-v1";
+/* ===== modo claro / escuro / automático =====
+   A escolha fica em settings.theme (sincroniza para o outro
+   aparelho) e espelhada neste aparelho em THEME_KEY, para a tela
+   já abrir no tema certo antes mesmo do login. "auto" segue o
+   modo do celular (prefers-color-scheme) e muda junto com ele. */
+var THEME_KEY="territorios-tema-v1";
+function validThemePref(p){return (p==="light"||p==="dark"||p==="auto")?p:"auto"}
+function storedThemePref(){
+  try{var p=localStorage.getItem(THEME_KEY);
+    if(p==="light"||p==="dark"||p==="auto")return p}catch(e){}
+  return null}
+function themePref(){
+  if(state&&state.settings&&state.settings.theme)
+    return validThemePref(state.settings.theme);
+  return storedThemePref()||"auto"}
+function systemPrefersDark(){
+  return !!(window.matchMedia
+    &&window.matchMedia("(prefers-color-scheme: dark)").matches)}
+function effectiveTheme(pref){
+  pref=validThemePref(pref||themePref());
+  return (pref==="dark"||(pref==="auto"&&systemPrefersDark()))?"dark":"light"}
+/* Ícones 3D do sol e da lua aprovados por Camargo. Se a imagem não
+   carregar, ela se esconde e fica só o texto, sem quebrar o layout. */
+function themeIconHtml(kind,cls){
+  var f=kind==="dark"?"icone-lua.png":"icone-sol.png";
+  return '<span class="appicon '+(cls||"")+'" aria-hidden="true">'
+    +'<img src="assets/icones/'+f+'" alt="" '
+    +'onerror="this.parentNode.style.display=\'none\'"></span>'}
+function updateThemeButton(){
+  var btn=$("#theme-toggle");if(!btn)return;
+  var toDark=effectiveTheme()!=="dark";
+  btn.innerHTML=themeIconHtml(toDark?"dark":"light")
+    +'<span>'+(toDark?"Modo escuro":"Modo claro")+'</span>';
+  btn.setAttribute("aria-label",toDark?"Ativar modo escuro":"Ativar modo claro");
+  btn.setAttribute("aria-pressed",toDark?"false":"true")}
+function updateThemeOptions(){
+  var pref=themePref();
+  Array.prototype.forEach.call(
+    document.querySelectorAll("[data-theme-option]"),function(b){
+      var on=b.getAttribute("data-theme-option")===pref;
+      b.classList.toggle("on",on);
+      b.setAttribute("aria-pressed",on?"true":"false");
+      var check=b.querySelector(".check");
+      if(check)check.textContent=on?"✓":""})}
+function applyTheme(){
+  var pref=themePref(),eff=effectiveTheme(pref);
+  document.documentElement.setAttribute("data-theme",eff);
+  document.documentElement.setAttribute("data-theme-pref",pref);
+  try{localStorage.setItem(THEME_KEY,pref)}catch(e){}
+  var metaScheme=$("#meta-color-scheme");
+  if(metaScheme)metaScheme.setAttribute("content",eff);
+  var metaColor=$("#meta-theme-color");
+  if(metaColor)metaColor.setAttribute("content",eff==="dark"?"#111711":"#f3f6f0");
+  updateThemeButton();updateThemeOptions();
+  return eff}
+/* Dados antigos sem settings.theme ganham a escolha já guardada
+   neste aparelho, ou "automático". Retorna true se algo mudou. */
+function ensureThemeSetting(){
+  if(!state.settings)state.settings={};
+  var p=state.settings.theme;
+  if(p!=="light"&&p!=="dark"&&p!=="auto"){
+    state.settings.theme=storedThemePref()||"auto";return true}
+  return false}
+/* Troca feita pela pessoa: aplica na hora, guarda neste aparelho e
+   sincroniza para o outro celular (save). */
+function setThemePref(pref){
+  pref=validThemePref(pref);
+  if(!state.settings)state.settings={};
+  state.settings.theme=pref;
+  applyTheme();save();
+  showNotice(pref==="dark"
+    ?"Modo escuro ativado. A escolha ficou salva e sincroniza para o outro aparelho."
+    :pref==="light"
+    ?"Modo claro ativado. A escolha ficou salva e sincroniza para o outro aparelho."
+    :"Modo automático ativado: o aplicativo segue o modo do celular. "
+      +"A escolha ficou salva e sincroniza para o outro aparelho.",true)}
+function themeOptionHtml(pref,label,desc){
+  var on=themePref()===pref;
+  var icon=pref==="auto"
+    ?themeIconHtml("light","small")+themeIconHtml("dark","small")
+    :themeIconHtml(pref);
+  return '<button type="button" class="themeopt'+(on?" on":"")+'" '
+    +'data-theme-option="'+pref+'" aria-pressed="'+(on?"true":"false")+'">'
+    +icon+'<span>'+esc(label)+'<small>'+esc(desc)+'</small></span>'
+    +'<span class="check" aria-hidden="true">'+(on?"✓":"")+'</span></button>'}
+function appearanceCardHtml(){
+  return '<section class="card"><h3 style="margin:0 0 6px;font-size:23px">'
+  +'Aparência — modo claro ou escuro</h3>'
+  +'<p class="dim">Escolha como o aplicativo aparece. A escolha fica '
+  +'salva e sincroniza para o outro aparelho. No topo da tela há um '
+  +'botão para alternar com um toque. A imagem enviada pelo WhatsApp '
+  +'continua em fundo claro, para ler bem lá.</p>'
+  +'<div class="themeopts">'
+  +themeOptionHtml("light","Claro","Fundo claro, como sempre foi")
+  +themeOptionHtml("dark","Escuro","Fundo escuro, bom para a noite")
+  +themeOptionHtml("auto","Automático","Segue o modo do celular")
+  +'</div></section>'}
 /* Modelos de mensagem: a mensagem NÃO leva link nenhum (decisão de
    Camargo) — a mensagem vai escrita dentro da imagem única do cartão. O link direto
    do território continua no aplicativo, só para copiar separado.
@@ -575,7 +723,7 @@ function seedState(){
   return {version:1,
     settings:{congregation:"Jardim América",locality:"Jardim América — Rio Claro, SP",
       defaultMonths:4,backupName:"Jamenson Lisboa",backupPhone:"",lastBackupAt:null,
-      cardGreeting:DEFAULT_CARD_GREETING,
+      cardGreeting:DEFAULT_CARD_GREETING,theme:"auto",
       mensagemObservacao:DEFAULT_MENSAGEM_OBSERVACAO,
       groupSuperintendentsV1:true,ultimaObsTemplateV1:true,carinhosaFotoV1:true,
       territorio13NaoVisitarV1:true},
@@ -619,6 +767,7 @@ function load(){
       if(normalizeTerritoryData())changed=true;
       if(ensureTemplates())changed=true;
       if(ensureCardGreeting())changed=true;
+      if(ensureThemeSetting())changed=true;
       /* correção da grafia confirmada por Camargo: Gesaias Vencatto */
       state.publishers.forEach(function(p){
         if(p.name==="Jezaías Vencato"||p.name==="Gesaías Vencato"||p.name==="Gesaias Vencato"){
@@ -2380,6 +2529,8 @@ function composeCardImage(t,a,greetingRaw,messageText){
         var H=headH+mapH+bandH+msgH+pad;
         var c=document.createElement("canvas");c.width=W;c.height=H;
         var ctx=c.getContext("2d");
+        /* A imagem única do WhatsApp é sempre em fundo claro,
+           independente do modo claro/escuro da tela. */
         ctx.fillStyle="#ffffff";ctx.fillRect(0,0,W,H);
         ctx.strokeStyle="#111";ctx.lineWidth=6;ctx.strokeRect(10,10,W-20,H-20);
         ctx.fillStyle="#111";ctx.textAlign="center";
@@ -2674,7 +2825,7 @@ function onImportFile(file){
         state=pendingImport;pendingImport=null;
         if(!state.settings)state.settings=seedState().settings;
         if(!state.templates)state.templates=seedState().templates;
-        ensureTemplates();ensureCardGreeting();
+        ensureTemplates();ensureCardGreeting();ensureThemeSetting();applyTheme();
         if(!state.ideas)state.ideas=[];
         if(!state.campaigns)state.campaigns=[];
         normalizePubs();normalizeTerritoryData();applyGroupSuperintendentsOnce();
@@ -2688,6 +2839,7 @@ function viewSettings(v){
   var s=state.settings;
   var greetCtx=previewContext();
   v.innerHTML='<h2 class="sec">'+iconHtml("ajustes","title")+'Ajustes</h2>'
+  +appearanceCardHtml()
   +accountCardHtml()
   +backupCardHtml()
   +'<section class="card"><h3 style="margin:0 0 10px;font-size:23px">Congregação</h3>'
@@ -2753,6 +2905,8 @@ function viewSettings(v){
   +'<p class="dim">Volta aos 20 territórios e 11 publicadores originais, apagando as alterações — nos dois aparelhos, pela sincronização. Faça um backup antes.</p>'
   +'<button type="button" class="btn danger block" id="s-reset">Restaurar dados originais</button></section>';
   wireBackup();wireAccount();
+  Array.prototype.forEach.call(v.querySelectorAll("[data-theme-option]"),function(b){
+    b.onclick=function(){setThemePref(b.getAttribute("data-theme-option"))}});
   $("#s-save").onclick=function(){
     s.congregation=val("s-cong");s.locality=val("s-loc");
     s.defaultMonths=Math.max(1,parseInt(val("s-months"),10)||4);
@@ -2853,7 +3007,9 @@ function viewSettings(v){
     confirmModal("Restaurar dados originais?",
       "Todas as alterações serão apagadas e voltam os 20 territórios e 11 publicadores originais — nos dois aparelhos, pela sincronização. Faça um backup antes, se tiver dúvida.",
       "Restaurar originais",function(){
-        state=seedState();save();tab="painel";selTerr=selPub=selCamp=null;clearTerritoryHash();render();
+        var keepTheme=themePref();
+        state=seedState();state.settings.theme=keepTheme;
+        save();applyTheme();tab="painel";selTerr=selPub=selCamp=null;clearTerritoryHash();render();
         showNotice("Dados originais restaurados.")})};
 }
 function templateForm(t){
@@ -3115,12 +3271,14 @@ function normalizeLoadedState(){
   if(normalizeTerritoryData())changed=true;
   if(ensureTemplates())changed=true;
   if(ensureCardGreeting())changed=true;
+  if(ensureThemeSetting())changed=true;
   if(applyGroupSuperintendentsOnce())changed=true;
   return changed}
 function applyServerState(row){
   state=row.data;
   var changed=normalizeLoadedState();
   saveLocalOnly();hadLocalData=true;
+  applyTheme();
   var m=syncMeta();
   m.lastUpdatedAt=row.updated_at||m.lastUpdatedAt;
   if(changed){m.pending=true;m.localModifiedAt=new Date().toISOString()}
@@ -3404,6 +3562,7 @@ function doCreatePassword(invite,email){
 function enterApp(justLoggedIn){
   $("#authroot").hidden=true;$("#authroot").innerHTML="";
   $("#app").hidden=false;
+  applyTheme();
   setSyncStatus(syncStatusKind,syncStatusText);
   if(!applyHash())render();
   startPolling();
@@ -3450,6 +3609,16 @@ function wireAccount(){
 
 /* ===== início ===== */
 load();
+applyTheme();
+$("#theme-toggle").onclick=function(){
+  setThemePref(effectiveTheme()==="dark"?"light":"dark")};
+(function watchSystemTheme(){
+  if(!window.matchMedia)return;
+  var mq=window.matchMedia("(prefers-color-scheme: dark)");
+  var onChange=function(){if(themePref()==="auto")applyTheme()};
+  if(mq.addEventListener)mq.addEventListener("change",onChange);
+  else if(mq.addListener)mq.addListener(onChange);
+})();
 $("#hiddenfile").addEventListener("change",function(e){onMapFile(e.target.files[0])});
 $("#hiddenjson").addEventListener("change",function(e){onImportFile(e.target.files[0])});
 window.addEventListener("hashchange",function(){
