@@ -68,6 +68,16 @@ p.dim,.dim{color:var(--dim)}
 .filters2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0 2px}
 @media (max-width:560px){.filters2{grid-template-columns:1fr}}
 .pubmeta{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 2px}
+.privfield{margin:0 0 14px}
+.privfield .privtitle{display:block;font-weight:800}
+.privfield small{display:block;color:var(--dim);margin:2px 0 8px}
+.privchecks{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:480px){.privchecks{grid-template-columns:1fr}}
+.privchecks label{display:flex;align-items:center;gap:12px;min-height:58px;padding:12px 14px;
+  border:2px solid var(--border);border-radius:12px;background:var(--surface);
+  font-weight:800;cursor:pointer}
+.privchecks label:has(input:checked){border-color:var(--accent);background:var(--surface2)}
+.privchecks input[type=checkbox]{width:28px;height:28px;flex:0 0 auto;accent-color:var(--accent);margin:0}
 @media (prefers-color-scheme:dark){.pill.ok{color:var(--accent)}}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:54px;
   padding:12px 20px;border-radius:14px;border:2px solid var(--border);background:var(--surface);
@@ -212,7 +222,7 @@ function seedState(){
     id:"t"+t.number, number:t.number, name:t.name, locality:t.locality, type:"residencial",
     notes:t.notes, doNotVisit:(t.number==="01"?"Quadra 11 — não bater":""), doVisit:"",
     mapAsset:"assets/cartao-"+t.number+".jpg", mapData:null};});
-  var pubs = SEED_PUBLISHERS.map(function(n,i){return {id:"p"+(i+1),name:n,phone:"",privilege:"",
+  var pubs = SEED_PUBLISHERS.map(function(n,i){return {id:"p"+(i+1),name:n,phone:"",privilege:"",privileges:[],
     group:supervisorGroupForName(n)||"",notes:""}});
   return {version:1,
     settings:{congregation:"Jardim América",locality:"Jardim América — Rio Claro, SP",
@@ -231,9 +241,9 @@ function seedState(){
 var state;
 function load(){
   try{var raw=localStorage.getItem(LS_KEY);
-    if(raw){var s=JSON.parse(raw); if(s&&s.territories&&s.publishers){state=s;normalizePubs();
+    if(raw){var s=JSON.parse(raw); if(s&&s.territories&&s.publishers){state=s;
+      var changed=normalizePubs();
       /* correção da grafia confirmada por Camargo: Gesaias Vencatto */
-      var changed=false;
       state.publishers.forEach(function(p){
         if(p.name==="Jezaías Vencato"||p.name==="Gesaías Vencato"||p.name==="Gesaias Vencato"){
           p.name="Gesaias Vencatto";changed=true;}});
@@ -266,6 +276,31 @@ function pubById(id){return state.publishers.find(function(p){return p.id===id})
    Quem já estava cadastrado fica sem os dois até ser editado (não inventar),
    exceto os cinco Superintendentes de grupo, que entram no seu grupo. */
 var PRIVILEGES=["Publicador","Pioneiro regular","Servo ministerial","Ancião"];
+/* Uma mesma pessoa pode ter vários privilégios ao mesmo tempo
+   (ex.: Servo ministerial, Pioneiro regular e Publicador juntos).
+   A lista fica em p.privileges; p.privilege guarda o texto junto
+   ("Servo ministerial · Pioneiro regular · Publicador") para
+   compatibilidade. Dado antigo com um privilégio só migra sozinho. */
+var PRIVILEGE_ORDER=["Ancião","Servo ministerial","Pioneiro regular","Publicador"];
+function sortPrivileges(list){
+  return list.slice().sort(function(a,b){
+    var ia=PRIVILEGE_ORDER.indexOf(a),ib=PRIVILEGE_ORDER.indexOf(b);
+    if(ia<0)ia=99;if(ib<0)ib=99;return ia-ib})}
+function pubPrivileges(p){
+  if(!p)return [];
+  var raw=Array.isArray(p.privileges)?p.privileges
+    :String(p.privilege||"").split(/[·,;|]/);
+  var out=[];
+  raw.forEach(function(x){x=String(x||"").trim();
+    if(x&&out.indexOf(x)<0)out.push(x)});
+  return sortPrivileges(out)}
+function privilegeLabel(p){return pubPrivileges(p).join(" · ")}
+function hasPrivilege(p,priv){return pubPrivileges(p).indexOf(priv)>=0}
+function normalizePrivileges(p){
+  var before=JSON.stringify([p.privileges||null,p.privilege||""]);
+  var list=pubPrivileges(p);
+  p.privileges=list;p.privilege=list.join(" · ");
+  return JSON.stringify([p.privileges,p.privilege])!==before}
 function applyGroupSuperintendentsOnce(){
   if(!state.settings)state.settings={};
   if(state.settings.groupSuperintendentsV1)return false;
@@ -275,32 +310,38 @@ function applyGroupSuperintendentsOnce(){
   state.settings.groupSuperintendentsV1=true;
   return true}
 function pubPrivGroup(p){
-  var parts=[];
-  if(p&&p.privilege)parts.push(p.privilege);
+  var parts=[],label=privilegeLabel(p);
+  if(label)parts.push(label);
   if(p&&p.group)parts.push(isGroupSupervisor(p)?supervisorTitle(p):groupLabel(p.group));
   return parts.join(" · ")}
 function pubBadges(p){
   var out="";
   if(isGroupSupervisor(p))out+='<span class="pill sup">'+esc(supervisorTitle(p))+'</span>';
-  if(p.privilege)out+='<span class="pill priv">'+esc(p.privilege)+'</span>';
+  pubPrivileges(p).forEach(function(priv){
+    out+='<span class="pill priv">'+esc(priv)+'</span>'});
   if(p.group)out+='<span class="pill grp">'
     +esc(isGroupSupervisor(p)?p.group:groupLabel(p.group))+'</span>';
-  if(!out)out='<span class="pill use">Privilégio e grupo ainda não informados</span>';
+  if(!out)out='<span class="pill use">Privilégios e grupo ainda não informados</span>';
   return '<span class="pubmeta">'+out+'</span>'}
 /* Nome de quem comandou: se o publicador for excluído da lista, o nome
    guardado na designação mantém o histórico do S-13 intacto. */
 function pubNameOf(a){var p=a?pubById(a.publisherId):null;
   return p?p.name:((a&&a.publisherName)||"—")}
 function normalizePubs(){
+  var changed=false;
   state.publishers.forEach(function(p){
-    if(p.group==null)p.group="";if(p.phone==null)p.phone="";if(p.notes==null)p.notes="";
-    if(p.privilege==null)p.privilege="";
+    if(p.group==null){p.group="";changed=true}
+    if(p.phone==null){p.phone="";changed=true}
+    if(p.notes==null){p.notes="";changed=true}
+    if(normalizePrivileges(p))changed=true;
     /* grupo antigo digitado à mão ("1", "grupo 2") vira o pré-definido */
     var gm=String(p.group).trim().match(/^(?:grupo\s*)?([1-5])$/i);
-    if(gm)p.group="Grupo "+gm[1];
+    if(gm&&p.group!=="Grupo "+gm[1]){p.group="Grupo "+gm[1];changed=true}
     });
   state.assignments.forEach(function(a){
-    if(!a.publisherName){var p=pubById(a.publisherId);if(p)a.publisherName=p.name}})}
+    if(!a.publisherName){var p=pubById(a.publisherId);
+      if(p){a.publisherName=p.name;changed=true}}});
+  return changed}
 function campById(id){return state.campaigns.find(function(c){return c.id===id})}
 function openAssign(tid){return state.assignments.find(function(a){
   return a.territoryId===tid&&!a.returnedDate})}
@@ -700,11 +741,11 @@ function viewPublishers(v){
   var q=pubSearch.trim().toLowerCase(),td=todayStr();
   var pubs=state.publishers.slice().sort(function(a,b){return a.name.localeCompare(b.name,"pt-BR")})
     .filter(function(p){
-      if(pubPrivFilter==="sem"&&p.privilege)return false;
-      if(pubPrivFilter!=="todos"&&pubPrivFilter!=="sem"&&p.privilege!==pubPrivFilter)return false;
+      if(pubPrivFilter==="sem"&&pubPrivileges(p).length)return false;
+      if(pubPrivFilter!=="todos"&&pubPrivFilter!=="sem"&&!hasPrivilege(p,pubPrivFilter))return false;
       if(pubGroupFilter==="sem"&&p.group)return false;
       if(pubGroupFilter!=="todos"&&pubGroupFilter!=="sem"&&p.group!==pubGroupFilter)return false;
-      return !q||(p.name+" "+(p.privilege||"")+" "+(p.group||"")+" "
+      return !q||(p.name+" "+privilegeLabel(p)+" "+(p.group||"")+" "
         +groupSupervisor(p.group)+" "+supervisorTitle(p)).toLowerCase().indexOf(q)>=0});
   function filterOptions(list,cur,allLabel,labelFn){
     return '<option value="todos"'+(cur==="todos"?" selected":"")+'>'+allLabel+'</option>'
@@ -712,7 +753,7 @@ function viewPublishers(v){
       +esc(labelFn?labelFn(o):o)+'</option>'}).join("")
     +'<option value="sem"'+(cur==="sem"?" selected":"")+'>Ainda não informado</option>'}
   v.innerHTML='<h2 class="sec">Publicadores ('+state.publishers.length+')</h2>'
-  +'<p class="dim">Irmãos que podem receber o privilégio de comandar território. Aqui você pode <b>adicionar</b> um novo publicador, <b>editar</b> quem já está na lista (se errar o nome ou o WhatsApp, é só arrumar) e <b>excluir</b> quem não deve mais ficar na lista. No cadastro, escolha o <b>privilégio</b> (publicador, pioneiro regular, servo ministerial ou ancião) e o <b>grupo de serviço</b> (Grupo 1 a Grupo 5). Tudo fica salvo neste aparelho na hora.</p>'
+  +'<p class="dim">Irmãos que podem receber o privilégio de comandar território. Aqui você pode <b>adicionar</b> um novo publicador, <b>editar</b> quem já está na lista (se errar o nome ou o WhatsApp, é só arrumar) e <b>excluir</b> quem não deve mais ficar na lista. No cadastro, marque <b>todos os privilégios</b> do irmão — a mesma pessoa pode ser, ao mesmo tempo, publicador, pioneiro regular, servo ministerial e ancião — e escolha o <b>grupo de serviço</b> (Grupo 1 a Grupo 5). Tudo fica salvo neste aparelho na hora.</p>'
   +'<h3 class="sec" style="margin-top:18px">Grupos de serviço</h3>'
   +'<section class="card">'+GROUPS.map(function(g){
       var count=state.publishers.filter(function(p){return p.group===g}).length;
@@ -724,7 +765,7 @@ function viewPublishers(v){
   +'<button type="button" class="btn primary block copylink" id="newpub">+ Adicionar novo publicador</button>'
   +'<input type="search" class="search" id="psearch" style="margin-top:14px" placeholder="Buscar irmão, privilégio ou grupo…" value="'+esc(pubSearch)+'" aria-label="Buscar publicador">'
   +'<div class="filters2">'
-  +field("Filtrar por privilégio",'<select id="pprivfilter">'+filterOptions(PRIVILEGES,pubPrivFilter,"Todos os privilégios")+'</select>')
+  +field("Filtrar por privilégio (encontra quem tem esse privilégio marcado)",'<select id="pprivfilter">'+filterOptions(PRIVILEGES,pubPrivFilter,"Todos os privilégios")+'</select>')
   +field("Filtrar por grupo de serviço",'<select id="pgroupfilter">'+filterOptions(GROUPS,pubGroupFilter,"Todos os grupos",function(g){return g+" — Superintendente: "+groupSupervisor(g)})+'</select>')
   +'</div>'
   +((pubPrivFilter!=="todos"||pubGroupFilter!=="todos"||q)
@@ -772,7 +813,7 @@ function viewPublisher(v,p){
   v.innerHTML=backBtn("Voltar aos publicadores")
   +'<h2 class="sec">'+esc(p.name)+'</h2>'
   +'<section class="card">'+pubBadges(p)
-  +'<dl class="kv"><dt>Privilégio</dt><dd>'+esc(p.privilege||"ainda não informado — toque em Editar para escolher")+'</dd>'
+  +'<dl class="kv"><dt>Privilégios</dt><dd>'+esc(privilegeLabel(p)||"ainda não informados — toque em Editar para marcar")+'</dd>'
   +'<dt>Grupo de serviço</dt><dd>'+esc(p.group?groupLabel(p.group):"ainda não informado — toque em Editar para escolher")+'</dd>'
   +(isGroupSupervisor(p)?'<dt>Função no grupo</dt><dd><b>'+esc(supervisorTitle(p))+'</b></dd>':"")
   +'<dt>WhatsApp</dt><dd>'+esc(p.phone||"não cadastrado")+'</dd>'
@@ -794,18 +835,23 @@ function viewPublisher(v,p){
   $("#delpub").onclick=function(){deletePublisher(p)};
 }
 function publisherForm(p){
-  var isNew=!p;p=p||{name:"",phone:"",privilege:"",group:"",notes:""};
+  var isNew=!p;p=p||{name:"",phone:"",privilege:"",privileges:[],group:"",notes:""};
+  var currentPrivs=pubPrivileges(p);
+  var privOptions=PRIVILEGES.concat(currentPrivs.filter(function(o){return PRIVILEGES.indexOf(o)<0}));
   openModal(isNew?"Adicionar novo publicador":"Editar publicador",
     '<div id="f-err"></div>'
     +field("Nome do publicador",txt("f-name",p.name,"Nome do irmão"))
     +field("WhatsApp (com DDD)",txt("f-phone",p.phone,"Ex.: 19 99999-9999","tel"),
       "Com o número cadastrado, o envio abre direto na conversa do irmão.")
-    +field("Privilégio",'<select id="f-privilege">'
-      +'<option value=""'+(!p.privilege?" selected":"")+'>— escolher — (ainda não informado)</option>'
-      +PRIVILEGES.map(function(o){return '<option value="'+esc(o)+'"'+(p.privilege===o?" selected":"")+'>'+esc(o)+'</option>'}).join("")
-      +(p.privilege&&PRIVILEGES.indexOf(p.privilege)<0
-        ?'<option value="'+esc(p.privilege)+'" selected>'+esc(p.privilege)+'</option>':"")
-      +'</select>',"Publicador, pioneiro regular, servo ministerial ou ancião.")
+    +'<div class="privfield"><span class="privtitle">Privilégios</span>'
+    +'<small>Marque todos os que o irmão tem — pode ser mais de um ao mesmo tempo. '
+    +'Exemplo: servo ministerial, pioneiro regular e publicador juntos. '
+    +'Se ainda não souber, deixe todos desmarcados.</small>'
+    +'<div class="privchecks">'
+    +privOptions.map(function(o){
+        return '<label><input type="checkbox" name="f-privilege" value="'+esc(o)+'"'
+        +(currentPrivs.indexOf(o)>=0?" checked":"")+'>'+esc(o)+'</label>'}).join("")
+    +'</div></div>' 
     +field("Grupo de serviço",'<select id="f-group">'
       +'<option value=""'+(!p.group?" selected":"")+'>— escolher — (ainda não informado)</option>'
       +GROUPS.map(function(o){return '<option value="'+esc(o)+'"'+(p.group===o?" selected":"")+'>'+esc(o+" — Superintendente: "+groupSupervisor(o))+'</option>'}).join("")
@@ -826,7 +872,12 @@ function publisherForm(p){
     var dup=state.publishers.find(function(x){return x!==p&&norm(x.name)===norm(name)});
     if(dup){formError("Já existe um publicador chamado "+dup.name+" na lista. "
       +"Se for a mesma pessoa, feche esta janela e toque em Editar no nome dele para arrumar.");return}
-    p.name=name;p.phone=val("f-phone");p.privilege=val("f-privilege");p.group=val("f-group");p.notes=val("f-notes");
+    p.name=name;p.phone=val("f-phone");
+    p.privileges=sortPrivileges(Array.prototype.map.call(
+      document.querySelectorAll('input[name="f-privilege"]:checked'),
+      function(el){return el.value}));
+    p.privilege=p.privileges.join(" · ");
+    p.group=val("f-group");p.notes=val("f-notes");
     if(isNew){p.id=uid();state.publishers.push(p);pubSearch=""}
     save();closeModal();render();
     var pg=pubPrivGroup(p);
