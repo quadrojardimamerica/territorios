@@ -91,6 +91,8 @@ p.dim,.dim{color:var(--dim)}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--onaccent)}
 .btn.whats{background:var(--whats);border-color:var(--whats);color:#fff}
 .btn.danger{background:var(--redbg);border-color:var(--red);color:var(--red)}
+.btn.clears13top{display:flex;width:100%;min-height:68px;margin:4px 0 16px;padding:14px 18px;
+  background:#b91c1c;border:3px solid #991b1b;color:#fff;font-size:21px;line-height:1.3}
 .btn.block{display:flex;width:100%}
 .btnrow{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
 .btnrow .btn{flex:1 1 200px}
@@ -1864,12 +1866,11 @@ function viewReports(v){
   +field("Ano de Serviço",'<select id="r-year">'+years.map(function(y){
       return '<option value="'+y+'"'+(y===reportYear?" selected":"")+'>'+(y+1)
         +" (set/"+y+" a ago/"+(y+1)+")</option>"}).join("")+'</select>')
+  +'<button type="button" class="btn clears13top" id="r-clears13">Limpar S-13 (apagar designações de teste)</button>'
   +s13TableHtml(reportYear)
   +'<div class="btnrow"><button type="button" class="btn primary" id="r-print">Abrir S-13 para imprimir / PDF</button>'
   +'<button type="button" class="btn" id="r-csv">Baixar S-13 em Excel (CSV)</button>'
-  +'<button type="button" class="btn" id="r-terrcsv">Baixar lista de territórios (CSV)</button></div>'
-  +'<p class="dim" style="margin:14px 0 6px">Para apagar designações de teste e começar a S-13 do zero:</p>'
-  +'<div class="btnrow"><button type="button" class="btn danger" id="r-clears13">Limpar S-13</button></div></section>'
+  +'<button type="button" class="btn" id="r-terrcsv">Baixar lista de territórios (CSV)</button></div></section>'
   +'<section class="card"><h3 style="margin:0 0 6px;font-size:23px">Cartões de Mapa de Território (S-12)</h3>'
   +'<p class="dim">Abra um território e toque em “Abrir cartão S-12 para imprimir / PDF” — sai a moldura com o mapa, a localidade, o número e os “não visitar”.</p>'
   +'<div class="btnrow"><button type="button" class="btn" id="r-goterr">Ir para os territórios</button></div></section>';
