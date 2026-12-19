@@ -219,14 +219,25 @@ footer{color:var(--dim);text-align:center;padding:26px 10px 8px;font-size:16px}
 .tplstatus.ok{color:var(--accent2)} .tplstatus.warn{color:var(--amber)} .tplstatus.err{color:var(--red)}
 @media (prefers-color-scheme:dark){.tplstatus.ok{color:var(--accent)}}
 .varlist{margin:8px 0;padding-left:22px}.varlist li{margin:4px 0}
-/* Envio em 2 passos: no Android o WhatsApp descarta o texto quando
-   ele vai junto com a imagem no compartilhamento — por isso o fluxo
-   principal manda primeiro a mensagem e depois a imagem. */
+/* Envio em imagem única (pedido de Camargo): UMA imagem só com o
+   cartão do território no topo e a mensagem escrita dentro dela,
+   enviada num botão só. A prévia mostra exatamente essa imagem. */
 .sendsteps{background:var(--surface2);border:2px solid var(--accent);
   border-radius:16px;padding:16px;margin:14px 0}
 .sendsteps h3{margin:0 0 6px;font-size:22px}
 .sendsteps p{margin:6px 0;font-size:19px}
 .sendsteps .btn{min-height:68px;font-size:21px;margin:10px 0 0}
+.sendsteps .btn.sendmain{min-height:84px;font-size:24px;line-height:1.25}
+.sendalt{margin:14px 0 0}
+.sendalt summary{font-size:19px;font-weight:800;cursor:pointer;
+  min-height:52px;display:flex;align-items:center;color:var(--dim)}
+.sendalt .btn{margin:10px 0 0}
+.sendpreview{width:100%;height:auto;display:block;background:#fff;
+  border:2px solid var(--accent);border-radius:14px;margin:0 0 8px}
+.sendpreview[hidden]{display:none}
+.msgdetails{margin:0 0 12px}
+.msgdetails summary{font-size:19px;font-weight:800;cursor:pointer;
+  min-height:52px;display:flex;align-items:center;color:var(--dim)}
 .stepstatus{font-size:19px;font-weight:800;margin:12px 0 0;min-height:28px}
 .stepstatus.ok{color:var(--accent2)} .stepstatus.warn{color:var(--amber)}
 .stepstatus.err{color:var(--red)}
@@ -308,7 +319,7 @@ function supervisorTitle(pub){
   return isGroupSupervisor(pub)?"Superintendente do "+pub.group:""}
 var LS_KEY = "territorios-congregacao-v1";
 /* Modelos de mensagem: a mensagem NÃO leva link nenhum (decisão de
-   Camargo) — a imagem do cartão já vai junto no envio. O link direto
+   Camargo) — a mensagem vai escrita dentro da imagem única do cartão. O link direto
    do território continua no aplicativo, só para copiar separado.
    A Mensagem carinhosa segue o modelo da foto que Camargo mandou
    (19/12/2026), editável e com variáveis. */
@@ -363,6 +374,14 @@ function addUltimaObsLine(tpl){
       +" Observação da última cobertura: {ultima_observacao}.";
     return true}
   return false}
+/* Nenhuma chave { } pode aparecer na mensagem final nem na imagem:
+   se um campo (ex.: "não visitar") tiver chaves digitadas ao redor
+   do texto — "{Não bater na casa 800}" — elas somem e fica só o
+   texto limpo. Variável desconhecida {algo} também sai sem chaves. */
+function semChaves(s){
+  return String(s==null?"":s)
+    .replace(/\{([^{}]*)\}/g,"$1")
+    .replace(/[{}]/g,"")}
 /* Tira de um modelo antigo a parte do link: a frase "Veja o cartão…",
    a variável {link} e qualquer linha só com endereço. O resto do texto
    editado fica exatamente como a pessoa escreveu. */
@@ -414,10 +433,10 @@ function fillCardGreeting(raw,t,p,a){
   var full=(p&&p.name)?p.name:(a?pubNameOf(a):"");
   if(full==="—")full="";
   var first=String(full||"").trim().split(/\s+/)[0]||"";
-  txt=txt.split("{nome_completo}").join(full||"")
-    .split("{nome}").join(first)
-    .split("{territorio}").join(t?t.number:"")
-    .split("{localidade}").join(t?(t.locality||""):"")
+  txt=txt.split("{nome_completo}").join(semChaves(full||""))
+    .split("{nome}").join(semChaves(first))
+    .split("{territorio}").join(semChaves(t?t.number:""))
+    .split("{localidade}").join(semChaves(t?(t.locality||""):""))
     .split("{prazo}").join(a&&a.dueDate?fmt(a.dueDate):"")
     .replace(/\{\w+\}/g,"");
   txt=txt.replace(/\s+([,.!?;:])/g,"$1")
@@ -425,7 +444,7 @@ function fillCardGreeting(raw,t,p,a){
     .replace(/,\s*,/g,",")
     .replace(/\s{2,}/g," ").trim()
     .replace(/^[,;:]\s*/,"");
-  return cleanCardGreeting(txt)}
+  return semChaves(cleanCardGreeting(txt))}
 /* Garante a Mensagem carinhosa e a Mensagem curta e limpa o link dos
    modelos já salvos neste aparelho. Retorna true se algo mudou. */
 function ensureTemplates(){
@@ -482,7 +501,7 @@ function templateVarsHtml(){
   +'<li><b>{nao_visitar}</b> — os “não visitar” do cartão. Se não houver nenhum registrado, a seção “Detalhe” some sozinha da mensagem.</li>'
   +'<li><b>{observacao}</b> — o texto motivacional da seção Observações, editável no campo “Observação motivacional da mensagem” logo abaixo. Se o campo ficar vazio, a linha some.</li>'
   +'<li><b>{ultima_observacao}</b> — a observação da última devolução (ex.: no parcial, o que ficou faltando), com quem devolveu e a data. <b>Só aparece quando existe observação</b> — na Mensagem carinhosa ela entra como um item a mais na seção Observações; sem observação, não aparece nada. Mesmo num modelo sem essa variável, a observação é acrescentada à mensagem, para o próximo irmão saber como proceder.</li></ul>'
-  +'<p class="dim">A mensagem <b>não leva link nenhum</b> — a imagem do cartão já vai junto no envio. '
+  +'<p class="dim">A mensagem <b>não leva link nenhum</b> — a mensagem vai escrita dentro da imagem única do cartão. '
   +'Se um modelo tiver {link}, “Veja o cartão…” ou qualquer endereço de link, essa parte é retirada sozinha, sem mexer no resto do seu texto.</p>'}
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8)}
 function seedState(){
@@ -683,8 +702,8 @@ function ultimaObservacaoTexto(info){
     base=base?base+" (Por que ficou com o irmão: "+info.keepNotes+")"
       :info.keepNotes;
   if(!base)return "";
-  return base+" (devolvido por "+info.name+" em "+fmt(info.date)
-    +(info.partial?", cobertura parcial":"")+")"}
+  return semChaves(base+" (devolvido por "+info.name+" em "+fmt(info.date)
+    +(info.partial?", cobertura parcial":"")+")")}
 /* Quadro de destaque com a observação da última cobertura.
    context: "envio" (janela de enviar), "designar" ou "detalhe". */
 function lastReturnObsHtml(t,context){
@@ -703,13 +722,13 @@ function lastReturnObsHtml(t,context){
     +"incluída na mensagem e na imagem ao enviar para o irmão.";
   return '<section class="lastobs" role="note" aria-label="'+esc(title)+'">'
   +'<h3>'+esc(title)+'</h3>'
-  +(obs?'<p>'+esc(obs)+'</p>'
+  +(obs?'<p>'+esc(semChaves(obs))+'</p>'
     :'<p><b>Devolução parcial sem observação registrada.</b></p>')
   +'<p class="obsmeta">Devolvido por '+esc(info.name)+' em '+fmt(info.date)
   +' — cobertura '+(info.partial?"parcial"
     :info.kind==="completo"?"completa":"registrada")+'</p>'
   +(info.obs&&info.keepNotes
-    ?'<p><b>Por que ficou com o irmão:</b> '+esc(info.keepNotes)+'</p>':"")
+    ?'<p><b>Por que ficou com o irmão:</b> '+esc(semChaves(info.keepNotes))+'</p>':"")
   +'<p>'+esc(note)+'</p></section>'}
 function mapSrc(t){return t.mapData||t.mapAsset}
 function sortedTerr(){return state.territories.slice().sort(function(a,b){
@@ -785,11 +804,11 @@ function terrCard(t){
   +(a?'<p style="margin:6px 0">Com <b>'+esc(pubNameOf(a))+'</b> desde '+fmt(a.assignedDate)
       +'<br>Devolver até <b>'+fmt(a.dueDate)+'</b>'+(a.kind==="grupo"?" · grupo":"")+'</p>'
     :'<p style="margin:6px 0">Livre para designar.</p>')
-  +(t.doNotVisit?'<p class="donot" style="margin:6px 0">Não visitar: '+esc(t.doNotVisit)+'</p>':"")
+  +(t.doNotVisit?'<p class="donot" style="margin:6px 0">Não visitar: '+esc(semChaves(t.doNotVisit))+'</p>':"")
   +(info?'<div class="lastobsmini"><b>Observação da última cobertura'
       +(info.partial?" (parcial)":"")+':</b> '
-      +esc(info.obs||info.keepNotes
-        ||"devolução parcial sem observação registrada — confira ao abrir o território.")
+      +esc(semChaves(info.obs||info.keepNotes
+        ||"devolução parcial sem observação registrada — confira ao abrir o território."))
       +'<br>Devolvido por '+esc(info.name)+' em '+fmt(info.date)+'</div>':"")
   +(a?'<button type="button" class="btn returnbtn block" data-return-terr="'+t.id+'">Devolver território '+esc(t.number)+'</button>'
       +'<p class="returnhint">O irmão terminou? Toque no botão acima para registrar a devolução.</p>'
@@ -922,8 +941,8 @@ function s12Html(t,forPrint){
      +'<p class="maphint">Toque no mapa para trocar a imagem.</p>')
   +'<div class="foot"><div><b>'+esc(t.name)+'</b></div>'
   +'<div>Última data concluída: <b>'+fmt(last)+'</b></div>'
-  +(t.doNotVisit?'<div class="donot">Não visitar: '+esc(t.doNotVisit)+'</div>':"")
-  +(t.doVisit?'<div><b>Visitar:</b> '+esc(t.doVisit)+'</div>':"")
+  +(t.doNotVisit?'<div class="donot">Não visitar: '+esc(semChaves(t.doNotVisit))+'</div>':"")
+  +(t.doVisit?'<div><b>Visitar:</b> '+esc(semChaves(t.doVisit))+'</div>':"")
   +(t.notes?'<div style="margin-top:6px">'+esc(t.notes)+'</div>':"")
   +'</div></div>'}
 function viewTerritory(v,t){
@@ -949,8 +968,8 @@ function viewTerritory(v,t){
     +'<p class="dim">Território bloqueado enquanto estiver em uso — só pode ser designado de novo depois da devolução.</p>'
     +'<button type="button" class="btn returnbtn block" id="returnbtn">Devolver território '+esc(t.number)+' — registrar devolução</button>'
     +'<p class="returnhint">O irmão terminou de trabalhar o território? Toque no botão acima.</p>'
-    +'<p style="margin:16px 0 10px"><b>A imagem do cartão e a mensagem vão para o irmão na mesma conversa</b> — primeiro a mensagem, depois a imagem, porque o WhatsApp descarta o texto quando os dois vão juntos. A mensagem vai <b>sem link</b>, só com o texto do modelo (Mensagem carinhosa ou Mensagem curta) do jeito que você editar.</p>'
-    +'<button type="button" class="btn whats block copylink" id="waimg">Enviar pelo WhatsApp (mensagem + imagem, em 2 passos)</button>'
+    +'<p style="margin:16px 0 10px"><b>Um toque só: vai UMA imagem única</b>, com o cartão do território e a mensagem escrita dentro da própria imagem. A mensagem vai <b>sem link</b>, só com o texto do modelo (Mensagem carinhosa ou Mensagem curta) do jeito que você editar.</p>'
+    +'<button type="button" class="btn whats block copylink" id="waimg">Enviar imagem única pelo WhatsApp</button>'
     +'</section>';
   }else{
     html+='<section class="card"><h3 style="margin:0 0 6px">Território livre</h3>'
@@ -1057,7 +1076,7 @@ function assignForm(t){
     state.assignments.push(a);save();closeModal();selTerr=t.id;render();
     var p=pubById(a.publisherId);
     showNotice("Território "+t.number+" designado para "+(p?p.name:"")+" até "+fmt(a.dueDate)
-      +". Agora toque em “Enviar pelo WhatsApp (mensagem + imagem, em 2 passos)”"
+      +". Agora toque em “Enviar imagem única pelo WhatsApp”"
       +(infoAntes&&ultimaObservacaoTexto(infoAntes)
         ?" — a observação da última cobertura vai incluída na mensagem e na imagem."
         :"."))};
@@ -1448,25 +1467,25 @@ function fillTemplate(body,t,p,a){
   var obsTxt=info?ultimaObservacaoTexto(info):"";
   var out=String(body||"");
   if(obsTxt){
-    out=out.split("{ultima_observacao}").join(obsTxt)
-      .split("{observacao_ultima_cobertura}").join(obsTxt);
+    out=out.split("{ultima_observacao}").join(semChaves(obsTxt))
+      .split("{observacao_ultima_cobertura}").join(semChaves(obsTxt));
   }else{
     out=stripUltimaObsPlaceholder(out);
   }
-  return out
-    .split("{nome_completo}").join(p.name||"")
-    .split("{nome}").join(first)
-    .split("{territorio}").join(t.number)
-    .split("{localidade}").join(t.locality||"—")
-    .split("{tipo}").join(territoryTypeLabel(t))
+  return semChaves(out
+    .split("{nome_completo}").join(semChaves(p.name||""))
+    .split("{nome}").join(semChaves(first))
+    .split("{territorio}").join(semChaves(t.number))
+    .split("{localidade}").join(semChaves(t.locality||"—"))
+    .split("{tipo}").join(semChaves(territoryTypeLabel(t)))
     .split("{data_designacao}").join(a&&a.assignedDate?fmt(a.assignedDate):"")
     .split("{prazo}").join(fmt(a.dueDate))
-    .split("{nao_visitar}").join(t.doNotVisit||"nenhum endereço registrado")
-    .split("{naoVisitar}").join(t.doNotVisit||"nenhum endereço registrado")
-    .split("{ultima_observacao}").join(obsTxt)
-    .split("{observacao_ultima_cobertura}").join(obsTxt)
-    .split("{observacao}").join(mensagemObservacaoTexto())
-    .split("{link}").join("");
+    .split("{nao_visitar}").join(semChaves(t.doNotVisit||"nenhum endereço registrado"))
+    .split("{naoVisitar}").join(semChaves(t.doNotVisit||"nenhum endereço registrado"))
+    .split("{ultima_observacao}").join(semChaves(obsTxt))
+    .split("{observacao_ultima_cobertura}").join(semChaves(obsTxt))
+    .split("{observacao}").join(semChaves(mensagemObservacaoTexto()))
+    .split("{link}").join(""));
 }
 /* A mensagem final é o modelo editado, com as variáveis preenchidas e
    SEM link nenhum. É este texto — e só ele — que a prévia mostra e que
@@ -1502,7 +1521,7 @@ function messageFromTemplate(body,t,p,a){
   /* nada de item vazio nem título de seção sem conteúdo sobrando */
   msg=msg.replace(/(^|\n)•[ \t]*(\n|$)/g,"$1")
     .replace(/(^|\n)(Detalhe|Observações|Designação|Território):[ \t]*\n(?=\n|$)/g,"$1");
-  return cleanTemplateBody(msg);
+  return cleanTemplateBody(semChaves(msg));
 }
 function defaultMessage(t,p,a){
   return messageFromTemplate(state.templates.length?state.templates[0].body:
@@ -1539,7 +1558,7 @@ function whatsModal(t,a,mode){
   var p=pubById(a.publisherId)||{name:a.publisherName||"",phone:""};
   if(!state.templates.length)state.templates=defaultTemplates();
   var first=state.templates[0];
-  openModal("Enviar imagem + mensagem",
+  openModal("Enviar imagem única",
     '<p>Território <b>'+esc(t.number)+'</b> para <b>'+esc(p.name)+'</b>, devolver até <b>'+fmt(a.dueDate)+'</b>.</p>'
     +lastReturnObsHtml(t,"envio")
     +field("Modelo de mensagem",
@@ -1547,13 +1566,17 @@ function whatsModal(t,a,mode){
         return '<option value="'+x.id+'"'+(i===0?" selected":"")+'>'+esc(x.name)+'</option>'}).join("")
       +'</select>',"Escolha a Mensagem carinhosa, a Mensagem curta ou outro modelo salvo.")
     +field("Texto do modelo (pode editar aqui mesmo)",area("w-body",first.body,12),
-      "Variáveis preenchidas sozinhas: {nome} {nome_completo} {territorio} {localidade} {tipo} {data_designacao} {prazo} {nao_visitar} {observacao} {ultima_observacao}. Sem “não visitar”, a seção Detalhe some; a observação da última cobertura entra na seção Observações só quando existe. A mensagem não leva link — a imagem do cartão vai junto.")
+      "Variáveis preenchidas sozinhas: {nome} {nome_completo} {territorio} {localidade} {tipo} {data_designacao} {prazo} {nao_visitar} {observacao} {ultima_observacao}. Sem “não visitar”, a seção Detalhe some; a observação da última cobertura entra na seção Observações só quando existe. A mensagem não leva link — ela vai escrita dentro da imagem única, abaixo do cartão.")
     +'<div class="btnrow"><button type="button" class="btn primary" id="w-save-tpl">Salvar este modelo</button>'
     +'<button type="button" class="btn" id="w-copy">Copiar a mensagem</button></div>'
     +'<p class="tplstatus" id="w-status" role="status"></p>'
-    +'<p style="margin:10px 0 6px"><b>Prévia — é exatamente este texto que vai ser enviado</b> '
-    +'<span class="dim">(sem link; a imagem do cartão vai junto)</span></p>'
-    +'<div class="msgpreview" id="w-preview">'+esc(messageFromTemplate(first.body,t,p,a))+'</div>'
+    +'<p style="margin:10px 0 6px"><b>Prévia — é exatamente esta imagem única que vai ser enviada</b> '
+    +'<span class="dim">(cartão do território + mensagem escrita na mesma imagem, sem link)</span></p>'
+    +'<img class="sendpreview" id="w-img-preview" hidden alt="Prévia da imagem única do território '
+    +esc(t.number)+' com o cartão e a mensagem">'
+    +'<p class="dim" id="w-img-status" role="status">Gerando a imagem única…</p>'
+    +'<details class="msgdetails"><summary>Ver a mensagem em texto</summary>'
+    +'<div class="msgpreview" id="w-preview">'+esc(messageFromTemplate(first.body,t,p,a))+'</div></details>'
     +field("Saudação da imagem",txt("w-greeting",cardGreetingTemplate(),"Ex.: Olá, {nome}! Tudo bem?"),
       "Esta saudação aparece na imagem do cartão, logo acima das informações do território. Use {nome} para o primeiro nome do irmão. O que estiver neste campo é o que aparece na imagem — sem link. Se deixar vazio, nenhuma saudação aparece.")
     +'<p style="margin:-4px 0 14px"><b>Na imagem vai aparecer:</b> '
@@ -1561,21 +1584,21 @@ function whatsModal(t,a,mode){
       ||"(nenhuma saudação — campo vazio)")+'</span></p>'
     +field("WhatsApp do irmão (com DDD)",txt("w-phone",p.phone,"Ex.: 19 99999-9999","tel"),
       "Se ficar vazio, o WhatsApp abre para você escolher o contato.")
-    +'<section class="sendsteps"><h3>Enviar pelo WhatsApp — em 2 passos</h3>'
-    +'<p><b>Primeiro envie a mensagem, depois a imagem, na mesma conversa.</b> '
-    +'É assim porque, no celular, o WhatsApp costuma mostrar só a imagem e '
-    +'descartar o texto quando os dois vão juntos num envio só.</p>'
-    +'<button type="button" class="btn whats block" id="w-send-text">1) Enviar a mensagem (texto)</button>'
-    +'<p>O WhatsApp abre com o texto da prévia já escrito — é só tocar em enviar lá. '
-    +'Depois volte para esta tela.</p>'
-    +'<button type="button" class="btn primary block" id="w-send-img">2) Enviar a imagem do cartão</button>'
-    +'<p>Escolha o WhatsApp e o <b>mesmo irmão</b>, na mesma conversa da mensagem.</p>'
-    +'<p class="stepstatus" id="w-step-status" role="status"></p></section>'
-    +'<div class="btnrow"><button type="button" class="btn" id="w-send-both">Ou tentar imagem + mensagem juntos (num envio só)</button>'
-    +'<button type="button" class="btn" id="w-dlimg">Baixar só a imagem do cartão</button></div>'
+    +'<section class="sendsteps"><h3>Enviar pelo WhatsApp</h3>'
+    +'<p><b>Um toque só: vai UMA imagem única</b>, com o cartão do território '
+    +'e a mensagem escrita dentro dela, igual à prévia acima. '
+    +'Toque no botão verde, escolha o WhatsApp e o irmão, e envie.</p>'
+    +'<button type="button" class="btn whats block sendmain" id="w-send-both">Enviar imagem única pelo WhatsApp</button>'
+    +'<p class="dim">A mensagem em texto também fica copiada neste aparelho, '
+    +'como reserva, se um dia precisar colar.</p>'
+    +'<p class="stepstatus" id="w-step-status" role="status"></p>'
+    +'<details class="sendalt"><summary>Outras formas de enviar</summary>'
+    +'<button type="button" class="btn block" id="w-send-text">Enviar só a mensagem (texto)</button>'
+    +'<button type="button" class="btn block" id="w-send-img">Enviar só a imagem do cartão</button>'
+    +'<button type="button" class="btn block" id="w-dlimg">Baixar só a imagem do cartão</button>'
+    +'</details></section>'
     +'<p class="dim">Ao tocar em enviar, o modelo editado e a <b>saudação da imagem</b> são <b>salvos automaticamente</b> '
-    +'e o texto vai exatamente como está na prévia. A mensagem também fica <b>copiada neste aparelho</b>: '
-    +'se o WhatsApp mostrar só a imagem, toque e segure na conversa e escolha <b>Colar</b>.</p>');
+    +'e o texto vai exatamente como está na prévia.</p>');
   var bodyEl=$("#w-body"),prevEl=$("#w-preview"),statusEl=$("#w-status"),selEl=$("#w-tpl");
   var greetingEl=$("#w-greeting"),greetingPrevEl=$("#w-greeting-preview");
   function currentGreetingRaw(){return greetingEl?greetingEl.value:cardGreetingTemplate()}
@@ -1586,16 +1609,16 @@ function whatsModal(t,a,mode){
   function currentMsg(){return messageFromTemplate(bodyEl.value,t,p,a)}
   function setStatus(txt,cls){statusEl.textContent=txt;statusEl.className="tplstatus "+(cls||"")}
   function refresh(){prevEl.textContent=currentMsg()}
-  bodyEl.addEventListener("input",function(){refresh();
-    setStatus("Você editou o modelo. Toque em “Salvar este modelo” — ou envie direto: ao enviar, eu salvo a edição e mando exatamente o texto da prévia.","warn")});
+  bodyEl.addEventListener("input",function(){refresh();scheduleRegenerate();
+    setStatus("Você editou o modelo. Toque em “Salvar este modelo” — ou envie direto: ao enviar, eu salvo a edição e a imagem única sai com o texto da prévia.","warn")});
   selEl.onchange=function(){var tpl=currentTpl();if(!tpl)return;
-    bodyEl.value=tpl.body;refresh();
+    bodyEl.value=tpl.body;refresh();regenerateCard();
     setStatus("Modelo “"+tpl.name+"” carregado. A prévia acima é o texto que vai.","ok")};
   $("#w-save-tpl").onclick=function(){
     if(!bodyEl.value.trim()){setStatus("Escreva o texto do modelo antes de salvar.","err");bodyEl.focus();return}
     var tpl=saveTemplate(selEl.value,currentTpl().name,bodyEl.value);
-    bodyEl.value=tpl.body;refresh();
-    setStatus("Modelo “"+tpl.name+"” salvo ✓ A prévia acima é exatamente o texto que vai ser enviado.","ok")};
+    bodyEl.value=tpl.body;refresh();regenerateCard();
+    setStatus("Modelo “"+tpl.name+"” salvo ✓ A prévia acima é exatamente a imagem única que vai ser enviada.","ok")};
   $("#w-copy").onclick=function(){
     copyText(currentMsg(),
       function(){setStatus("Mensagem copiada ✓ É só colar onde quiser — sem link, do jeitinho da prévia.","ok")},
@@ -1603,38 +1626,54 @@ function whatsModal(t,a,mode){
   var stepEl=$("#w-step-status");
   function setStep(txt,cls){stepEl.textContent=txt;
     stepEl.className="stepstatus "+(cls||"")}
-  /* A imagem do cartão já fica gerada ao abrir a janela: assim o
-     toque no passo 2 compartilha na hora, sem perder o gesto.
-     Se a saudação for editada, a imagem é gerada de novo com o
-     texto atual do campo — o que estiver no campo é o que aparece
-     na imagem, mesmo sem tocar em salvar. */
-  var cardBlob=null,cardGreetingUsed=null,cardPromise=null,greetingTimer=null;
+  /* A imagem única (cartão + mensagem escrita dentro dela) já fica
+     gerada ao abrir a janela e a prévia mostra exatamente ela:
+     assim o toque no botão verde compartilha na hora, sem perder o
+     gesto. Editar o modelo ou a saudação gera a imagem de novo com
+     o texto atual dos campos, mesmo sem tocar em salvar. */
+  var cardBlob=null,cardKeyUsed=null,cardPromise=null,regenTimer=null;
+  var imgPrevEl=$("#w-img-preview"),imgStatusEl=$("#w-img-status"),previewUrl=null;
+  function cardKey(){
+    return cleanCardGreeting(currentGreetingRaw())+"\n---\n"+currentMsg()}
+  function showPreview(blob){
+    if(!imgPrevEl)return;
+    if(previewUrl)URL.revokeObjectURL(previewUrl);
+    previewUrl=URL.createObjectURL(blob);
+    imgPrevEl.src=previewUrl;imgPrevEl.hidden=false;
+    if(imgStatusEl)imgStatusEl.textContent=
+      "Imagem única pronta: cartão + mensagem juntos, do jeitinho que vai para o irmão."}
   function regenerateCard(){
-    var raw=currentGreetingRaw(),key=cleanCardGreeting(raw);
-    cardGreetingUsed=key;cardBlob=null;
-    cardPromise=composeCardImage(t,a,raw).then(function(blob){
-      if(cardGreetingUsed===key)cardBlob=blob;
-      return blob}).catch(function(){return null});
+    var raw=currentGreetingRaw(),msg=currentMsg(),key=cardKey();
+    cardKeyUsed=key;cardBlob=null;
+    if(imgStatusEl)imgStatusEl.textContent="Gerando a imagem única…";
+    cardPromise=composeCardImage(t,a,raw,msg).then(function(blob){
+      if(cardKeyUsed===key){cardBlob=blob;showPreview(blob)}
+      return blob}).catch(function(){
+      if(cardKeyUsed===key&&imgStatusEl)imgStatusEl.textContent=
+        "Não consegui gerar a imagem única agora. Confira a mensagem em texto e tente de novo.";
+      return null});
     return cardPromise}
+  function scheduleRegenerate(){
+    clearTimeout(regenTimer);regenTimer=setTimeout(regenerateCard,400)}
   regenerateCard();
   if(greetingEl)greetingEl.addEventListener("input",function(){
     refreshGreetingPreview();
-    setStatus("Você editou a saudação da imagem. Ao enviar ou baixar, eu salvo a edição e a imagem sai com a saudação do campo.","warn");
-    clearTimeout(greetingTimer);
-    greetingTimer=setTimeout(regenerateCard,350)});
-  function withCardBlob(fn,onErr){
-    var key=cleanCardGreeting(currentGreetingRaw());
-    if(cardBlob&&cardGreetingUsed===key){fn(cardBlob);return}
-    var pr=(cardPromise&&cardGreetingUsed===key)?cardPromise:regenerateCard();
+    setStatus("Você editou a saudação da imagem. Ao enviar ou baixar, eu salvo a edição e a imagem única sai com a saudação do campo.","warn");
+    scheduleRegenerate()});
+  function withSingleBlob(fn,onErr){
+    var key=cardKey();
+    if(cardBlob&&cardKeyUsed===key){fn(cardBlob);return}
+    var pr=(cardPromise&&cardKeyUsed===key)?cardPromise:regenerateCard();
     pr.then(function(blob){
-      if(blob&&cardGreetingUsed===cleanCardGreeting(currentGreetingRaw())){
-        fn(blob);return}
-      composeCardImage(t,a,currentGreetingRaw()).then(function(b2){
-        cardBlob=b2;cardGreetingUsed=cleanCardGreeting(currentGreetingRaw());
-        fn(b2)}).catch(onErr)})}
+      if(blob&&cardKeyUsed===cardKey()){fn(blob);return}
+      composeCardImage(t,a,currentGreetingRaw(),currentMsg()).then(function(b2){
+        cardBlob=b2;cardKeyUsed=cardKey();showPreview(b2);fn(b2)}).catch(onErr)})}
+  /* Reserva discreta: só o cartão, sem a mensagem escrita. */
+  function withCardOnlyBlob(fn,onErr){
+    composeCardImage(t,a,currentGreetingRaw()).then(fn).catch(onErr)}
   /* Prepara o envio com o texto ATUAL do campo editável — mesmo sem
      tocar em “Salvar este modelo”: a edição é salva automaticamente
-     aqui, e a prévia e o texto enviado são o mesmo texto. */
+     aqui, e a mensagem dentro da imagem é o texto da prévia. */
   function prepareSend(){
     if(!bodyEl.value.trim()){
       setStatus("Escreva o texto do modelo antes de enviar.","err");
@@ -1647,8 +1686,7 @@ function whatsModal(t,a,mode){
     if(greetingEl){greetingEl.value=saveCardGreeting(currentGreetingRaw());
       refreshGreetingPreview()}
     return {phone:phone,msg:currentMsg()}}
-  /* Reserva: a mensagem fica copiada neste aparelho. Se o WhatsApp
-     mostrar só a imagem e descartar o texto, é só colar na conversa. */
+  /* Reserva: a mensagem em texto fica copiada neste aparelho. */
   function copyReserve(msg,okText,errText){
     copyText(msg,
       function(){setStep(okText,"ok")},
@@ -1656,60 +1694,62 @@ function whatsModal(t,a,mode){
   $("#w-dlimg").onclick=function(){
     if(greetingEl){greetingEl.value=saveCardGreeting(currentGreetingRaw());
       refreshGreetingPreview()}
-    withCardBlob(function(blob){
-      download("territorio-"+t.number+".png",blob);
-      setStatus("Imagem do cartão do território "+t.number+" baixada.","ok")},
+    withCardOnlyBlob(function(blob){
+      download("territorio-"+t.number+"-cartao.png",blob);
+      setStatus("Imagem só do cartão do território "+t.number+" baixada.","ok")},
     function(){setStatus("Não consegui gerar a imagem do cartão.","err")})};
-  /* PASSO 1 — a mensagem (texto): abre o WhatsApp com o texto da
-     prévia já escrito (wa.me com o número do irmão, ou sem número
-     para escolher o contato). Este caminho o WhatsApp não descarta. */
+  /* Alternativa: só a mensagem (texto) — abre o WhatsApp com o texto
+     da prévia já escrito (wa.me com o número do irmão, ou sem número
+     para escolher o contato). */
   $("#w-send-text").onclick=function(){
     var s=prepareSend();if(!s)return;
     copyReserve(s.msg,
-      "Mensagem copiada: se o WhatsApp mostrar só a imagem, toque e segure na conversa e cole o texto. Depois volte aqui e toque no passo 2 para enviar a imagem do cartão.",
-      "WhatsApp aberto com a mensagem já escrita — toque em enviar lá. Depois volte aqui e toque no passo 2 para enviar a imagem do cartão.");
+      "Mensagem copiada ✓ WhatsApp aberto com a mensagem já escrita — toque em enviar lá.",
+      "WhatsApp aberto com a mensagem já escrita — toque em enviar lá.");
     window.open(whatsLink(s.phone,s.msg),"_blank");
-    setStep("WhatsApp aberto com a mensagem já escrita — toque em enviar lá. A mensagem também ficou copiada: se o WhatsApp mostrar só a imagem, toque e segure na conversa e cole o texto. Depois volte aqui e toque no passo 2.","ok")};
-  function shareCard(withText,msg,btn){
-    var label=btn.textContent;btn.disabled=true;
-    withCardBlob(function(blob){
-      var file=new File([blob],"territorio-"+t.number+".png",{type:"image/png"});
-      function downloaded(){
-        download("territorio-"+t.number+".png",blob);
-        btn.disabled=false;btn.textContent=label;
-        setStep("A imagem do cartão foi baixada (territorio-"+t.number+".png). Volte ao WhatsApp, na mesma conversa da mensagem toque no clipe de anexar e escolha essa imagem. A mensagem está copiada: se precisar, toque e segure na conversa e cole o texto.","warn")}
-      if(navigator.canShare&&navigator.canShare({files:[file]})&&navigator.share){
-        var data=withText?{files:[file],text:msg}:{files:[file]};
-        navigator.share(data).then(function(){
-          btn.disabled=false;btn.textContent=label;
-          setStep(withText
-            ?"Imagem e mensagem compartilhadas. Confira no WhatsApp: se aparecer só a imagem, a mensagem está copiada — toque e segure na conversa e cole o texto."
-            :"Imagem do cartão compartilhada ✓ Confira se foi para a mesma conversa da mensagem.","ok")},
-        function(err){
-          if(err&&err.name==="AbortError"){
-            btn.disabled=false;btn.textContent=label;
-            setStep("Envio da imagem cancelado — nada foi enviado. A mensagem continua aqui na prévia; toque no passo 2 para tentar de novo.","warn");return}
-          downloaded()});
-      }else downloaded();
-    },function(){
-      btn.disabled=false;btn.textContent=label;
-      setStep("Não consegui gerar a imagem do cartão. Tente de novo — a mensagem da prévia continua aqui.","err")})}
-  /* PASSO 2 — a imagem do cartão, na mesma conversa da mensagem. */
+    setStep("WhatsApp aberto com a mensagem já escrita — toque em enviar lá. A mensagem também ficou copiada neste aparelho.","ok")};
+  function shareImage(blob,btn,okText,fileName){
+    var label=btn.textContent;
+    var file=new File([blob],fileName,{type:"image/png"});
+    function done(txt,cls){btn.disabled=false;btn.textContent=label;setStep(txt,cls)}
+    function downloaded(){
+      download(fileName,blob);
+      done("A imagem foi baixada ("+fileName+"). Abra o WhatsApp, na conversa do irmão toque no clipe de anexar e escolha essa imagem.","warn")}
+    if(navigator.canShare&&navigator.canShare({files:[file]})&&navigator.share){
+      navigator.share({files:[file]}).then(function(){done(okText,"ok")},
+      function(err){
+        if(err&&err.name==="AbortError"){
+          done("Envio cancelado — nada foi enviado. A prévia continua aqui; toque no botão verde para tentar de novo.","warn");return}
+        downloaded()});
+    }else downloaded()}
+  /* Alternativa: só a imagem do cartão, sem a mensagem escrita. */
   $("#w-send-img").onclick=function(){
     var s=prepareSend();if(!s)return;
+    var btn=this;btn.disabled=true;
     copyReserve(s.msg,
-      "Mensagem copiada: se o WhatsApp mostrar só a imagem, toque e segure na conversa e cole o texto.",
+      "Mensagem em texto copiada como reserva ✓ Escolha o WhatsApp e o irmão.",
       null);
-    shareCard(false,s.msg,this)};
-  /* Opção: imagem + texto num compartilhamento só. Em muitos
-     celulares o WhatsApp descarta o texto nesse caminho — por isso
-     o fluxo principal é o de 2 passos, e a mensagem vai copiada. */
+    withCardOnlyBlob(function(blob){
+      shareImage(blob,btn,"Imagem só do cartão compartilhada ✓",
+        "territorio-"+t.number+"-cartao.png")},
+    function(){btn.disabled=false;
+      setStep("Não consegui gerar a imagem do cartão. Tente de novo.","err")})};
+  /* Envio principal, num toque só (pedido de Camargo): UMA imagem
+     única com o cartão no topo e a mensagem completa escrita dentro
+     dela, compartilhada pelo sistema escolhendo o WhatsApp. Sem
+     texto separado — nada vai fora da imagem. */
   $("#w-send-both").onclick=function(){
     var s=prepareSend();if(!s)return;
+    var btn=this;btn.disabled=true;
     copyReserve(s.msg,
-      "Mensagem copiada: se o WhatsApp mostrar só a imagem, toque e segure na conversa e cole o texto.",
+      "Mensagem em texto copiada como reserva ✓ Escolha o WhatsApp e o irmão para enviar a imagem única.",
       null);
-    shareCard(true,s.msg,this)};
+    withSingleBlob(function(blob){
+      shareImage(blob,btn,
+        "Imagem única enviada ✓ O cartão e a mensagem foram juntos, na mesma imagem. A mensagem em texto também ficou copiada neste aparelho, se precisar colar.",
+        "territorio-"+t.number+".png")},
+    function(){btn.disabled=false;
+      setStep("Não consegui gerar a imagem única. Tente de novo — a prévia continua aqui.","err")})};
 }
 function wrapText(ctx,text,maxW){
   var words=String(text).split(/\s+/),lines=[],line="";
@@ -1717,7 +1757,7 @@ function wrapText(ctx,text,maxW){
     if(ctx.measureText(test).width>maxW&&line){lines.push(line);line=w}else line=test});
   if(line)lines.push(line);return lines;
 }
-function composeCardImage(t,a,greetingRaw){
+function composeCardImage(t,a,greetingRaw,messageText){
   return new Promise(function(resolve,reject){
     var img=new Image();
     img.onload=function(){
@@ -1753,15 +1793,34 @@ function composeCardImage(t,a,greetingRaw){
         if(obsImg)band.push({text:"Observação da última cobertura: "+obsImg,
           font:"bold 38px "+sans,color:"#92400e"});
         if(t.doVisit)band.push({text:"Visitar: "+t.doVisit,font:"36px "+sans,color:"#111"});
-        /* Sem link na imagem (decisão de Camargo): só mapa, título,
-           saudação, designado, datas, "não visitar" e a observação
-           da última cobertura, quando existir. */
+        /* Sem link na imagem (decisão de Camargo): mapa, título,
+           saudação, designado, datas, "não visitar", a observação
+           da última cobertura e — na imagem única — a mensagem
+           completa escrita logo abaixo do cartão. */
         var lines=[];
         band.forEach(function(b){meas.font=b.font;
-          wrapText(meas,b.text,mapW).forEach(function(l){
+          wrapText(meas,semChaves(b.text),mapW).forEach(function(l){
             lines.push({text:l,font:b.font,color:b.color})})});
         var lineH=56,headH=150,bandH=lines.length*lineH+36;
-        var H=headH+mapH+bandH+pad;
+        /* Mensagem completa dentro da própria imagem, em letra
+           grande e legível no WhatsApp, com quebras automáticas e
+           os parágrafos do modelo. Sem chaves { }, sem link. */
+        var msgText=semChaves(messageText||"").trim();
+        var msgLines=[],msgFont="42px "+sans,msgLineH=58,msgPad=30;
+        if(msgText){
+          meas.font=msgFont;
+          msgText.split("\n").forEach(function(rawLine){
+            var line=rawLine.trim();
+            if(!line){msgLines.push({text:"",h:28,indent:0});return}
+            var bullet=line.indexOf("•")===0;
+            wrapText(meas,line,mapW-msgPad*2-(bullet?30:0))
+              .forEach(function(l,i){
+                msgLines.push({text:l,h:msgLineH,
+                  indent:(bullet&&i>0)?30:0})})});
+        }
+        var msgSumH=msgLines.reduce(function(sum,l){return sum+l.h},0);
+        var msgH=msgText?msgPad+72+msgSumH+14:0;
+        var H=headH+mapH+bandH+msgH+pad;
         var c=document.createElement("canvas");c.width=W;c.height=H;
         var ctx=c.getContext("2d");
         ctx.fillStyle="#ffffff";ctx.fillRect(0,0,W,H);
@@ -1770,12 +1829,24 @@ function composeCardImage(t,a,greetingRaw){
         ctx.font="34px "+sans;
         ctx.fillText("Mapa de Território",W/2,62);
         ctx.font="bold italic 52px Georgia,serif";
-        ctx.fillText((t.locality||state.settings.congregation)+"  ·  Território N.º "+t.number,W/2,126);
+        ctx.fillText(semChaves((t.locality||state.settings.congregation)+"  ·  Território N.º "+t.number),W/2,126);
         ctx.drawImage(img,pad,headH,mapW,mapH);
         ctx.strokeStyle="#999";ctx.lineWidth=2;ctx.strokeRect(pad,headH,mapW,mapH);
         ctx.textAlign="left";var y=headH+mapH+58;
         lines.forEach(function(l){ctx.font=l.font;ctx.fillStyle=l.color;
           ctx.fillText(l.text,pad,y);y+=lineH});
+        if(msgText){
+          var panelY=headH+mapH+bandH;
+          ctx.fillStyle="#eef7ee";ctx.fillRect(pad,panelY,mapW,msgH);
+          ctx.strokeStyle="#14532d";ctx.lineWidth=3;
+          ctx.strokeRect(pad,panelY,mapW,msgH);
+          var my=panelY+msgPad+42;
+          ctx.font="bold 42px "+sans;ctx.fillStyle="#14532d";
+          ctx.fillText("Mensagem",pad+msgPad,my);my+=18;
+          ctx.font=msgFont;ctx.fillStyle="#111111";
+          msgLines.forEach(function(l){my+=l.h;
+            if(l.text)ctx.fillText(l.text,pad+msgPad+l.indent,my-14)});
+        }
         c.toBlob(function(blob){blob?resolve(blob):reject(new Error("canvas"))},"image/png");
       }catch(e){reject(e)}
     };
@@ -2087,7 +2158,7 @@ function viewSettings(v){
   +'<p class="tplstatus" id="s-greeting-status" role="status"></p>'
   +'<button type="button" class="btn primary block" id="s-greeting-save">Salvar saudação da imagem</button></section>'
   +'<section class="card"><h3 style="margin:0 0 6px;font-size:23px">Modelos de mensagem do WhatsApp</h3>'
-  +'<p>Edite aqui a <b>Mensagem carinhosa</b> e a <b>Mensagem curta</b> do seu jeito e toque em <b>Salvar</b> em cada uma. A <b>prévia</b> mostra como a mensagem chega para o irmão — e é exatamente esse texto, sem link, que vai junto com a imagem do cartão.</p>'
+  +'<p>Edite aqui a <b>Mensagem carinhosa</b> e a <b>Mensagem curta</b> do seu jeito e toque em <b>Salvar</b> em cada uma. A <b>prévia</b> mostra como a mensagem chega para o irmão — e é exatamente esse texto, sem link, que vai escrito dentro da imagem única, abaixo do cartão.</p>'
   +templateVarsHtml()
   +field("Observação motivacional da mensagem",area("s-obs",mensagemObservacaoTexto(),4),
     "Este texto preenche a variável {observacao}, na seção Observações da Mensagem carinhosa. Escreva do seu jeito; se deixar vazio, a linha some da mensagem.")
@@ -2229,7 +2300,7 @@ function templateForm(t){
   openModal(isNew?"Novo modelo de mensagem":"Editar modelo",
     field("Nome do modelo",txt("f-name",t.name,"Ex.: Mensagem carinhosa"))
     +field("Texto do modelo",area("f-body",t.body,12),
-      "Variáveis: {nome} {nome_completo} {territorio} {localidade} {tipo} {data_designacao} {prazo} {nao_visitar} {observacao} {ultima_observacao}. Sem “não visitar”, a seção Detalhe some; a observação da última cobertura entra na seção Observações só quando existe. Sem link — a imagem do cartão vai junto.")
+      "Variáveis: {nome} {nome_completo} {territorio} {localidade} {tipo} {data_designacao} {prazo} {nao_visitar} {observacao} {ultima_observacao}. Sem “não visitar”, a seção Detalhe some; a observação da última cobertura entra na seção Observações só quando existe. Sem link — a mensagem vai escrita dentro da imagem única, abaixo do cartão.")
     +'<p style="margin:0 0 6px"><b>Prévia</b> <span class="dim">(exemplo — sem link)</span></p>'
     +'<div class="msgpreview" id="f-preview"></div>'
     +'<p class="tplstatus" id="f-status" role="status"></p>'
