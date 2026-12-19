@@ -55,9 +55,9 @@ body{margin:0;background:var(--bg);color:var(--text);
   padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
-.wrap{max-width:1080px;margin:0 auto;padding:16px 16px 48px}
-header.top{padding:22px 0 6px}
-header.top h1{font-family:Georgia,"Times New Roman",serif;font-size:34px;line-height:1.15;margin:0;color:var(--accent2)}
+.wrap{max-width:760px;margin:0 auto;padding:14px 16px calc(150px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+header.top{padding:8px 0 2px}
+header.top h1{font-family:Georgia,"Times New Roman",serif;font-size:30px;line-height:1.15;margin:0;color:var(--accent2)}
 header.top p.sub{margin:4px 0 0;color:var(--dim);font-size:19px}
 header.top .toprow{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}
 header.top .titlebox{min-width:0}
@@ -88,29 +88,27 @@ header.top .titlebox{min-width:0}
   font-size:26px;font-weight:900;min-width:26px;text-align:center}
 .aviso{margin:16px 0 4px;background:var(--amberbg);color:var(--amber);border:2px solid currentColor;
   border-radius:14px;padding:14px 16px;font-weight:700;font-size:18px}
-/* Navegação com os ícones 3D aprovados por Camargo: ícone em cima,
-   nome da aba escrito embaixo, grande e fácil de tocar no celular.
-   6 abas numa fileira no computador; 3 + 3 no celular, sem rolagem
-   lateral. Se a imagem falhar, ela some e fica só o nome. */
-nav.tabs{position:sticky;top:0;z-index:30;background:var(--bg);padding:12px 0 10px;
-  display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+/* Sincronização discreta no topo: uma linha pequena, sem ocupar a tela. */
+#syncbar{margin:10px 0 2px;padding:8px 13px;border-width:1px;border-radius:999px;
+  font-size:15px;font-weight:800;line-height:1.3}
+/* Navegação leve (prévia aprovada por Camargo): só 3 botões grandes
+   fixos embaixo — Painel, Territórios e Mais. Publicadores, Grupos,
+   Campanhas, Relatórios, Ajustes e Aparência ficam dentro do Mais. */
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--surface);
+  border-top:2px solid var(--border);
+  padding:9px 12px calc(9px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
 nav.tabs button{display:flex;flex-direction:column;align-items:center;justify-content:center;
-  gap:6px;min-height:88px;padding:10px 4px;border-radius:18px;
-  border:2px solid var(--border);background:var(--surface);font-weight:800;
-  font-size:16px;line-height:1.15;text-align:center}
-nav.tabs button .tablabel{white-space:nowrap;letter-spacing:-.02em;max-width:100%;
-  overflow:hidden;text-overflow:ellipsis}
+  gap:5px;min-height:76px;padding:9px 4px;border-radius:18px;
+  border:2px solid var(--border);background:var(--bg);color:var(--text);font-weight:900;
+  font-size:17px;line-height:1.1;text-align:center}
+nav.tabs button .tablabel{white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 nav.tabs button.on{background:var(--accent);border-color:var(--accent);color:var(--onaccent)}
 nav.tabs button.on .appicon{box-shadow:0 0 0 3px rgba(255,255,255,.9),0 3px 8px rgba(0,0,0,.30)}
-@media (max-width:900px){
-  nav.tabs{grid-template-columns:repeat(3,minmax(0,1fr))}
-}
-@media (max-width:700px){
-  nav.tabs button{min-height:82px;font-size:14px;padding:9px 2px}
-}
-@media (max-width:370px){
-  nav.tabs button{font-size:13px}
-  nav.tabs .appicon{width:34px;height:34px}
+@media (min-width:760px){
+  nav.tabs{left:50%;right:auto;transform:translateX(-50%);width:760px;
+    border-left:2px solid var(--border);border-right:2px solid var(--border);
+    border-radius:20px 20px 0 0}
 }
 /* Ícone 3D (imagem quadrada com fundo branco): a moldura arredondada
    recorta o branco e o ícone aparece como um azulejo de aplicativo. */
@@ -131,7 +129,7 @@ p.dim,.dim{color:var(--dim)}
 .stat b{display:block;font-size:40px;line-height:1.05}
 .stat span{color:var(--dim);font-weight:700}
 .stat.red b{color:var(--red)} .stat.amber b{color:var(--amber)} .stat.green b{color:var(--accent)}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
 @media (max-width:420px){.grid{grid-template-columns:1fr}}
 .tcard{background:var(--surface);border:1px solid var(--border);border-radius:18px;overflow:hidden;box-shadow:var(--shadow)}
 .tcard img{width:100%;aspect-ratio:2/1;object-fit:cover;display:block;background:var(--surface2)}
@@ -177,7 +175,7 @@ p.dim,.dim{color:var(--dim)}
 .btnrow .btn{flex:1 1 200px}
 .btnrow.tight .btn{flex:1 1 120px}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 16px}
-.chips button{min-height:48px;padding:8px 16px;border-radius:999px;border:2px solid var(--border);
+.chips button{min-height:52px;padding:8px 16px;border-radius:999px;border:2px solid var(--border);
   background:var(--surface);font-weight:800}
 .chips button.on{background:var(--accent);border-color:var(--accent);color:var(--onaccent)}
 label.f{display:block;margin:0 0 14px;font-weight:800}
@@ -192,10 +190,8 @@ textarea{min-height:110px;resize:vertical}
 .listrow{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;
   padding:14px 0;border-bottom:1px solid var(--border)}
 .listrow:last-child{border-bottom:0}
-.notice{position:sticky;top:118px;z-index:40;background:var(--greenbg);color:var(--accent2);
+.notice{position:sticky;top:12px;z-index:40;background:var(--greenbg);color:var(--accent2);
   border:2px solid var(--accent);border-radius:14px;padding:14px 16px;font-weight:800;margin:10px 0}
-@media (max-width:900px){.notice{top:214px}}
-@media (max-width:700px){.notice{top:202px}}
 .errorbox{background:var(--redbg);color:var(--red);border:2px solid var(--red);border-radius:14px;
   padding:14px 16px;font-weight:800;margin:10px 0}
 .modalback{position:fixed;inset:0;background:rgba(10,20,12,.55);z-index:60;overflow:auto;
@@ -346,6 +342,66 @@ footer{color:var(--dim);text-align:center;padding:26px 10px 8px;font-size:16px}
 .stepstatus{font-size:19px;font-weight:800;margin:12px 0 0;min-height:28px}
 .stepstatus.ok{color:var(--accent2)} .stepstatus.warn{color:var(--amber)}
 .stepstatus.err{color:var(--red)}
+
+/* ===== interface leve (prévia aprovada em 19/12/2026) ===== */
+.appicon.big{width:52px;height:52px;border-radius:14px}
+.numeros{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:16px 0 14px}
+.numero{background:var(--surface);border:1px solid var(--border);border-radius:18px;
+  box-shadow:var(--shadow);padding:18px 6px 14px;text-align:center;width:100%;color:var(--text)}
+.numero b{display:block;font-size:52px;line-height:1;font-weight:900}
+.numero span{display:block;margin-top:7px;color:var(--dim);font-weight:800;font-size:16px;line-height:1.25}
+.numero.livres b{color:var(--accent)}
+.numero.atencao b{color:var(--red)}
+@media (max-width:400px){.numero b{font-size:44px}}
+.aviso-vencido{display:flex;align-items:center;gap:12px;width:100%;text-align:left;
+  background:var(--redbg);color:var(--red);border:2px solid currentColor;border-radius:16px;
+  padding:15px 16px;font-weight:800;font-size:18px;line-height:1.35;margin:0 0 16px;min-height:64px}
+.aviso-vencido .seta{margin-left:auto;font-size:26px;font-weight:900}
+.btn.bigmain{display:flex;width:100%;min-height:66px;padding:14px 20px;border-radius:16px;
+  font-size:21px;font-weight:900}
+.btn.bigmain + .btn.bigmain{margin-top:12px}
+.btn.devolvermain{background:var(--amberbg);border:3px solid var(--amber);color:var(--amber)}
+.trow{display:flex;align-items:center;gap:14px;width:100%;text-align:left;color:var(--text);
+  background:var(--surface);border:1px solid var(--border);border-radius:18px;
+  box-shadow:var(--shadow);padding:15px 16px;margin:0 0 11px;min-height:84px}
+.trow .num{flex:0 0 auto;width:62px;height:62px;border-radius:16px;background:var(--surface2);
+  color:var(--accent2);display:flex;align-items:center;justify-content:center;
+  font-size:27px;font-weight:900}
+.trow .info{min-width:0;flex:1}
+.trow .loc{display:block;font-weight:900;font-size:20px;line-height:1.25}
+.trow .loc .pill{margin-left:8px}
+.trow .det{display:block;color:var(--dim);font-size:16px;font-weight:600;line-height:1.3;margin-top:2px}
+.trow .quem{display:block;font-size:17px;font-weight:700;margin-top:4px;line-height:1.3}
+.trow .seta{flex:0 0 auto;color:var(--dim);font-size:28px;font-weight:900}
+.voltar{display:inline-flex;align-items:center;gap:8px;min-height:54px;padding:10px 18px 10px 12px;
+  border-radius:14px;border:2px solid var(--border);background:var(--surface);color:var(--text);
+  font-weight:900;font-size:18px;margin:6px 0 10px}
+h2.tela{font-family:Georgia,"Times New Roman",serif;font-size:28px;margin:4px 0 2px;color:var(--accent2)}
+p.subtela{margin:0 0 14px;color:var(--dim);font-weight:600;font-size:18px}
+button.mapagrande{display:block;width:100%;padding:0;border:0;background:none}
+.mapagrande img{width:100%;border-radius:18px;border:1px solid var(--border);
+  box-shadow:var(--shadow);display:block;background:var(--surface2)}
+.situacao{background:var(--surface);border:1px solid var(--border);border-radius:18px;
+  box-shadow:var(--shadow);padding:10px 18px;margin:14px 0}
+.situacao .linha{display:flex;justify-content:space-between;gap:14px;padding:9px 0;font-size:19px}
+.situacao .linha + .linha{border-top:1px solid var(--border)}
+.situacao .rot{color:var(--dim);font-weight:700}
+.situacao .val{font-weight:900;text-align:right}
+.naovisitarbox{background:var(--redbg);color:var(--red);border:3px solid var(--red);
+  border-radius:16px;padding:15px 17px;margin:0 0 16px;font-size:20px;line-height:1.35}
+.naovisitarbox b{display:block;font-size:16px;letter-spacing:.04em;text-transform:uppercase;margin-bottom:3px}
+.discretos{display:flex;gap:10px;margin-top:16px}
+.discretos button{flex:1;min-height:56px;border-radius:14px;border:2px dashed var(--border);
+  background:transparent;color:var(--dim);font-weight:800;font-size:17px;padding:10px 8px}
+.painel-oculto{display:none;margin-top:12px}
+.painel-oculto.on{display:block}
+.maisrow{display:flex;align-items:center;gap:14px;width:100%;text-align:left;color:var(--text);
+  background:var(--surface);border:1px solid var(--border);border-radius:18px;
+  box-shadow:var(--shadow);padding:15px 16px;margin:0 0 11px;min-height:82px}
+.maisrow .info{flex:1;min-width:0}
+.maisrow .nome{display:block;font-weight:900;font-size:20px;line-height:1.25}
+.maisrow .desc{display:block;color:var(--dim);font-size:16px;font-weight:600;line-height:1.3;margin-top:2px}
+.maisrow .seta{color:var(--dim);font-size:26px;font-weight:900;flex:0 0 auto}
 /* ===== entrada (login) e sincronização ===== */
 #app[hidden],#authroot[hidden]{display:none!important}
 .aviso.sync-ok{background:var(--greenbg);color:var(--accent2)}
@@ -374,18 +430,17 @@ button[disabled]{opacity:.6;cursor:wait}
   <header class="top">
     <div class="toprow">
       <div class="titlebox">
-        <h1>Territórios da Congregação</h1>
-        <p class="sub" id="subtitle">Jardim América — Rio Claro, SP</p>
+        <h1>Territórios</h1>
+        <p class="sub" id="subtitle">Congregação Jardim América — Rio Claro, SP</p>
       </div>
       <button type="button" class="themebtn" id="theme-toggle" aria-pressed="false"
-        aria-label="Ativar modo escuro"><span class="appicon" aria-hidden="true"><img src="assets/icones/icone-lua.png" alt="" onerror="this.parentNode.style.display='none'"></span><span>Modo escuro</span></button>
+        aria-label="Ativar modo escuro"><span class="appicon" aria-hidden="true"><img src="assets/icones/icone-lua.png" alt="" onerror="this.parentNode.style.display='none'"></span><span>Escuro</span></button>
     </div>
     <div class="aviso sync-warn" id="syncbar" role="status">Sincronização automática entre os aparelhos.</div>
   </header>
   <nav class="tabs" id="tabs" aria-label="Seções do aplicativo"></nav>
   <div id="msg"></div>
   <main id="view"></main>
-  <footer>Registro de territórios — designações, devoluções, S-12, S-13 e campanhas especiais.</footer>
 </div>
 <div id="modalroot"></div>
 <div id="printarea"></div>
@@ -457,7 +512,7 @@ function updateThemeButton(){
   var btn=$("#theme-toggle");if(!btn)return;
   var toDark=effectiveTheme()!=="dark";
   btn.innerHTML=themeIconHtml(toDark?"dark":"light")
-    +'<span>'+(toDark?"Modo escuro":"Modo claro")+'</span>';
+    +'<span>'+(toDark?"Escuro":"Claro")+'</span>';
   btn.setAttribute("aria-label",toDark?"Ativar modo escuro":"Ativar modo claro");
   btn.setAttribute("aria-pressed",toDark?"false":"true")}
 function updateThemeOptions(){
@@ -717,7 +772,7 @@ function seedState(){
     doNotVisit:(t.number==="01"?"Quadra 11 — não bater"
       :t.number==="13"?"Não bater na casa nº 800":""),
     fixedObservations:"",savedMessage:"",savedMessageMeta:null,doVisit:"",
-    mapAsset:"assets/cartao-"+t.number+".jpg", mapData:null};});
+    mapAsset:"assets/cartao-"+t.number+".jpg"};});
   var pubs = SEED_PUBLISHERS.map(function(n,i){return {id:"p"+(i+1),name:n,phone:"",privilege:"",privileges:[],
     group:supervisorGroupForName(n)||"",notes:""}});
   return {version:1,
@@ -756,6 +811,78 @@ function normalizeTerritoryData(){
       t13.doNotVisit="Não bater na casa nº 800";changed=true}
     state.settings.territorio13NaoVisitarV1=true;changed=true}
   return changed}
+
+/* ===== mapas trocados: fora do pacote sincronizado =====
+   Correção da revisão de código (19/12/2026): o mapa trocado NÃO
+   entra mais nos dados sincronizados nem no localStorage (pesava a
+   sincronização e podia estourar o espaço do aparelho). Ele mora
+   no IndexedDB deste aparelho, por território. Mapas trocados na
+   versão antiga (campo mapData dentro dos dados) são migrados para
+   cá na abertura e continuam aparecendo. */
+var customMaps={}; /* id do território -> imagem (data URL) neste aparelho */
+var MAP_DB="territorios-mapas-v1";
+function mapDbOpen(){
+  return new Promise(function(resolve,reject){
+    if(!window.indexedDB)return reject(new Error("sem IndexedDB"));
+    var req=indexedDB.open(MAP_DB,1);
+    req.onupgradeneeded=function(){
+      if(!req.result.objectStoreNames.contains("mapas"))
+        req.result.createObjectStore("mapas")};
+    req.onsuccess=function(){resolve(req.result)};
+    req.onerror=function(){reject(req.error)};
+  })}
+function mapDbTx(mode,fn){
+  return mapDbOpen().then(function(db){
+    return new Promise(function(resolve,reject){
+      var tx=db.transaction("mapas",mode);
+      var out=fn(tx.objectStore("mapas"));
+      tx.oncomplete=function(){db.close();resolve(out&&out.result)};
+      tx.onerror=function(){db.close();reject(tx.error)};
+      tx.onabort=function(){db.close();reject(tx.error)};
+    })})}
+function loadCustomMaps(){
+  return mapDbTx("readonly",function(store){
+    var req=store.openCursor();
+    req.onsuccess=function(){
+      var cur=req.result;
+      if(cur){customMaps[cur.key]=cur.value;cur.continue()}};
+    return req;
+  }).then(function(){return true}).catch(function(){return false})}
+function saveCustomMap(id,dataUrl){
+  customMaps[id]=dataUrl;
+  return mapDbTx("readwrite",function(store){return store.put(dataUrl,id)})
+    .catch(function(){
+      showError("O mapa trocado ficou só nesta abertura: não consegui guardar "
+        +"no armazenamento de arquivos deste aparelho.")})}
+function deleteCustomMap(id){
+  delete customMaps[id];
+  return mapDbTx("readwrite",function(store){return store.delete(id)})
+    .catch(function(){})}
+function clearCustomMaps(){
+  customMaps={};
+  return mapDbTx("readwrite",function(store){return store.clear()})
+    .catch(function(){})}
+function hasCustomMap(t){return !!(t&&(customMaps[t.id]||t.mapData))}
+/* Tira o mapData antigo de dentro dos dados e devolve o que achou,
+   para migrar ao IndexedDB. Retorna {id: imagem}. */
+function extractLegacyMaps(st){
+  var found={};
+  ((st&&st.territories)||[]).forEach(function(t){
+    if(t&&typeof t.mapData==="string"&&t.mapData){
+      found[t.id]=t.mapData;customMaps[t.id]=t.mapData}
+    if(t&&"mapData" in t)delete t.mapData});
+  return found}
+function migrateLegacyMaps(st){
+  var found=extractLegacyMaps(st);
+  Object.keys(found).forEach(function(id){saveCustomMap(id,found[id])});
+  return Object.keys(found).length}
+/* Cópia dos dados sem nenhum mapa trocado: é esta cópia que vai
+   para o localStorage, para o servidor e para a base de comparação
+   da sincronização. */
+function cleanStateClone(st){
+  var c=JSON.parse(JSON.stringify(st||state));
+  (c.territories||[]).forEach(function(t){delete t.mapData});
+  return c}
 var state;
 /* true quando já havia dados salvos neste aparelho antes desta abertura
    (é o aparelho do Camargo com os dados atuais, no primeiro login). */
@@ -763,7 +890,8 @@ var hadLocalData=false;
 function load(){
   try{var raw=localStorage.getItem(LS_KEY);
     if(raw){var s=JSON.parse(raw); if(s&&s.territories&&s.publishers){state=s;hadLocalData=true;
-      var changed=normalizePubs();
+      var changed=migrateLegacyMaps(state)>0;
+      if(normalizePubs())changed=true;
       if(normalizeTerritoryData())changed=true;
       if(ensureTemplates())changed=true;
       if(ensureCardGreeting())changed=true;
@@ -783,7 +911,7 @@ function load(){
 }
 /* Salva só o cache deste aparelho (abertura, migração e dados que
    acabaram de vir do servidor — nada disso é uma alteração nova). */
-function saveLocalOnly(){try{localStorage.setItem(LS_KEY,JSON.stringify(state))}catch(e){
+function saveLocalOnly(){try{localStorage.setItem(LS_KEY,JSON.stringify(cleanStateClone(state)))}catch(e){
   showError("Não consegui salvar neste aparelho (espaço cheio?). Faça um backup em Ajustes.");}}
 /* Toda alteração feita pela pessoa passa por aqui: guarda no aparelho
    e agenda o envio para o servidor (sincronização automática). */
@@ -877,7 +1005,7 @@ function openAssign(tid){return state.assignments.find(function(a){
   return a.territoryId===tid&&!a.returnedDate})}
 function statusOf(t){var a=openAssign(t.id);if(!a)return "disponivel";var td=todayStr();
   if(a.dueDate<td)return "vencido";if(daysBetween(td,a.dueDate)<=30)return "avencer";return "emuso"}
-var STATUS={disponivel:["Disponível","ok"],emuso:["Em uso","use"],vencido:["Vencido","late"],avencer:["Vence em breve","soon"]};
+var STATUS={disponivel:["Livre","ok"],emuso:["Em uso","use"],vencido:["Vencido","late"],avencer:["Vencendo","soon"]};
 function pill(t){var s=STATUS[statusOf(t)];return '<span class="pill '+s[1]+'">'+s[0]+'</span>'}
 function lastCompleted(tid){var done=state.assignments.filter(function(a){
   return a.territoryId===tid&&a.returnedDate&&a.returnKind==="completo"})
@@ -1111,7 +1239,7 @@ function templateFromEditedMessage(text,t,p,a){
   if(first&&first!==full)
     out=out.replace(new RegExp("\\b"+escapeRegExp(first)+"\\b","g"),"{nome}");
   return cleanTemplateBody(out)}
-function mapSrc(t){return t.mapData||t.mapAsset}
+function mapSrc(t){return customMaps[t.id]||t.mapData||t.mapAsset}
 function sortedTerr(){return state.territories.slice().sort(function(a,b){
   return parseFloat(a.number)-parseFloat(b.number)||a.number.localeCompare(b.number)})}
 function whatsNumber(phone){var n=String(phone||"").replace(/\D/g,"");
@@ -1151,31 +1279,39 @@ function showError(t){$("#msg").innerHTML='<div class="errorbox" role="alert">'+
 /* ===== navegação ===== */
 var tab="painel", selTerr=null, selPub=null, selCamp=null;
 var terrFilter="todos", terrSearch="", pubSearch="", pubPrivFilter="todos", pubGroupFilter="todos";
-var TABS=[["painel","Painel"],["territorios","Territórios"],["publicadores","Publicadores"],
-["campanhas","Campanhas"],["relatorios","Relatórios"],["ajustes","Ajustes"]];
-/* Ícones 3D aprovados por Camargo, um para cada aba (a casinha é a
-   aba Campanhas, o "campo"). Caminho relativo: funciona no GitHub
-   Pages e no espaço. Se a imagem não carregar, ela se esconde sem
-   quebrar o layout — fica só o nome escrito. */
+/* Interface leve aprovada: embaixo só Painel, Territórios e Mais.
+   O resto (Publicadores, Grupos, Campanhas, Relatórios, Ajustes e
+   Aparência) mora dentro do Mais — nada some, só sai da frente. */
+var TABS=[["painel","Painel"],["territorios","Territórios"],["mais","Mais"]];
+var MAIS_TABS=["mais","publicadores","grupos","campanhas","relatorios","ajustes","aparencia"];
+/* Ícones 3D aprovados por Camargo. Caminho relativo: funciona no
+   GitHub Pages e no espaço. Se a imagem não carregar, ela se
+   esconde sem quebrar o layout — fica só o nome escrito. */
 var TAB_ICONS={painel:"icone-painel.png",territorios:"icone-territorios.png",
-  publicadores:"icone-publicadores.png",campanhas:"icone-campo.png",
-  relatorios:"icone-relatorios.png",ajustes:"icone-ajustes.png"};
+  mais:"icone-ajustes.png",publicadores:"icone-publicadores.png",
+  grupos:"icone-campo.png",campanhas:"icone-campo.png",
+  relatorios:"icone-relatorios.png",ajustes:"icone-ajustes.png",
+  aparencia:"icone-sol.png"};
 function iconHtml(key,cls){
   var f=TAB_ICONS[key];if(!f)return "";
   return '<span class="appicon '+(cls||"")+'" aria-hidden="true">'
     +'<img src="assets/icones/'+f+'" alt="" loading="lazy" '
     +'onerror="this.parentNode.style.display=\'none\'"></span>'}
-function renderTabs(){$("#tabs").innerHTML=TABS.map(function(t){
-  var on=tab===t[0]&&!selTerr&&!selPub&&!selCamp;
-  return '<button type="button" class="'+(on?"on":"")+'" data-tab="'+t[0]+'"'
-    +(on?' aria-current="page"':"")+'>'+iconHtml(t[0])
-    +'<span class="tablabel">'+t[1]+'</span></button>'}).join("");
+function renderTabs(){
+  var atual=selTerr?"territorios"
+    :(selPub||selCamp||MAIS_TABS.indexOf(tab)>=0)?"mais":tab;
+  $("#tabs").innerHTML=TABS.map(function(t){
+    var on=atual===t[0];
+    return '<button type="button" class="'+(on?"on":"")+'" data-tab="'+t[0]+'"'
+      +(on?' aria-current="page"':"")+'>'+iconHtml(t[0])
+      +'<span class="tablabel">'+t[1]+'</span></button>'}).join("");
   Array.prototype.forEach.call(document.querySelectorAll("[data-tab]"),function(b){
     b.onclick=function(){tab=b.getAttribute("data-tab");selTerr=selPub=selCamp=null;
-      clearTerritoryHash();render()}})}
+      clearTerritoryHash();render();window.scrollTo(0,0)}})}
 function render(){
   var cong=state.settings.congregation||"",loc=state.settings.locality||"";
-  $("#subtitle").textContent=loc.indexOf(cong)===0?loc:(cong+" — "+loc);
+  $("#subtitle").textContent=loc.indexOf(cong)===0
+    ?"Congregação "+loc:(cong+" — "+loc);
   var selT=selTerr?terrById(selTerr):null;
   document.title=selT?("Território "+selT.number+" — Territórios da Congregação")
     :"Territórios da Congregação";
@@ -1184,52 +1320,33 @@ function render(){
   if(selTerr)return viewTerritory(v,terrById(selTerr));
   if(selPub)return viewPublisher(v,pubById(selPub));
   if(selCamp)return viewCampaign(v,campById(selCamp));
-  ({painel:viewPainel,territorios:viewTerritories,publicadores:viewPublishers,
-    campanhas:viewCampaigns,relatorios:viewReports,ajustes:viewSettings}[tab])(v);
+  ({painel:viewPainel,territorios:viewTerritories,mais:viewMais,
+    publicadores:viewPublishers,grupos:viewGroups,campanhas:viewCampaigns,
+    relatorios:viewReports,ajustes:viewSettings,aparencia:viewAppearance}[tab]
+    ||viewPainel)(v);
 }
-function backBtn(label){return '<div class="btnrow"><button type="button" class="btn" id="backbtn">← '+esc(label)+'</button></div>'}
+function backBtn(label){
+  return '<button type="button" class="voltar" id="backbtn">‹ '+esc(label)+'</button>'}
 function wireBack(){var b=$("#backbtn");if(b)b.onclick=function(){
-  selTerr=selPub=selCamp=null;clearTerritoryHash();render()}}
-function terrCard(t){
-  var a=openAssign(t.id),p=a?pubById(a.publisherId):null;
-  var info=!a?lastReturnInfo(t.id):null;
-  return '<article class="tcard"><img src="'+esc(mapSrc(t))+'" alt="Mapa do território '+esc(t.number)+'" loading="lazy">'
-  +'<div class="body"><h3>Território '+esc(t.number)+' '+pill(t)+'</h3>'
-  +'<p class="dim" style="margin:2px 0">'+esc(t.name)+'</p>'
-  +(a?'<p style="margin:6px 0">Com <b>'+esc(pubNameOf(a))+'</b> desde '+fmt(a.assignedDate)
-      +'<br>Devolver até <b>'+fmt(a.dueDate)+'</b>'+(a.kind==="grupo"?" · grupo":"")+'</p>'
-    :'<p style="margin:6px 0">Livre para designar.</p>')
-  +(territoryDoNotVisit(t)?'<p class="donot" style="margin:6px 0">Não visitar neste território: '+esc(territoryDoNotVisit(t))+'</p>':"")
-  +(territoryFixedObs(t)?'<div class="fixedobsmini"><b>Observações fixas deste território:</b> '
-      +esc(territoryFixedObs(t))+'</div>':"")
-  +(a&&designationObs(a)?'<div class="designobsmini"><b>Observação desta designação:</b> '
-      +esc(designationObs(a))+'</div>':"")
-  +(String(t.savedMessage||"").trim()
-      ?'<p class="dim" style="margin:6px 0">Mensagem própria deste território salva ✓</p>':"")
-  +(info?'<div class="lastobsmini"><b>Observação da última cobertura'
-      +(info.partial?" (parcial)":"")+':</b> '
-      +esc(semChaves(info.obs||info.keepNotes
-        ||"devolução parcial sem observação registrada — confira ao abrir o território."))
-      +'<br>Devolvido por '+esc(info.name)+' em '+fmt(info.date)+'</div>':"")
-  +(a?'<button type="button" class="btn returnbtn block" data-return-terr="'+t.id+'">Devolver território '+esc(t.number)+'</button>'
-      +'<p class="returnhint">O irmão terminou? Toque no botão acima para registrar a devolução.</p>'
-      +'<div style="height:10px"></div>':"")
-  +'<button type="button" class="btn primary block" data-open-terr="'+t.id+'">Abrir território '+esc(t.number)+'</button>'
-  +'<div class="btnrow" style="margin-bottom:0"><button type="button" class="btn block" data-copy-terr="'+t.id+'">Copiar link deste território</button></div>'
-  +'</div></article>'}
+  selTerr=selPub=selCamp=null;clearTerritoryHash();render();window.scrollTo(0,0)}}
+/* Linha limpa da lista de territórios (prévia aprovada): número,
+   localidade, situação e, se estiver em uso, com quem e o prazo.
+   O resto fica dentro da tela do território. */
+function terrRow(t){
+  var a=openAssign(t.id);
+  var det=String(t.name||"").replace(/^[^—]*—\s*/,"");
+  return '<button type="button" class="trow" data-open-terr="'+t.id+'">'
+  +'<span class="num">'+esc(t.number)+'</span>'
+  +'<span class="info"><span class="loc">'+esc(t.locality||t.name)+' '+pill(t)+'</span>'
+  +(det?'<span class="det">'+esc(det)+'</span>':"")
+  +(a?'<span class="quem">Com '+esc(pubNameOf(a))
+      +' · devolver até '+fmt(a.dueDate)+'</span>':"")
+  +'</span><span class="seta" aria-hidden="true">›</span></button>'}
 function wireTerrCards(root){
   Array.prototype.forEach.call(root.querySelectorAll("[data-open-terr]"),function(b){
-    b.onclick=function(){openTerritory(b.getAttribute("data-open-terr"))}});
-  Array.prototype.forEach.call(root.querySelectorAll("[data-copy-terr]"),function(b){
-    b.onclick=function(){var t=terrById(b.getAttribute("data-copy-terr"));
-      if(t)copyTerritoryLink(t)}});
-  Array.prototype.forEach.call(root.querySelectorAll("[data-return-terr]"),function(b){
-    b.onclick=function(){var t=terrById(b.getAttribute("data-return-terr"));
-      var a=t?openAssign(t.id):null;
-      if(t&&a)returnForm(t,a);
-      else{render();showError("Este território não está mais designado.")}}})}
+    b.onclick=function(){openTerritory(b.getAttribute("data-open-terr"))}})}
 function openTerritory(id){
-  selTerr=id;selPub=selCamp=null;render();window.scrollTo(0,0);
+  tab="territorios";selTerr=id;selPub=selCamp=null;render();window.scrollTo(0,0);
   var t=terrById(id);
   if(t)try{history.replaceState(null,"","#territorio-"+encodeURIComponent(t.number))}catch(e){}
 }
@@ -1256,36 +1373,31 @@ function wireBackup(){
   var d=$("#dlbackup");if(d)d.onclick=function(){downloadBackup();
     showNotice("Arquivo de backup baixado. Guarde-o ou envie para o irmão responsável.")}}
 function viewPainel(v){
-  var ts=sortedTerr(),td=todayStr();
-  var disp=ts.filter(function(t){return statusOf(t)==="disponivel"});
+  var ts=sortedTerr();
+  var livres=ts.filter(function(t){return !openAssign(t.id)});
   var uso=ts.filter(function(t){return openAssign(t.id)});
-  var venc=ts.filter(function(t){return statusOf(t)==="vencido"});
-  var soon=ts.filter(function(t){return statusOf(t)==="avencer"});
-  var ys=serviceYear(td);
-  var covered=ts.filter(function(t){var l=lastCompleted(t.id);
-    return l&&l>=ys+"-09-01"&&l<=(ys+1)+"-08-31"});
-  var html='<h2 class="sec">'+iconHtml("painel","title")+'Painel</h2><div class="stats">'
-  +'<div class="stat green"><b>'+disp.length+'</b><span>disponíveis</span></div>'
-  +'<div class="stat"><b>'+uso.length+'</b><span>em uso</span></div>'
-  +'<div class="stat red"><b>'+venc.length+'</b><span>vencidos</span></div>'
-  +'<div class="stat amber"><b>'+soon.length+'</b><span>vencem em 30 dias</span></div>'
-  +'<div class="stat"><b>'+covered.length+'/'+ts.length+'</b><span>cobertos no ano de serviço '+ys+"/"+(ys+1)+'</span></div></div>'
-  +backupCardHtml();
-  if(venc.length){html+='<h3 class="sec">Territórios vencidos</h3><div class="grid">'
-    +venc.map(terrCard).join("")+'</div>'}
-  if(soon.length){html+='<h3 class="sec">Vencem em breve</h3><div class="grid">'
-    +soon.map(terrCard).join("")+'</div>'}
-  var outrosUso=uso.filter(function(t){
-    return statusOf(t)!=="vencido"&&statusOf(t)!=="avencer"});
-  if(outrosUso.length){html+='<h3 class="sec">Territórios designados — em uso</h3>'
-    +'<p class="dim">Quando o irmão terminar, toque no botão grande <b>“Devolver território”</b> no próprio cartão — não precisa abrir o território.</p>'
-    +'<div class="grid">'+outrosUso.map(terrCard).join("")+'</div>'}
-  var camps=state.campaigns.filter(function(c){return !c.end||c.end>=td});
-  if(camps.length){html+='<h3 class="sec">Campanhas especiais</h3>'+camps.map(campSummary).join("")}
-  html+='<h3 class="sec">Territórios disponíveis</h3>'
-    +(disp.length?'<div class="grid">'+disp.map(terrCard).join("")+'</div>'
-      :'<div class="card">Nenhum território livre no momento.</div>');
-  v.innerHTML=html;wireTerrCards(v);wireBackup();wireCampSummaries(v);
+  var atencao=ts.filter(function(t){
+    var st=statusOf(t);return st==="vencido"||st==="avencer"});
+  var vencidos=ts.filter(function(t){return statusOf(t)==="vencido"});
+  v.innerHTML='<div class="numeros">'
+  +'<button type="button" class="numero livres" data-goto-filter="livres"><b>'
+    +livres.length+'</b><span>Livres</span></button>'
+  +'<button type="button" class="numero uso" data-goto-filter="uso"><b>'
+    +uso.length+'</b><span>Em uso</span></button>'
+  +'<button type="button" class="numero atencao" data-goto-filter="atencao"><b>'
+    +atencao.length+'</b><span>Vencendo ou vencidos</span></button></div>'
+  +(vencidos.length
+    ?'<button type="button" class="aviso-vencido" data-goto-filter="atencao"><span>'
+      +(vencidos.length===1
+        ?"1 território vencido — toque para ver qual é."
+        :vencidos.length+" territórios vencidos — toque para ver quais são.")
+      +'</span><span class="seta" aria-hidden="true">›</span></button>':"")
+  +'<button type="button" class="btn primary bigmain" data-goto-filter="todos">'
+  +iconHtml("territorios","small")+'Ver territórios</button>';
+  Array.prototype.forEach.call(v.querySelectorAll("[data-goto-filter]"),function(b){
+    b.onclick=function(){
+      terrFilter=b.getAttribute("data-goto-filter");
+      tab="territorios";selTerr=selPub=selCamp=null;render();window.scrollTo(0,0)}});
 }
 function campProgress(c){var covered=Object.keys(c.covered||{}).length;
   var goal=c.goal||state.territories.length;
@@ -1303,28 +1415,27 @@ function wireCampSummaries(root){
 /* ===== territórios ===== */
 function viewTerritories(v){
   var ts=sortedTerr();
-  var counts={todos:ts.length,disponivel:0,emuso:0,vencido:0,avencer:0};
-  ts.forEach(function(t){var s=statusOf(t);counts[s]++;
-    if(s!=="disponivel")counts.emuso+=0});
-  counts.emuso=ts.filter(function(t){return openAssign(t.id)}).length;
-  var chips=[["todos","Todos"],["disponivel","Disponíveis"],["emuso","Em uso"],
-    ["vencido","Vencidos"],["avencer","Vencem em breve"]];
+  var chips=[["todos","Todos"],["livres","Livres"],["uso","Em uso"],
+    ["atencao","Vencendo / vencidos"]];
   var q=terrSearch.trim().toLowerCase();
   var list=ts.filter(function(t){
-    if(terrFilter==="emuso"&&!openAssign(t.id))return false;
-    if(terrFilter!=="todos"&&terrFilter!=="emuso"&&statusOf(t)!==terrFilter)return false;
+    var st=statusOf(t),a=openAssign(t.id);
+    if(terrFilter==="livres"&&a)return false;
+    if(terrFilter==="uso"&&!a)return false;
+    if(terrFilter==="atencao"&&st!=="vencido"&&st!=="avencer")return false;
     if(!q)return true;
-    var a=openAssign(t.id),p=a?pubById(a.publisherId):null;
-    return (t.number+" "+t.name+" "+t.locality+" "+(a?pubNameOf(a):"")).toLowerCase().indexOf(q)>=0});
-  v.innerHTML='<h2 class="sec">'+iconHtml("territorios","title")+'Territórios ('+ts.length+')</h2>'
-  +'<p class="dim">Para <b>devolver</b> um território que está com um irmão, toque no botão grande <b>“Devolver território”</b> no cartão dele (filtro “Em uso” mostra só os designados).</p>'
+    return (t.number+" "+t.name+" "+t.locality+" "
+      +(a?pubNameOf(a):"")).toLowerCase().indexOf(q)>=0});
+  v.innerHTML='<h2 class="tela">Territórios</h2>'
+  +'<p class="subtela">Toque num território para abrir o mapa e os botões.</p>'
   +'<input type="search" class="search" id="tsearch" placeholder="Buscar por número, localidade ou irmão…" value="'+esc(terrSearch)+'" aria-label="Buscar território">'
-  +'<div class="chips">'+chips.map(function(c){
-      return '<button type="button" data-filter="'+c[0]+'" class="'+(terrFilter===c[0]?"on":"")+'">'
-      +c[1]+" ("+counts[c[0]]+")</button>"}).join("")+'</div>'
-  +(list.length?'<div class="grid">'+list.map(terrCard).join("")+'</div>'
-    :'<div class="card">Nenhum território encontrado com esse filtro.</div>')
-  +'<div class="btnrow"><button type="button" class="btn" id="newterr">+ Novo território</button></div>';
+  +'<div class="chips" role="group" aria-label="Filtrar por situação">'
+  +chips.map(function(c){
+      return '<button type="button" data-filter="'+c[0]+'" class="'
+      +(terrFilter===c[0]?"on":"")+'">'+c[1]+'</button>'}).join("")+'</div>'
+  +(list.length?list.map(terrRow).join("")
+    :'<div class="card">Nenhum território encontrado.<br>Apague a busca ou troque o filtro.</div>')
+  +'<div class="discretos"><button type="button" id="newterr">+ Novo território</button></div>';
   $("#tsearch").oninput=function(e){terrSearch=e.target.value;
     var pos=e.target.selectionStart;viewTerritories(v);
     var el=$("#tsearch");el.focus();el.setSelectionRange(pos,pos)};
@@ -1354,22 +1465,46 @@ function viewTerritory(v,t){
   var a=openAssign(t.id),p=a?pubById(a.publisherId):null;
   var hist=state.assignments.filter(function(x){return x.territoryId===t.id})
     .sort(function(x,y){return x.assignedDate<y.assignedDate?1:-1});
-  var html=backBtn("Voltar aos territórios")
-  +'<h2 class="sec">Território '+esc(t.number)+' '+pill(t)+'</h2>'
-  +s12Html(t,false)
+  var camp=a&&a.campaignId?campById(a.campaignId):null;
+  var det=String(t.name||"");
+  var html=backBtn("Voltar")
+  +'<h2 class="tela">Território '+esc(t.number)+'</h2>'
+  +'<p class="subtela">'+esc(det)+'</p>'
+  +'<button type="button" class="mapagrande" id="mapbtn" '
+  +'aria-label="Mapa do território '+esc(t.number)+' — toque para trocar a imagem">'
+  +'<img src="'+esc(mapSrc(t))+'" alt="Mapa do cartão do território '+esc(t.number)
+  +' ('+esc(t.locality||"")+')"></button>'
+  +'<div class="situacao">'
+  +'<div class="linha"><span class="rot">Situação</span><span class="val">'
+  +esc(STATUS[statusOf(t)][0])+'</span></div>'
+  +(a?'<div class="linha"><span class="rot">Designado para</span><span class="val">'
+      +esc(pubNameOf(a))+(a.kind==="grupo"?" (grupo)":"")+'</span></div>'
+      +'<div class="linha"><span class="rot">Devolver até</span><span class="val">'
+      +fmt(a.dueDate)+'</span></div>'
+    :'<div class="linha"><span class="rot">Última vez concluído</span>'
+      +'<span class="val">'+fmt(lastCompleted(t.id))+'</span></div>')
+  +'</div>'
+  +(territoryDoNotVisit(t)
+    ?'<div class="naovisitarbox"><b>Não visitar</b>'
+      +esc(territoryDoNotVisit(t))+'</div>':"")
+  /* Observação da última cobertura e desta designação continuam em
+     destaque: são o que o próximo irmão precisa saber. */
   +lastReturnObsHtml(t,"detalhe")
   +(a?designationObsHtml(a):"")
-  +'<section class="card"><h3 class="redtitle" style="margin:0 0 6px">Não visitar e observações deste território</h3>'
-  +'<p style="margin:4px 0">Estes campos são <b>só do território '+esc(t.number)+'</b> — cada território tem as suas casas e quadras que não pode bater. '
-  +'O que você salvar aqui fica guardado neste território, sincroniza para o outro aparelho e vai automaticamente na mensagem e na imagem única dele. '
-  +'Se um campo ficar vazio, aquela parte não aparece.</p>'
-  +fieldRed("Não visitar neste território",area("terr-donot",t.doNotVisit,2),
-    "Ex.: no território 13, “Não bater na casa nº 800”; no 01, “Não bater na quadra 11”. Escreva do seu jeito, só para este território.")
-  +fieldRed("Observações fixas deste território",area("terr-fixedobs",t.fixedObservations,3),
-    "Observações que valem sempre para este território, em toda designação. Vão na seção Observações da mensagem e em destaque na imagem.")
-  +'<p class="tplstatus" id="terr-fields-status" role="status"></p>'
-  +'<button type="button" class="btn primary block" id="terr-fields-save">Salvar não-visitar e observações do território '+esc(t.number)+'</button></section>'
-  +'<section class="card"><h3 class="redtitle" style="margin:0 0 6px">▼ Mensagem deste território</h3>'
+  +(a?'<button type="button" class="btn whats bigmain" id="waimg">'
+      +'Enviar pelo WhatsApp</button>'
+      +'<button type="button" class="btn bigmain devolvermain" id="returnbtn">'
+      +'Devolver</button>'
+    :'<button type="button" class="btn primary bigmain" id="assignbtn">'
+      +'Designar</button>')
+  +'<div class="discretos">'
+  +'<button type="button" id="toggle-msg" aria-expanded="false">Editar mensagem</button>'
+  +'<button type="button" id="toggle-opcoes" aria-expanded="false">Mais opções</button>'
+  +'</div>'
+  /* Editar mensagem: escondido até tocar. A edição completa, com a
+     prévia da imagem única, abre na janela de envio. */
+  +'<div class="painel-oculto" id="painel-msg"><section class="card">'
+  +'<h3 class="redtitle" style="margin:0 0 6px">Mensagem deste território</h3>'
   +(String(t.savedMessage||"").trim()
     ?'<p style="margin:4px 0">Este território já tem a <b>sua própria mensagem salva</b> ✓ '
       +'É ela que abre na janela de envio — não é uma mensagem genérica. '
@@ -1387,33 +1522,41 @@ function viewTerritory(v,t){
       +'a partir daí, aquela é a mensagem deste território.</p>'
       +(a?'<button type="button" class="btn primary block" id="terr-msg-edit">Editar / enviar a mensagem deste território</button>'
         :'<p class="dim">Designe o território para editar e salvar a mensagem dele na janela de envio.</p>'))
-  +'</section>'
-  +'<section class="card"><h3 style="margin:0 0 6px">Link direto deste território</h3>'
-  +'<p style="margin:4px 0">Este é o link do <b>território '+esc(t.number)+'</b> — quem abrir cai direto neste cartão, com o mapa, o prazo e os “não visitar”. Ele <b>não vai dentro da mensagem</b> do WhatsApp; fica aqui só para você copiar e mandar separado, se quiser.</p>'
-  +'<button type="button" class="btn primary block copylink" id="copylink">Copiar link deste território</button>'
-  +'<p class="linkbox" id="territorylink">'+esc(territoryLink(t))+'</p></section>';
-  if(a){var camp=a.campaignId?campById(a.campaignId):null;
-    html+='<section class="card"><h3 style="margin:0 0 6px">Designação atual</h3>'
+  +'</section></div>'
+  /* Mais opções: tudo o que se usa de vez em quando, fora da frente. */
+  +'<div class="painel-oculto" id="painel-opcoes">'
+  +'<section class="card"><h3 class="redtitle" style="margin:0 0 6px">Não visitar e observações deste território</h3>'
+  +'<p style="margin:4px 0">Estes campos são <b>só do território '+esc(t.number)+'</b> — cada território tem as suas casas e quadras que não pode bater. '
+  +'O que você salvar aqui fica guardado neste território, sincroniza para o outro aparelho e vai automaticamente na mensagem e na imagem única dele. '
+  +'Se um campo ficar vazio, aquela parte não aparece.</p>'
+  +fieldRed("Não visitar neste território",area("terr-donot",t.doNotVisit,2),
+    "Ex.: no território 13, “Não bater na casa nº 800”; no 01, “Não bater na quadra 11”. Escreva do seu jeito, só para este território.")
+  +fieldRed("Observações fixas deste território",area("terr-fixedobs",t.fixedObservations,3),
+    "Observações que valem sempre para este território, em toda designação. Vão na seção Observações da mensagem e em destaque na imagem.")
+  +'<p class="tplstatus" id="terr-fields-status" role="status"></p>'
+  +'<button type="button" class="btn primary block" id="terr-fields-save">Salvar não-visitar e observações do território '+esc(t.number)+'</button></section>'
+  +(a?'<section class="card"><h3 style="margin:0 0 6px">Designação atual</h3>'
     +'<dl class="kv"><dt>Com</dt><dd><b>'+esc(pubNameOf(a))+'</b>'+(a.kind==="grupo"?" (grupo)":" (pessoal)")+'</dd>'
     +'<dt>Designado em</dt><dd>'+fmt(a.assignedDate)+'</dd>'
     +'<dt>Devolver até</dt><dd><b>'+fmt(a.dueDate)+'</b></dd>'
     +(camp?'<dt>Campanha</dt><dd>'+esc(camp.name)+'</dd>':"")
     +(a.notes?'<dt>Obs.</dt><dd>'+esc(a.notes)+'</dd>':"")+'</dl>'
-    +'<p class="dim">Território bloqueado enquanto estiver em uso — só pode ser designado de novo depois da devolução.</p>'
-    +'<button type="button" class="btn returnbtn block" id="returnbtn">Devolver território '+esc(t.number)+' — registrar devolução</button>'
-    +'<p class="returnhint">O irmão terminou de trabalhar o território? Toque no botão acima.</p>'
-    +'<p style="margin:16px 0 10px"><b>Um toque só: vai UMA imagem única</b>, com o cartão do território e a mensagem escrita dentro da própria imagem. A mensagem vai <b>sem link</b>, com o texto da <b>mensagem deste território</b> do jeito que você editar e salvar — junto com o não-visitar e as observações dele.</p>'
-    +'<button type="button" class="btn whats block copylink" id="waimg">Enviar imagem única pelo WhatsApp</button>'
-    +'</section>';
-  }else{
-    html+='<section class="card"><h3 style="margin:0 0 6px">Território livre</h3>'
-    +'<p>Última vez concluído: <b>'+fmt(lastCompleted(t.id))+'</b></p>'
-    +'<button type="button" class="btn primary block" id="assignbtn">Designar este território</button></section>';
-  }
-  html+='<div class="btnrow"><button type="button" class="btn" id="prints12">Abrir cartão S-12 para imprimir / PDF</button>'
+    +'<p class="dim">Território bloqueado enquanto estiver em uso — só pode ser designado de novo depois da devolução. '
+    +'O envio é uma <b>imagem única</b>: o cartão do território com a mensagem deste território escrita dentro da própria imagem, sem link.</p></section>':"")
+  +'<section class="card"><h3 style="margin:0 0 6px">Link direto deste território</h3>'
+  +'<p style="margin:4px 0">Este é o link do <b>território '+esc(t.number)+'</b> — quem abrir cai direto neste cartão, com o mapa, o prazo e os “não visitar”. Ele <b>não vai dentro da mensagem</b> do WhatsApp; fica aqui só para você copiar e mandar separado, se quiser.</p>'
+  +'<button type="button" class="btn primary block copylink" id="copylink">Copiar link deste território</button>'
+  +'<p class="linkbox" id="territorylink">'+esc(territoryLink(t))+'</p></section>'
+  +'<section class="card"><h3 style="margin:0 0 6px">Cartão e cadastro</h3>'
+  +'<div class="btnrow" style="margin-bottom:0">'
+  +'<button type="button" class="btn" id="prints12">Abrir cartão S-12 para imprimir / PDF</button>'
   +'<button type="button" class="btn" id="editterr">Editar território</button>'
-  +(t.mapData?'<button type="button" class="btn" id="restoremap">Voltar ao mapa original</button>':"")
+  +'<button type="button" class="btn" id="changemap">Trocar a imagem do mapa</button>'
+  +(hasCustomMap(t)?'<button type="button" class="btn" id="restoremap">Voltar ao mapa original</button>':"")
   +'</div>'
+  +(hasCustomMap(t)
+    ?'<p class="dim">Este território está com um mapa trocado, guardado neste aparelho.</p>':"")
+  +'</section>'
   +'<h3 class="sec">Histórico (vai para o S-13)</h3><section class="card">'
   +(hist.length?'<ul class="hist">'+hist.map(function(x){
       return '<li><b>'+esc(pubNameOf(x))+'</b>'+(x.kind==="grupo"?" (grupo)":"")
@@ -1423,8 +1566,21 @@ function viewTerritory(v,t){
         :'<br><b>Em uso</b>')
       +assignmentObsHtml(x)+'</li>'}).join("")+'</ul>'
     :'<p class="dim">Nenhuma designação registrada ainda.</p>')
-  +'</section>';
+  +'</section></div>';
   v.innerHTML=html;wireBack();
+  function togglePanel(btnId,panelId){
+    var btn=$(btnId),panel=$(panelId);
+    if(!btn||!panel)return;
+    btn.onclick=function(){
+      var abrir=!panel.classList.contains("on");
+      ["#painel-msg","#painel-opcoes"].forEach(function(id){
+        var el=$(id);if(el)el.classList.remove("on")});
+      ["#toggle-msg","#toggle-opcoes"].forEach(function(id){
+        var el=$(id);if(el)el.setAttribute("aria-expanded","false")});
+      if(abrir){panel.classList.add("on");btn.setAttribute("aria-expanded","true");
+        panel.scrollIntoView({behavior:"smooth",block:"nearest"})}}}
+  togglePanel("#toggle-msg","#painel-msg");
+  togglePanel("#toggle-opcoes","#painel-opcoes");
   var terrFieldsStatus=$("#terr-fields-status");
   ["terr-donot","terr-fixedobs"].forEach(function(id){
     var el=document.getElementById(id);
@@ -1455,14 +1611,17 @@ function viewTerritory(v,t){
           +" apagada. O próximo envio recomeça do modelo.")})};
   $("#copylink").onclick=function(){copyTerritoryLink(t)};
   $("#mapbtn").onclick=function(){pickMapImage(t)};
+  var cm=$("#changemap");if(cm)cm.onclick=function(){pickMapImage(t)};
   var ab=$("#assignbtn");if(ab)ab.onclick=function(){assignForm(t)};
   var rb=$("#returnbtn");if(rb)rb.onclick=function(){returnForm(t,a)};
   var wi=$("#waimg");if(wi)wi.onclick=function(){whatsModal(t,a,"imagem")};
   $("#prints12").onclick=function(){printHtml("Cartão de Mapa de Território (S-12)",
     state.settings.congregation+" — "+state.settings.locality,s12Html(t,true))};
   $("#editterr").onclick=function(){territoryForm(t)};
-  var rm=$("#restoremap");if(rm)rm.onclick=function(){t.mapData=null;save();render();
-    showNotice("Mapa original do território "+t.number+" restaurado.")};
+  var rm=$("#restoremap");if(rm)rm.onclick=function(){
+    delete t.mapData;
+    deleteCustomMap(t.id).then(function(){render();
+      showNotice("Mapa original do território "+t.number+" restaurado.")})};
 }
 var mapTarget=null;
 function pickMapImage(t){mapTarget=t;var f=$("#hiddenfile");f.value="";f.click()}
@@ -1470,13 +1629,17 @@ function onMapFile(file){
   if(!file||!mapTarget)return;
   var img=new Image(),url=URL.createObjectURL(file);
   img.onload=function(){
-    var max=1400,scale=Math.min(1,max/img.width);
+    var max=1200,scale=Math.min(1,max/img.width);
     var c=document.createElement("canvas");
     c.width=Math.round(img.width*scale);c.height=Math.round(img.height*scale);
     c.getContext("2d").drawImage(img,0,0,c.width,c.height);
     URL.revokeObjectURL(url);
-    mapTarget.mapData=c.toDataURL("image/jpeg",0.82);save();render();
-    showNotice("Mapa do território "+mapTarget.number+" trocado e salvo neste aparelho.")};
+    var dataUrl=c.toDataURL("image/jpeg",0.82);
+    var alvo=mapTarget;
+    saveCustomMap(alvo.id,dataUrl).then(function(){render();
+      showNotice("Mapa do território "+alvo.number
+        +" trocado e salvo neste aparelho. O mapa trocado fica só neste "
+        +"celular — os dados do território continuam sincronizando normalmente.")})};
   img.onerror=function(){showError("Não consegui ler essa imagem. Tente outra.")};
   img.src=url;
 }
@@ -1545,7 +1708,7 @@ function assignForm(t){
     state.assignments.push(a);save();closeModal();selTerr=t.id;render();
     var p=pubById(a.publisherId);
     showNotice("Território "+t.number+" designado para "+(p?p.name:"")+" até "+fmt(a.dueDate)
-      +". Agora toque em “Enviar imagem única pelo WhatsApp”"
+      +". Agora toque em “Enviar pelo WhatsApp”"
       +(infoAntes&&ultimaObservacaoTexto(infoAntes)
         ?" — a observação da última cobertura vai incluída na mensagem e na imagem."
         :"."))};
@@ -1666,7 +1829,7 @@ function territoryForm(t){
     t.fixedObservations=cleanObsText(val("f-fixedobs"));
     t.doVisit=val("f-dovisit");t.notes=val("f-notes");
     syncSavedMessageTerritoryFields(t,oldDoNot,oldFixed);
-    if(isNew){t.id=uid();t.mapAsset="assets/cartao-01.jpg";t.mapData=null;
+    if(isNew){t.id=uid();t.mapAsset="assets/cartao-01.jpg";
       state.territories.push(t);selTerr=t.id}
     save();closeModal();render();showNotice("Território "+num+" salvo.")};
   var del=$("#f-del");if(del)del.onclick=function(){
@@ -1676,7 +1839,58 @@ function territoryForm(t){
         state.territories=state.territories.filter(function(x){return x.id!==t.id});
         state.assignments=state.assignments.filter(function(x){return x.territoryId!==t.id});
         state.campaigns.forEach(function(c){if(c.covered)delete c.covered[t.id]});
+        deleteCustomMap(t.id);
         selTerr=null;save();render();showNotice("Território excluído.")})};
+}
+/* ===== menu Mais: o que se usa de vez em quando ===== */
+function backMaisBtn(){
+  return '<button type="button" class="voltar" id="backmais">‹ Mais</button>'}
+function wireBackMais(){var b=$("#backmais");if(b)b.onclick=function(){
+  tab="mais";selTerr=selPub=selCamp=null;render();window.scrollTo(0,0)}}
+function viewMais(v){
+  var itens=[
+    ["publicadores","Publicadores","Irmãos que podem receber território"],
+    ["grupos","Grupos","Os 5 grupos e seus superintendentes"],
+    ["campanhas","Campanhas","Designações de campanha"],
+    ["relatorios","Relatórios","S-13, S-12, Excel e backup"],
+    ["ajustes","Ajustes","Congregação, prazos e sincronização"],
+    ["aparencia","Aparência","Modo claro, escuro ou automático"]];
+  v.innerHTML='<h2 class="tela">Mais</h2>'
+  +'<p class="subtela">Nada sumiu: o que se usa de vez em quando fica guardado aqui.</p>'
+  +itens.map(function(i){
+      return '<button type="button" class="maisrow" data-mais-tab="'+i[0]+'">'
+      +iconHtml(i[0],"big")
+      +'<span class="info"><span class="nome">'+i[1]+'</span>'
+      +'<span class="desc">'+i[2]+'</span></span>'
+      +'<span class="seta" aria-hidden="true">›</span></button>'}).join("");
+  Array.prototype.forEach.call(v.querySelectorAll("[data-mais-tab]"),function(b){
+    b.onclick=function(){tab=b.getAttribute("data-mais-tab");
+      selTerr=selPub=selCamp=null;render();window.scrollTo(0,0)}});
+}
+function viewGroups(v){
+  v.innerHTML=backMaisBtn()
+  +'<h2 class="tela">Grupos</h2>'
+  +'<p class="subtela">Grupos de serviço e seus superintendentes.</p>'
+  +'<section class="card">'+GROUPS.map(function(g){
+      var count=state.publishers.filter(function(p){return p.group===g}).length;
+      return '<div class="listrow"><div><b style="font-size:20px">'+esc(g)+'</b>'
+      +' — Superintendente: <b>'+esc(groupSupervisor(g))+'</b>'
+      +'<br><span class="dim">'+count+' publicador(es) neste grupo</span></div>'
+      +'<button type="button" class="btn" data-group-open="'+esc(g)+'">Ver grupo</button></div>'}).join("")
+  +'<p class="dim" style="margin:10px 0 0">Toque em “Ver grupo” para ver só os irmãos daquele grupo de serviço, em Publicadores.</p></section>';
+  wireBackMais();
+  Array.prototype.forEach.call(v.querySelectorAll("[data-group-open]"),function(b){
+    b.onclick=function(){pubGroupFilter=b.getAttribute("data-group-open");
+      tab="publicadores";render();window.scrollTo(0,0)}});
+}
+function viewAppearance(v){
+  v.innerHTML=backMaisBtn()
+  +'<h2 class="tela">Aparência</h2>'
+  +'<p class="subtela">Como o aplicativo aparece neste celular.</p>'
+  +appearanceCardHtml();
+  wireBackMais();
+  Array.prototype.forEach.call(v.querySelectorAll("[data-theme-option]"),function(b){
+    b.onclick=function(){setThemePref(b.getAttribute("data-theme-option"))}});
 }
 /* ===== publicadores ===== */
 function viewPublishers(v){
@@ -1694,7 +1908,8 @@ function viewPublishers(v){
     +list.map(function(o){return '<option value="'+esc(o)+'"'+(cur===o?" selected":"")+'>'
       +esc(labelFn?labelFn(o):o)+'</option>'}).join("")
     +'<option value="sem"'+(cur==="sem"?" selected":"")+'>Ainda não informado</option>'}
-  v.innerHTML='<h2 class="sec">'+iconHtml("publicadores","title")+'Publicadores ('+state.publishers.length+')</h2>'
+  v.innerHTML=backMaisBtn()
+  +'<h2 class="sec">'+iconHtml("publicadores","title")+'Publicadores ('+state.publishers.length+')</h2>'
   +'<p class="dim">Irmãos que podem receber o privilégio de comandar território. Aqui você pode <b>adicionar</b> um novo publicador, <b>editar</b> quem já está na lista (se errar o nome ou o WhatsApp, é só arrumar) e <b>excluir</b> quem não deve mais ficar na lista. No cadastro, marque <b>todos os privilégios</b> do irmão — a mesma pessoa pode ser, ao mesmo tempo, publicador, pioneiro regular, servo ministerial e ancião — e escolha o <b>grupo de serviço</b> (Grupo 1 a Grupo 5). Tudo fica salvo neste aparelho na hora.</p>'
   +'<h3 class="sec" style="margin-top:18px">Grupos de serviço</h3>'
   +'<section class="card">'+GROUPS.map(function(g){
@@ -1744,6 +1959,7 @@ function viewPublishers(v){
     b.onclick=function(){publisherForm(pubById(b.getAttribute("data-edit-pub")))}});
   Array.prototype.forEach.call(v.querySelectorAll("[data-del-pub]"),function(b){
     b.onclick=function(){deletePublisher(pubById(b.getAttribute("data-del-pub")))}});
+  wireBackMais();
   $("#newpub").onclick=function(){publisherForm(null)};
   $("#newpub2").onclick=function(){publisherForm(null)};
 }
@@ -1764,8 +1980,8 @@ function viewPublisher(v,p){
   +'<button type="button" class="btn primary" id="editpub">Editar</button>'
   +'<button type="button" class="btn danger" id="delpub">Excluir</button></div></section>'
   +'<h3 class="sec">Territórios em mãos ('+held.length+')</h3>'
-  +(held.length?'<div class="grid">'+held.map(function(a){
-      return terrCard(terrById(a.territoryId))}).join("")+'</div>'
+  +(held.length?held.map(function(a){
+      var t=terrById(a.territoryId);return t?terrRow(t):""}).join("")
     :'<div class="card">Nenhum território em mãos agora.</div>')
   +'<h3 class="sec">Histórico</h3><section class="card">'
   +(hist.length?'<ul class="hist">'+hist.map(function(a){var t=terrById(a.territoryId);
@@ -1868,12 +2084,13 @@ function deletePublisher(p){
 }
 /* ===== campanhas ===== */
 function viewCampaigns(v){
-  v.innerHTML='<h2 class="sec">'+iconHtml("campanhas","title")+'Campanhas especiais</h2>'
+  v.innerHTML=backMaisBtn()
+  +'<h2 class="sec">'+iconHtml("campanhas","title")+'Campanhas especiais</h2>'
   +'<p class="dim">Nos meses de campanha especial da organização, acompanhe aqui quantos territórios já foram cobertos e quantos faltam.</p>'
   +(state.campaigns.length?state.campaigns.map(campSummary).join("")
     :'<div class="card">Nenhuma campanha criada ainda.</div>')
   +'<div class="btnrow"><button type="button" class="btn primary" id="newcamp">+ Nova campanha</button></div>';
-  wireCampSummaries(v);
+  wireBackMais();wireCampSummaries(v);
   $("#newcamp").onclick=function(){campaignForm(null)};
 }
 function viewCampaign(v,c){
@@ -2052,10 +2269,6 @@ function finalMessageFromEdited(text,effT,p,effA){
   msg=ensureLabeledBullet(msg,"Observações",
     "Observação desta designação",designationObs(effA));
   return cleanupMessageSections(semChaves(msg))}
-function defaultMessage(t,p,a){
-  return messageFromTemplate(state.templates.length?state.templates[0].body:
-    defaultTemplates()[0].body,t,p,a);
-}
 /* Exemplo real para a prévia em Ajustes: território 01 e quem está com
    ele (ou o responsável pelo backup, se estiver livre). */
 function previewContext(){
@@ -2383,7 +2596,7 @@ function whatsModal(t,a,mode){
     if(greetingEl){greetingEl.value=saveCardGreeting(currentGreetingRaw());
       refreshGreetingPreview()}
     withCardOnlyBlob(function(blob){
-      download("territorio-"+t.number+"-cartao.png",blob);
+      download("territorio-"+t.number+"-cartao.jpg",blob);
       setStatus("Imagem só do cartão do território "+t.number+" baixada, com o não-visitar e as observações dele.","ok")},
     function(){setStatus("Não consegui gerar a imagem do cartão.","err")})};
   /* Alternativa: só a mensagem (texto) — abre o WhatsApp com o texto
@@ -2397,7 +2610,7 @@ function whatsModal(t,a,mode){
     setStep("WhatsApp aberto com a mensagem já escrita — toque em enviar lá. A mensagem também ficou copiada neste aparelho.","ok")};
   function shareImage(blob,btn,okText,fileName){
     var label=btn.textContent;
-    var file=new File([blob],fileName,{type:"image/png"});
+    var file=new File([blob],fileName,{type:blob.type||"image/jpeg"});
     function done(txt,cls){btn.disabled=false;btn.textContent=label;setStep(txt,cls)}
     function downloaded(){
       download(fileName,blob);
@@ -2418,7 +2631,7 @@ function whatsModal(t,a,mode){
       null);
     withCardOnlyBlob(function(blob){
       shareImage(blob,btn,"Imagem só do cartão compartilhada ✓",
-        "territorio-"+t.number+"-cartao.png")},
+        "territorio-"+t.number+"-cartao.jpg")},
     function(){btn.disabled=false;
       setStep("Não consegui gerar a imagem do cartão. Tente de novo.","err")})};
   /* Envio principal, num toque só: UMA imagem única com o cartão no
@@ -2432,14 +2645,25 @@ function whatsModal(t,a,mode){
     withSingleBlob(function(blob){
       shareImage(blob,btn,
         "Imagem única enviada ✓ O cartão e a mensagem deste território foram juntos, na mesma imagem. A mensagem em texto também ficou copiada neste aparelho, se precisar colar.",
-        "territorio-"+t.number+".png")},
+        "territorio-"+t.number+".jpg")},
     function(){btn.disabled=false;
       setStep("Não consegui gerar a imagem única. Tente de novo — a prévia continua aqui.","err")})};
 }
 function wrapText(ctx,text,maxW){
   var words=String(text).split(/\s+/),lines=[],line="";
-  words.forEach(function(w){var test=line?line+" "+w:w;
-    if(ctx.measureText(test).width>maxW&&line){lines.push(line);line=w}else line=test});
+  function pushWord(w){
+    /* palavra única maior que a largura (um link colado, por
+       exemplo) é quebrada em pedaços, sem vazar da imagem */
+    while(w&&ctx.measureText(w).width>maxW){
+      var cut=w.length;
+      while(cut>1&&ctx.measureText(w.slice(0,cut)).width>maxW)cut--;
+      lines.push(w.slice(0,cut));w=w.slice(cut)}
+    return w}
+  words.forEach(function(w){
+    var test=line?line+" "+w:w;
+    if(ctx.measureText(test).width<=maxW){line=test;return}
+    if(line){lines.push(line);line=""}
+    line=pushWord(w)});
   if(line)lines.push(line);return lines;
 }
 function composeCardImage(t,a,greetingRaw,messageText){
@@ -2559,7 +2783,7 @@ function composeCardImage(t,a,greetingRaw,messageText){
             ctx.fillStyle=l.style?l.style.color:"#111111";
             if(l.text)ctx.fillText(l.text,pad+msgPad+l.indent,my-14)});
         }
-        c.toBlob(function(blob){blob?resolve(blob):reject(new Error("canvas"))},"image/png");
+        c.toBlob(function(blob){blob?resolve(blob):reject(new Error("canvas"))},"image/jpeg",0.85);
       }catch(e){reject(e)}
     };
     img.onerror=function(){reject(new Error("imagem do mapa"))};
@@ -2671,11 +2895,14 @@ function s13Csv(yearStart){
   }
   return lines.join("\r\n");
 }
-function csvCell(s){return '"'+String(s==null?"":s).replace(/"/g,'""')+'"'}
+function csvCell(s){var v=String(s==null?"":s);
+  if(/^[=+\-@\t\r]/.test(v))v="'"+v;
+  return '"'+v.replace(/"/g,'""')+'"'}
 function viewReports(v){
   if(reportYear===null)reportYear=serviceYear(todayStr());
   var years=[];for(var y=serviceYear(todayStr())-2;y<=serviceYear(todayStr())+1;y++)years.push(y);
-  v.innerHTML='<h2 class="sec">'+iconHtml("relatorios","title")+'Relatórios</h2>'
+  v.innerHTML=backMaisBtn()
+  +'<h2 class="sec">'+iconHtml("relatorios","title")+'Relatórios</h2>'
   +'<section class="card"><h3 style="margin:0 0 6px;font-size:23px">Registro de Designação de Território (S-13)</h3>'
   +'<p class="dim">Modelo oficial S-13-T 01/22, preenchido sozinho a partir das designações e devoluções registradas no aplicativo.</p>'
   +field("Ano de Serviço",'<select id="r-year">'+years.map(function(y){
@@ -2688,7 +2915,9 @@ function viewReports(v){
   +'<button type="button" class="btn" id="r-terrcsv">Baixar lista de territórios (CSV)</button></div></section>'
   +'<section class="card"><h3 style="margin:0 0 6px;font-size:23px">Cartões de Mapa de Território (S-12)</h3>'
   +'<p class="dim">Abra um território e toque em “Abrir cartão S-12 para imprimir / PDF” — sai a moldura com o mapa, a localidade, o número e os “não visitar”.</p>'
-  +'<div class="btnrow"><button type="button" class="btn" id="r-goterr">Ir para os territórios</button></div></section>';
+  +'<div class="btnrow"><button type="button" class="btn" id="r-goterr">Ir para os territórios</button></div></section>'
+  +backupCardHtml();
+  wireBackMais();wireBackup();
   $("#r-year").onchange=function(e){reportYear=parseInt(e.target.value,10);viewReports(v)};
   $("#r-print").onclick=function(){printS13(reportYear)};
   $("#r-csv").onclick=function(){
@@ -2774,7 +3003,10 @@ function printS13(yearStart){
 }
 /* ===== backup ===== */
 function backupObject(){
-  return {app:"territorios-da-congregacao",exportedAt:new Date().toISOString(),state:state};
+  /* O estado vai sem mapas dentro; os mapas trocados deste aparelho
+     vão num campo próprio do arquivo, para o backup continuar completo. */
+  return {app:"territorios-da-congregacao",exportedAt:new Date().toISOString(),
+    state:cleanStateClone(state),maps:customMaps};
 }
 function downloadBackup(){
   download("backup-territorios-"+todayStr()+".json",
@@ -2812,6 +3044,7 @@ function onImportFile(file){
       if(!s||!Array.isArray(s.territories)||!Array.isArray(s.publishers)
         ||!Array.isArray(s.assignments))throw new Error("formato");
       pendingImport=s;
+      var importMaps=(data&&data.maps&&typeof data.maps==="object")?data.maps:{};
       openModal("Importar backup — confira antes",
         '<p>Este arquivo tem:</p><ul>'
         +'<li><b>'+s.territories.length+'</b> territórios</li>'
@@ -2829,6 +3062,14 @@ function onImportFile(file){
         if(!state.ideas)state.ideas=[];
         if(!state.campaigns)state.campaigns=[];
         normalizePubs();normalizeTerritoryData();applyGroupSuperintendentsOnce();
+        var legacyMaps=extractLegacyMaps(state);
+        clearCustomMaps().then(function(){
+          Object.keys(legacyMaps).forEach(function(id){
+            saveCustomMap(id,legacyMaps[id])});
+          Object.keys(importMaps).forEach(function(id){
+            if(typeof importMaps[id]==="string"&&importMaps[id])
+              saveCustomMap(id,importMaps[id])});
+          if(!$("#app").hidden)render()});
         save();closeModal();tab="painel";selTerr=selPub=selCamp=null;clearTerritoryHash();render();
         showNotice("Backup importado. Dados atualizados e sincronizando para o outro aparelho.")};
     }catch(e){showError("Esse arquivo não é um backup válido do aplicativo de territórios.")}};
@@ -2838,8 +3079,8 @@ function onImportFile(file){
 function viewSettings(v){
   var s=state.settings;
   var greetCtx=previewContext();
-  v.innerHTML='<h2 class="sec">'+iconHtml("ajustes","title")+'Ajustes</h2>'
-  +appearanceCardHtml()
+  v.innerHTML=backMaisBtn()
+  +'<h2 class="sec">'+iconHtml("ajustes","title")+'Ajustes</h2>'
   +accountCardHtml()
   +backupCardHtml()
   +'<section class="card"><h3 style="margin:0 0 10px;font-size:23px">Congregação</h3>'
@@ -2853,7 +3094,7 @@ function viewSettings(v){
   +field("WhatsApp (com DDD)",txt("s-bphone",s.backupPhone,"Ex.: 19 99999-9999","tel"))
   +'<button type="button" class="btn primary block" id="s-bsave">Salvar responsável</button></section>'
   +'<section class="card"><h3 style="margin:0 0 6px;font-size:23px">Backup completo (reserva de segurança)</h3>'
-  +'<p class="dim">Com a sincronização automática, o backup é só uma reserva de segurança. Exportando aqui, o arquivo guarda territórios, mapas trocados, publicadores, S-13, campanhas e modelos.</p>'
+  +'<p class="dim">Com a sincronização automática, o backup é só uma reserva de segurança. Exportando aqui, o arquivo guarda territórios, publicadores, S-13, campanhas, modelos e os mapas trocados deste aparelho.</p>'
   +'<div class="btnrow"><button type="button" class="btn primary" id="bk-export">Exportar backup (JSON)</button>'
   +'<button type="button" class="btn" id="bk-import">Importar backup…</button></div></section>'
   +'<section class="card"><h3 style="margin:0 0 6px;font-size:23px">Saudação da imagem do cartão</h3>'
@@ -2904,9 +3145,7 @@ function viewSettings(v){
   +'<section class="card"><h3 style="margin:0 0 6px;font-size:23px">Recomeçar</h3>'
   +'<p class="dim">Volta aos 20 territórios e 11 publicadores originais, apagando as alterações — nos dois aparelhos, pela sincronização. Faça um backup antes.</p>'
   +'<button type="button" class="btn danger block" id="s-reset">Restaurar dados originais</button></section>';
-  wireBackup();wireAccount();
-  Array.prototype.forEach.call(v.querySelectorAll("[data-theme-option]"),function(b){
-    b.onclick=function(){setThemePref(b.getAttribute("data-theme-option"))}});
+  wireBackMais();wireBackup();wireAccount();
   $("#s-save").onclick=function(){
     s.congregation=val("s-cong");s.locality=val("s-loc");
     s.defaultMonths=Math.max(1,parseInt(val("s-months"),10)||4);
@@ -3009,6 +3248,7 @@ function viewSettings(v){
       "Restaurar originais",function(){
         var keepTheme=themePref();
         state=seedState();state.settings.theme=keepTheme;
+        clearCustomMaps();
         save();applyTheme();tab="painel";selTerr=selPub=selCamp=null;clearTerritoryHash();render();
         showNotice("Dados originais restaurados.")})};
 }
@@ -3110,6 +3350,122 @@ function schedulePush(){
   pushTimer=setTimeout(function(){pushTimer=null;pushNow()},1000);
 }
 
+/* ----- sincronização sem perda: trava otimista + junção -----
+   Correção da revisão de código (19/12/2026). Antes, os dados
+   viajavam como pacote único e valia o mais novo inteiro: se os
+   dois mexessem ao mesmo tempo, um trabalho era descartado.
+   Agora:
+   1. A gravação é condicional: só grava se o servidor ainda estiver
+      na versão que este aparelho viu (updated_at igual). Se o outro
+      aparelho gravou no meio do caminho, nada é sobrescrito — o
+      aplicativo baixa a versão nova, junta e tenta de novo.
+   2. A hora de referência é a do servidor (cabeçalho Date das
+      respostas do Supabase), não a do relógio do celular.
+   3. A junção (merge) é de três vias — base (última versão
+      sincronizada), este aparelho e o servidor — registro a registro
+      e campo a campo: designar o 05 aqui e devolver o 09 lá mantém
+      os dois trabalhos. Só quando os dois alteram O MESMO campo do
+      mesmo registro com valores diferentes é que um precisa valer:
+      fica o deste aparelho e o aplicativo avisa para conferir. */
+var SYNC_BASE_KEY="territorios-base-v1";
+var serverClockOffset=0; /* diferença relógio do servidor - celular */
+function serverNowISO(afterISO){
+  var t=Date.now()+serverClockOffset;
+  var after=afterISO?Date.parse(afterISO):0;
+  if(after&&t<=after)t=after+1; /* versão nova sempre maior que a vista */
+  return new Date(t).toISOString()}
+function loadSyncBase(){
+  try{var b=JSON.parse(localStorage.getItem(SYNC_BASE_KEY)||"null");
+    if(b&&typeof b==="object"&&Array.isArray(b.territories))return b}catch(e){}
+  return null}
+function saveSyncBase(st){
+  try{localStorage.setItem(SYNC_BASE_KEY,
+    JSON.stringify(cleanStateClone(st)))}catch(e){}}
+function stableStringify(v){
+  if(v===null||typeof v!=="object")return JSON.stringify(v);
+  if(Array.isArray(v))return "["+v.map(stableStringify).join(",")+"]";
+  return "{"+Object.keys(v).sort().map(function(k){
+    return JSON.stringify(k)+":"+stableStringify(v[k])}).join(",")+"}"}
+function deepEqual(a,b){return stableStringify(a)===stableStringify(b)}
+function cloneJson(v){return v===undefined?undefined:JSON.parse(JSON.stringify(v))}
+function isPlainObject(v){
+  return !!v&&typeof v==="object"&&!Array.isArray(v)}
+function isRecordArray(v){
+  return Array.isArray(v)&&v.every(function(x){
+    return isPlainObject(x)&&x.id!=null})}
+function mergeValue(base,local,remote,path,conflicts){
+  if(deepEqual(local,remote))return cloneJson(local);
+  if(deepEqual(local,base))return cloneJson(remote);
+  if(deepEqual(remote,base))return cloneJson(local);
+  /* apagado de um lado e alterado do outro: o registro/campo fica
+     (apagado e intacto do outro lado já caiu nas regras acima) */
+  if(local===undefined)return cloneJson(remote);
+  if(remote===undefined)return cloneJson(local);
+  /* objetos: junta campo a campo (vale para registros e settings) */
+  if(isPlainObject(local)&&isPlainObject(remote)
+      &&(base===undefined||isPlainObject(base))){
+    var b=isPlainObject(base)?base:{};
+    var out={},keys={};
+    [b,local,remote].forEach(function(o){
+      Object.keys(o).forEach(function(k){keys[k]=true})});
+    Object.keys(keys).forEach(function(k){
+      var merged=mergeValue(b[k],local[k],remote[k],
+        path?path+"."+k:k,conflicts);
+      if(merged!==undefined)out[k]=merged});
+    return out}
+  /* listas de registros com id: junta registro a registro.
+     Registro apagado de um lado e intacto do outro some; apagado
+     de um lado e alterado do outro fica (nada se perde). */
+  if(isRecordArray(local)&&isRecordArray(remote)
+      &&(base===undefined||isRecordArray(base))){
+    var baseById={},localById={},remoteById={},order=[];
+    (base||[]).forEach(function(r){baseById[r.id]=r;order.push(r.id)});
+    remote.forEach(function(r){remoteById[r.id]=r;
+      if(!baseById[r.id]&&order.indexOf(r.id)<0)order.push(r.id)});
+    local.forEach(function(r){localById[r.id]=r;
+      if(!baseById[r.id]&&!remoteById[r.id]&&order.indexOf(r.id)<0)
+        order.push(r.id)});
+    var list=[];
+    order.forEach(function(id){
+      var merged=mergeValue(baseById[id],localById[id],remoteById[id],
+        path+"["+id+"]",conflicts);
+      if(merged!==undefined)list.push(merged)});
+    return list}
+  /* listas simples (ex.: privilégios): junção de conjuntos em
+     três vias — o que um acrescentou entra, o que um tirou sai. */
+  if(Array.isArray(local)&&Array.isArray(remote)
+      &&(base===undefined||Array.isArray(base))){
+    var baseSet=(base||[]).map(stableStringify);
+    var localSet=local.map(stableStringify);
+    var remoteSet=remote.map(stableStringify);
+    var result=[],seen={};
+    local.concat(remote).forEach(function(item){
+      var key=stableStringify(item);
+      if(seen[key])return;seen[key]=true;
+      var inBase=baseSet.indexOf(key)>=0;
+      var inLocal=localSet.indexOf(key)>=0;
+      var inRemote=remoteSet.indexOf(key)>=0;
+      if((inLocal&&inRemote)||(inLocal&&!inBase)||(inRemote&&!inBase))
+        result.push(cloneJson(item))});
+    return result}
+  /* mesmo campo alterado dos dois lados com valores diferentes:
+     fica o deste aparelho e o conflito é avisado para conferir */
+  conflicts.push(path||"dados");
+  return cloneJson(local)}
+function mergeStates(base,local,remote){
+  var conflicts=[];
+  var merged=mergeValue(base||{},cleanStateClone(local),
+    cleanStateClone(remote),"",conflicts);
+  /* os dois designaram o mesmo território ao mesmo tempo: as duas
+     designações ficam registradas (nada some) e o aviso pede para
+     conferir — ao devolver uma, a outra aparece. */
+  var openByTerr={};
+  (merged.assignments||[]).forEach(function(a){
+    if(!a.returnedDate){
+      openByTerr[a.territoryId]=(openByTerr[a.territoryId]||0)+1}});
+  Object.keys(openByTerr).forEach(function(tid){
+    if(openByTerr[tid]>1)conflicts.push("designações abertas do mesmo território")});
+  return {state:merged,conflicts:conflicts}}
 /* ----- decisões puras (testáveis sem rede) ----- */
 function isEmptyServerData(data){
   return !data||typeof data!=="object"||!Object.keys(data).length
@@ -3117,10 +3473,9 @@ function isEmptyServerData(data){
 function decideInitialSync(row,meta,hadLocal){
   if(!row||isEmptyServerData(row.data))
     return (hadLocal||meta.pending)?"upload-local":"wait-empty";
-  if(meta.pending){
-    return (meta.localModifiedAt&&row.updated_at
-      &&meta.localModifiedAt>row.updated_at)
-      ?"conflict-local-newer":"conflict-server-newer"}
+  /* alteração pendente neste aparelho + dados no servidor: junta os
+     dois lados (merge), em vez de um descartar o outro */
+  if(meta.pending)return "merge";
   return "use-server"}
 function decidePull(row,meta){
   if(!row||isEmptyServerData(row.data))return "none";
@@ -3206,6 +3561,11 @@ function sbRequest(path,opts){
       signal:ctrl?ctrl.signal:undefined})
     .then(function(res){
       if(timer)clearTimeout(timer);
+      var dateHeader=res.headers&&res.headers.get
+        ?res.headers.get("date"):null;
+      if(dateHeader){
+        var serverTime=Date.parse(dateHeader);
+        if(serverTime)serverClockOffset=serverTime-Date.now()}
       return res.text().then(function(text){
         var body=null;
         try{body=text?JSON.parse(text):null}catch(e){body=text}
@@ -3253,12 +3613,37 @@ function fetchServerRow(){
   return sbAuthed("/rest/v1/app_state?id=eq.territorios"
     +"&select=id,data,updated_at,updated_by")
     .then(function(rows){return (rows&&rows[0])||null})}
-function pushStateToServer(){
-  return sbAuthed("/rest/v1/app_state?on_conflict=id",{method:"POST",
-    prefer:"resolution=merge-duplicates,return=representation",
-    body:{id:"territorios",data:state,updated_at:new Date().toISOString(),
+/* Conferência leve: pergunta só a versão (updated_at), sem baixar
+   os dados. O pacote completo só desce quando a versão mudou. */
+function fetchServerVersion(){
+  return sbAuthed("/rest/v1/app_state?id=eq.territorios"
+    +"&select=updated_at,updated_by")
+    .then(function(rows){return (rows&&rows[0])||null})}
+/* Gravação condicional (trava otimista): o PATCH só acontece se o
+   servidor ainda estiver exatamente na versão vista
+   (updated_at igual). Se o outro aparelho gravou antes, o servidor
+   devolve lista vazia e NADA é sobrescrito — quem chama baixa a
+   versão nova, junta (merge) e tenta de novo. A hora gravada é a
+   do servidor, não a do relógio do celular. */
+function conditionalPush(expectedUpdatedAt,snapshot){
+  var path="/rest/v1/app_state?id=eq.territorios"
+    +"&updated_at=eq."+encodeURIComponent(expectedUpdatedAt);
+  return sbAuthed(path,{method:"PATCH",
+    prefer:"return=representation",
+    body:{data:snapshot,updated_at:serverNowISO(expectedUpdatedAt),
       updated_by:session?session.email:""}})
-    .then(function(rows){return (rows&&rows[0])||{updated_at:new Date().toISOString()}})}
+    .then(function(rows){
+      return (rows&&rows[0])||null})} /* null = outro gravou antes */
+function insertPush(snapshot){
+  return sbAuthed("/rest/v1/app_state",{method:"POST",
+    prefer:"return=representation",
+    body:{id:"territorios",data:snapshot,
+      updated_at:serverNowISO(null),
+      updated_by:session?session.email:""}})
+    .then(function(rows){return (rows&&rows[0])||null})
+    .catch(function(err){
+      if(err&&(err.status===409||err.status===400))return null;
+      throw err})}
 
 /* ----- aplicar dados vindos do servidor ----- */
 function normalizeLoadedState(){
@@ -3276,8 +3661,12 @@ function normalizeLoadedState(){
   return changed}
 function applyServerState(row){
   state=row.data;
+  /* mapa trocado antigo que ainda venha dentro dos dados migra
+     para o IndexedDB deste aparelho e sai do pacote */
+  migrateLegacyMaps(state);
   var changed=normalizeLoadedState();
   saveLocalOnly();hadLocalData=true;
+  saveSyncBase(state); /* base da próxima junção (merge) */
   applyTheme();
   var m=syncMeta();
   m.lastUpdatedAt=row.updated_at||m.lastUpdatedAt;
@@ -3298,9 +3687,67 @@ function editingBlocked(){
     &&$("#view").contains(a))return true;
   return false}
 function maybeApplyQueuedRemote(){
-  if(!queuedRemote||!session||editingBlocked())return;
+  if(!session||editingBlocked())return;
+  if(!queuedRemote&&!syncMeta().pending)return;
   queuedRemote=false;pullNow();
 }
+
+/* ----- enviar / receber sem perder trabalho ----- */
+var lastMergeConflicts=[];
+function noteMergeConflicts(){
+  if(lastMergeConflicts.length){
+    showNotice("Os dois aparelhos tinham alterações ao mesmo tempo e o "
+      +"aplicativo juntou os dois trabalhos. Só confira: "
+      +lastMergeConflicts.slice(0,3).join("; ")
+      +" — nesse ponto ficou o valor deste aparelho.",true);
+    lastMergeConflicts=[]}}
+function adoptMergedState(merged){
+  state=merged;
+  migrateLegacyMaps(state);
+  normalizeLoadedState();
+  saveLocalOnly();hadLocalData=true;
+  applyTheme();
+  if(selTerr&&!terrById(selTerr))selTerr=null;
+  if(selPub&&!pubById(selPub))selPub=null;
+  if(selCamp&&!campById(selCamp))selCamp=null;
+  if(!editingBlocked()&&!$("#app").hidden)render()}
+/* Uma tentativa de gravação com trava otimista. Se o outro aparelho
+   gravou no meio do caminho, baixa a versão nova, junta (merge por
+   registro/campo) e tenta de novo — nenhum trabalho é descartado. */
+function pushAttempt(attempt,versionAtStart){
+  return fetchServerVersion().then(function(ver){
+    var meta=syncMeta();
+    function gravar(expected){
+      var snapshot=cleanStateClone(state);
+      var grava=expected?conditionalPush(expected,snapshot)
+        :insertPush(snapshot);
+      return grava.then(function(row){
+        return row?{row:row,snapshot:snapshot}:{conflict:true}})}
+    if(ver&&meta.lastUpdatedAt&&ver.updated_at===meta.lastUpdatedAt)
+      return gravar(ver.updated_at); /* servidor como vimos: grava direto */
+    if(!ver)return gravar(null);     /* ainda não há linha no servidor */
+    /* servidor mudou desde a nossa última sincronização (ou é a
+       primeira vez): baixa, junta os dois trabalhos e grava
+       condicional na versão que acabou de baixar */
+    return fetchServerRow().then(function(row){
+      if(!row)return gravar(null);
+      if(isEmptyServerData(row.data))return gravar(row.updated_at);
+      migrateLegacyMaps(row.data);
+      var result=mergeStates(loadSyncBase(),state,row.data);
+      lastMergeConflicts=result.conflicts;
+      saveSyncBase(row.data); /* ancestral se precisar tentar de novo */
+      adoptMergedState(result.state);
+      return gravar(row.updated_at)})}).then(function(res){
+    if(res.conflict){
+      if(attempt<3)return pushAttempt(attempt+1,versionAtStart);
+      throw {syncConflict:true}}
+    var m=syncMeta();
+    m.lastUpdatedAt=res.row.updated_at;
+    m.pending=(localChangeVersion!==versionAtStart);
+    saveSyncMeta(m);
+    saveSyncBase(res.snapshot);
+    noteMergeConflicts();
+    return true})}
 
 /* ----- primeira sincronização depois de entrar ----- */
 function initialSync(){
@@ -3312,26 +3759,47 @@ function initialSync(){
   return fetchServerRow().then(function(row){
     var meta=syncMeta();
     var decision=decideInitialSync(row,meta,hadLocalData);
-    if(decision==="upload-local"||decision==="conflict-local-newer"){
-      return pushStateToServer().then(function(pushed){
-        var m=syncMeta();m.lastUpdatedAt=pushed.updated_at;
-        m.pending=(localChangeVersion!==versionAtStart);
-        saveSyncMeta(m);
-        syncReady=true;needsInitialSync=false;
-        setSyncStatus("ok",syncedText());
-        return true})}
-    syncReady=true;needsInitialSync=false;
     if(decision==="wait-empty"){
+      syncReady=true;needsInitialSync=false;
       setSyncStatus("warn","Ainda não há dados no servidor. "
         +"O Camargo precisa entrar primeiro no aparelho onde estão os dados atuais; "
         +"depois eles aparecem aqui sozinhos.");
       return true}
-    var by=row.updated_by||"o outro aparelho";
+    if(decision==="upload-local"){
+      var snapshot=cleanStateClone(state);
+      var grava=row?conditionalPush(row.updated_at,snapshot)
+        :insertPush(snapshot);
+      return grava.then(function(pushed){
+        if(!pushed)throw {syncConflict:true};
+        var m=syncMeta();m.lastUpdatedAt=pushed.updated_at;
+        m.pending=(localChangeVersion!==versionAtStart);
+        saveSyncMeta(m);saveSyncBase(snapshot);
+        syncReady=true;needsInitialSync=false;
+        setSyncStatus("ok",syncedText());
+        return true})}
+    if(editingBlocked()){
+      /* não troca os dados debaixo de uma janela aberta: espera fechar */
+      queuedRemote=true;
+      setSyncStatus("warn","Há dados novos do outro aparelho. "
+        +"Eles entram assim que você fechar esta janela.");
+      return false}
+    if(decision==="merge"){
+      /* alteração pendente aqui + dados no servidor: junta os dois */
+      migrateLegacyMaps(row.data);
+      var result=mergeStates(loadSyncBase(),state,row.data);
+      lastMergeConflicts=result.conflicts;
+      saveSyncBase(row.data);
+      adoptMergedState(result.state);
+      var m2=syncMeta();m2.lastUpdatedAt=row.updated_at;m2.pending=true;
+      saveSyncMeta(m2);
+      syncReady=true;needsInitialSync=false;
+      return pushAttempt(0,versionAtStart).then(function(){
+        setSyncStatus("ok",syncedText());
+        return true})}
+    /* use-server */
     applyServerState(row);
+    syncReady=true;needsInitialSync=false;
     setSyncStatus("ok",syncedText());
-    if(decision==="conflict-server-newer")
-      showNotice("Dados atualizados por "+by+". Uma alteração feita neste aparelho "
-        +"sem internet ficou para trás, porque a do outro aparelho era mais nova.",true);
     return true;
   }).catch(function(err){
     if(err&&err.authExpired)return false;
@@ -3347,27 +3815,19 @@ function initialSync(){
 function pushNow(){
   if(!session||!syncReady||needsInitialSync)return Promise.resolve(false);
   if(syncBusy){pushQueued=true;return Promise.resolve(false)}
+  if(editingBlocked()){
+    /* janela aberta ou campo em edição: não mexe nos dados por
+       baixo; sincroniza ao fechar (maybeApplyQueuedRemote) */
+    pushQueued=true;queuedRemote=true;
+    setSyncStatus("warn","Salvo neste aparelho — sincroniza ao fechar esta janela.");
+    return Promise.resolve(false)}
   syncBusy=true;pushQueued=false;
   var versionAtStart=localChangeVersion;
   setSyncStatus("warn","Salvando…");
-  return fetchServerRow().then(function(row){
-    var meta=syncMeta();
-    if(row&&!isEmptyServerData(row.data)&&meta.lastUpdatedAt
-      &&row.updated_at&&row.updated_at>meta.lastUpdatedAt
-      &&!(meta.localModifiedAt&&meta.localModifiedAt>row.updated_at)){
-      /* o outro aparelho gravou depois da nossa última sincronização
-         e a alteração daqui é mais antiga: vale a mais nova */
-      applyServerState(row);
-      setSyncStatus("ok",syncedText());
-      showNotice("Dados atualizados por "+(row.updated_by||"o outro aparelho")+".",true);
-      return false}
-    return pushStateToServer().then(function(pushed){
-      var m=syncMeta();m.lastUpdatedAt=pushed.updated_at;
-      m.pending=(localChangeVersion!==versionAtStart);
-      saveSyncMeta(m);
-      if(m.pending)setSyncStatus("warn","Salvando…");
-      else setSyncStatus("ok",syncedText());
-      return true});
+  return pushAttempt(0,versionAtStart).then(function(){
+    if(syncMeta().pending)setSyncStatus("warn","Salvando…");
+    else setSyncStatus("ok",syncedText());
+    return true;
   }).catch(function(err){
     if(err&&err.authExpired)return false;
     if(err&&err.network)setSyncStatus("warn",offlineText());
@@ -3384,8 +3844,10 @@ function pullNow(){
   if(syncMeta().pending)return pushNow();
   if(syncBusy)return Promise.resolve(false);
   syncBusy=true;
-  return fetchServerRow().then(function(row){
-    if(decidePull(row,syncMeta())!=="apply"){
+  /* conferência leve: só a versão; dados só descem se mudou */
+  return fetchServerVersion().then(function(ver){
+    var meta=syncMeta();
+    if(!ver||!ver.updated_at||ver.updated_at===meta.lastUpdatedAt){
       if(syncStatusKind!=="ok")setSyncStatus("ok",syncedText());
       return false}
     if(editingBlocked()){
@@ -3393,10 +3855,12 @@ function pullNow(){
       setSyncStatus("warn","Há dados novos do outro aparelho. "
         +"Eles entram assim que você fechar esta janela.");
       return false}
-    applyServerState(row);
-    setSyncStatus("ok",syncedText());
-    showNotice("Dados atualizados por "+(row.updated_by||"o outro aparelho")+".",true);
-    return true;
+    return fetchServerRow().then(function(row){
+      if(!row||isEmptyServerData(row.data))return false;
+      applyServerState(row);
+      setSyncStatus("ok",syncedText());
+      showNotice("Dados atualizados por "+(row.updated_by||"o outro aparelho")+".",true);
+      return true});
   }).catch(function(err){
     if(err&&err.authExpired)return false;
     if(err&&err.network)setSyncStatus("warn",offlineText());
@@ -3610,6 +4074,10 @@ function wireAccount(){
 /* ===== início ===== */
 load();
 applyTheme();
+/* Mapas trocados guardados neste aparelho (IndexedDB): quando
+   chegarem, a tela redesenha já com eles. */
+loadCustomMaps().then(function(){
+  if(!$("#app").hidden)render()});
 $("#theme-toggle").onclick=function(){
   setThemePref(effectiveTheme()==="dark"?"light":"dark")};
 (function watchSystemTheme(){
