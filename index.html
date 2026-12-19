@@ -12,12 +12,12 @@
   --bg:#f3f6f0; --surface:#ffffff; --surface2:#e9f1e5; --text:#18281c; --dim:#55665a;
   --border:#d3dfcd; --accent:#166534; --accent2:#14532d; --onaccent:#fff;
   --amber:#92400e; --amberbg:#fef3c7; --red:#b91c1c; --redbg:#fee2e2;
-  --greenbg:#dcfce7; --whats:#128c4a; --shadow:0 2px 10px rgba(20,60,30,.10);
+  --greenbg:#dcfce7; --whats:#128c4a; --editred:#c40000; --editredbg:#fff5f5; --shadow:0 2px 10px rgba(20,60,30,.10);
 }
 @media (prefers-color-scheme:dark){
   :root{--bg:#0f160f;--surface:#1a241a;--surface2:#23301f;--text:#eef4ec;--dim:#a9bba6;
   --border:#33452f;--accent:#4ade80;--accent2:#22c55e;--onaccent:#0b1f10;
-  --amber:#fbbf24;--amberbg:#3a2c07;--red:#f87171;--redbg:#3d1414;--greenbg:#14301c;--whats:#25d366;
+  --amber:#fbbf24;--amberbg:#3a2c07;--red:#f87171;--redbg:#3d1414;--greenbg:#14301c;--whats:#25d366;--editred:#ff7a7a;--editredbg:#2a1212;
   --shadow:0 2px 10px rgba(0,0,0,.4)}
 }
 *{box-sizing:border-box}
@@ -156,6 +156,15 @@ textarea{min-height:110px;resize:vertical}
 .terrfields h3{margin:0 0 6px;font-size:22px}
 .terrfields p{margin:6px 0;font-size:18px}
 textarea.bigmsg{min-height:340px;font-size:19px;line-height:1.5}
+/* Campos editáveis em VERMELHO (pedido de Camargo): título e moldura
+   vermelhos para ficar claro onde escrever; texto digitado escuro. */
+label.f.redfield .redlabel{display:block;color:var(--editred);font-weight:900;font-size:21px;line-height:1.3}
+label.f.redfield .writehere{font-size:18px}
+label.f.redfield textarea,label.f.redfield input{border:3px solid var(--editred);
+  background:var(--editredbg);color:var(--text)}
+label.f.redfield textarea:focus,label.f.redfield input:focus{
+  outline:3px solid var(--editred);outline-offset:2px}
+.redtitle{color:var(--editred)!important}
 .savedmsg{background:var(--greenbg);border:2px solid var(--accent);border-radius:14px;
   padding:14px 16px;font-size:18px;white-space:pre-wrap;word-break:break-word;margin:10px 0}
 /* ===== S-13 idêntica ao formulário oficial S-13-T 01/22 =====
@@ -1155,17 +1164,17 @@ function viewTerritory(v,t){
   +s12Html(t,false)
   +lastReturnObsHtml(t,"detalhe")
   +(a?designationObsHtml(a):"")
-  +'<section class="card"><h3 style="margin:0 0 6px">Não visitar e observações deste território</h3>'
+  +'<section class="card"><h3 class="redtitle" style="margin:0 0 6px">Não visitar e observações deste território</h3>'
   +'<p style="margin:4px 0">Estes campos são <b>só do território '+esc(t.number)+'</b> — cada território tem as suas casas e quadras que não pode bater. '
   +'O que você salvar aqui fica guardado neste território, sincroniza para o outro aparelho e vai automaticamente na mensagem e na imagem única dele. '
   +'Se um campo ficar vazio, aquela parte não aparece.</p>'
-  +field("Não visitar neste território",area("terr-donot",t.doNotVisit,2),
+  +fieldRed("Não visitar neste território",area("terr-donot",t.doNotVisit,2),
     "Ex.: no território 13, “Não bater na casa nº 800”; no 01, “Não bater na quadra 11”. Escreva do seu jeito, só para este território.")
-  +field("Observações fixas deste território",area("terr-fixedobs",t.fixedObservations,3),
+  +fieldRed("Observações fixas deste território",area("terr-fixedobs",t.fixedObservations,3),
     "Observações que valem sempre para este território, em toda designação. Vão na seção Observações da mensagem e em destaque na imagem.")
   +'<p class="tplstatus" id="terr-fields-status" role="status"></p>'
   +'<button type="button" class="btn primary block" id="terr-fields-save">Salvar não-visitar e observações do território '+esc(t.number)+'</button></section>'
-  +'<section class="card"><h3 style="margin:0 0 6px">Mensagem deste território</h3>'
+  +'<section class="card"><h3 class="redtitle" style="margin:0 0 6px">▼ Mensagem deste território</h3>'
   +(String(t.savedMessage||"").trim()
     ?'<p style="margin:4px 0">Este território já tem a <b>sua própria mensagem salva</b> ✓ '
       +'É ela que abre na janela de envio — não é uma mensagem genérica. '
@@ -1294,6 +1303,12 @@ function confirmModal(title,body,okLabel,onOk){
   $("#cfok").onclick=function(){closeModal();onOk()};
 }
 function field(label,inner,hint){return '<label class="f">'+esc(label)
+  +(hint?'<small>'+esc(hint)+'</small>':"")+inner+'</label>'}
+/* Campo editável destacado em vermelho: título vermelho forte com
+   "(escreva aqui)" e moldura vermelha ao redor do campo. */
+function fieldRed(label,inner,hint){return '<label class="f redfield">'
+  +'<span class="redlabel">▼ '+esc(label)
+  +' <span class="writehere">(escreva aqui)</span></span>'
   +(hint?'<small>'+esc(hint)+'</small>':"")+inner+'</label>'}
 function txt(id,val,ph,type){return '<input type="'+(type||"text")+'" id="'+id+'" value="'
   +esc(val||"")+'" placeholder="'+esc(ph||"")+'">'}
@@ -1437,9 +1452,9 @@ function territoryForm(t){
         .map(function(o){return '<option value="'+o+'"></option>'}).join("")
       +'</datalist>',
       "Escolha uma opção ou escreva outro tipo. Vai na mensagem do WhatsApp, na variável {tipo}.")
-    +field("Não visitar neste território",area("f-donot",t.doNotVisit,2),
+    +fieldRed("Não visitar neste território",area("f-donot",t.doNotVisit,2),
       "Casas/quadras deste território que pediram para não visitar (ex.: “Não bater na casa nº 800”). Fica salvo só neste território e vai na mensagem e na imagem dele.")
-    +field("Observações fixas deste território",area("f-fixedobs",t.fixedObservations,3),
+    +fieldRed("Observações fixas deste território",area("f-fixedobs",t.fixedObservations,3),
       "Observações que valem sempre para este território. Vão na seção Observações da mensagem e em destaque na imagem.")
     +field("Visitar",area("f-dovisit",t.doVisit,2),"Quem pediu visita.")
     +field("Observações / limites do cartão",area("f-notes",t.notes,3))
@@ -1906,7 +1921,7 @@ function whatsModal(t,a,mode){
       ?"Este território já tem a sua própria mensagem salva ✓ É ela que está no campo abaixo."
       :"Este território ainda não tem mensagem própria. O campo abaixo veio do modelo, já com os dados dele — edite e toque em “Salvar mensagem deste território”.")
     +'</p>'
-    +field("Mensagem deste território (editável)",
+    +fieldRed("Mensagem deste território (editável)",
       '<textarea id="w-body" class="bigmsg" rows="14">'+esc(initialMsg)+'</textarea>',
       "Edite livremente para ESTE território: apague, acrescente observações, deixe do seu jeito. "
       +"A prévia da imagem única se atualiza ao digitar, e a imagem enviada contém exatamente este texto "
@@ -1920,20 +1935,20 @@ function whatsModal(t,a,mode){
     +'“Voltar ao modelo” apaga a mensagem própria salva e recomeça do modelo. '
     +'“Salvar como modelo padrão” grava o texto editado como modelo para os próximos territórios — só grava se você tocar nele.</p>'
     +'<p class="tplstatus" id="w-status" role="status"></p>'
-    +'<section class="terrfields"><h3>Não visitar e observações deste território</h3>'
+    +'<section class="terrfields"><h3 class="redtitle">Não visitar e observações deste território</h3>'
     +'<p>Estes campos são <b>só do território '+esc(t.number)+'</b> (ex.: no 13, a casa nº 800; no 01, a quadra 11). '
     +'Editar aqui e salvar guarda no território, sincroniza e já entra na mensagem e na imagem dele. Campo vazio não aparece.</p>'
-    +field("Não visitar neste território",area("w-donot",t.doNotVisit,2),
+    +fieldRed("Não visitar neste território",area("w-donot",t.doNotVisit,2),
       "Casas/quadras deste território que não pode bater. Escreva do seu jeito.")
-    +field("Observações fixas deste território",area("w-fixedobs",t.fixedObservations,3),
+    +fieldRed("Observações fixas deste território",area("w-fixedobs",t.fixedObservations,3),
       "Observações que valem sempre para este território, em toda designação.")
     +'<button type="button" class="btn primary block" id="w-save-terr-fields">Salvar não-visitar e observações deste território</button>'
     +'<p class="tplstatus" id="w-terr-status" role="status"></p></section>'
-    +'<section class="terrfields"><h3>Observação desta designação</h3>'
+    +'<section class="terrfields"><h3 class="redtitle">Observação desta designação</h3>'
     +'<p>Observação só para <b>esta designação</b>, para o irmão '+esc(p.name)+'. '
     +'Quando preenchida, entra em destaque na seção Observações da imagem, fica salva nesta designação '
     +'e aparece no cartão do território enquanto ele estiver designado.</p>'
-    +field("Observação desta designação (opcional)",area("w-design-obs",a.sendObservation,3),
+    +fieldRed("Observação desta designação (opcional)",area("w-design-obs",a.sendObservation,3),
       "Ex.: começar pela quadra 2; a casa da esquina pediu para voltar no sábado…")
     +'<button type="button" class="btn primary block" id="w-save-design-obs">Salvar observação desta designação</button>'
     +'<p class="tplstatus" id="w-design-status" role="status"></p></section>'
