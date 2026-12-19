@@ -77,7 +77,10 @@ p.dim,.dim{color:var(--dim)}
   border:2px solid var(--border);border-radius:12px;background:var(--surface);
   font-weight:800;cursor:pointer}
 .privchecks label:has(input:checked){border-color:var(--accent);background:var(--surface2)}
-.privchecks input[type=checkbox]{width:28px;height:28px;flex:0 0 auto;accent-color:var(--accent);margin:0}
+.privchecks input[type=checkbox],.privchecks input[type=radio]{width:28px;height:28px;flex:0 0 auto;accent-color:var(--accent);margin:0}
+.btn.returnbtn{min-height:68px;font-size:21px;background:var(--amberbg);
+  border:3px solid var(--amber);color:var(--amber)}
+.returnhint{margin:6px 0 0;text-align:center;color:var(--dim);font-weight:700}
 @media (prefers-color-scheme:dark){.pill.ok{color:var(--accent)}}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:54px;
   padding:12px 20px;border-radius:14px;border:2px solid var(--border);background:var(--surface);
@@ -427,6 +430,9 @@ function terrCard(t){
       +'<br>Devolver até <b>'+fmt(a.dueDate)+'</b>'+(a.kind==="grupo"?" · grupo":"")+'</p>'
     :'<p style="margin:6px 0">Livre para designar.</p>')
   +(t.doNotVisit?'<p class="donot" style="margin:6px 0">Não visitar: '+esc(t.doNotVisit)+'</p>':"")
+  +(a?'<button type="button" class="btn returnbtn block" data-return-terr="'+t.id+'">Devolver território '+esc(t.number)+'</button>'
+      +'<p class="returnhint">O irmão terminou? Toque no botão acima para registrar a devolução.</p>'
+      +'<div style="height:10px"></div>':"")
   +'<button type="button" class="btn primary block" data-open-terr="'+t.id+'">Abrir território '+esc(t.number)+'</button>'
   +'<div class="btnrow" style="margin-bottom:0"><button type="button" class="btn block" data-copy-terr="'+t.id+'">Copiar link deste território</button></div>'
   +'</div></article>'}
@@ -435,7 +441,12 @@ function wireTerrCards(root){
     b.onclick=function(){openTerritory(b.getAttribute("data-open-terr"))}});
   Array.prototype.forEach.call(root.querySelectorAll("[data-copy-terr]"),function(b){
     b.onclick=function(){var t=terrById(b.getAttribute("data-copy-terr"));
-      if(t)copyTerritoryLink(t)}})}
+      if(t)copyTerritoryLink(t)}});
+  Array.prototype.forEach.call(root.querySelectorAll("[data-return-terr]"),function(b){
+    b.onclick=function(){var t=terrById(b.getAttribute("data-return-terr"));
+      var a=t?openAssign(t.id):null;
+      if(t&&a)returnForm(t,a);
+      else{render();showError("Este território não está mais designado.")}}})}
 function openTerritory(id){
   selTerr=id;selPub=selCamp=null;render();window.scrollTo(0,0);
   var t=terrById(id);
@@ -482,6 +493,11 @@ function viewPainel(v){
     +venc.map(terrCard).join("")+'</div>'}
   if(soon.length){html+='<h3 class="sec">Vencem em breve</h3><div class="grid">'
     +soon.map(terrCard).join("")+'</div>'}
+  var outrosUso=uso.filter(function(t){
+    return statusOf(t)!=="vencido"&&statusOf(t)!=="avencer"});
+  if(outrosUso.length){html+='<h3 class="sec">Territórios designados — em uso</h3>'
+    +'<p class="dim">Quando o irmão terminar, toque no botão grande <b>“Devolver território”</b> no próprio cartão — não precisa abrir o território.</p>'
+    +'<div class="grid">'+outrosUso.map(terrCard).join("")+'</div>'}
   var camps=state.campaigns.filter(function(c){return !c.end||c.end>=td});
   if(camps.length){html+='<h3 class="sec">Campanhas especiais</h3>'+camps.map(campSummary).join("")}
   html+='<h3 class="sec">Territórios disponíveis</h3>'
@@ -518,6 +534,7 @@ function viewTerritories(v){
     var a=openAssign(t.id),p=a?pubById(a.publisherId):null;
     return (t.number+" "+t.name+" "+t.locality+" "+(a?pubNameOf(a):"")).toLowerCase().indexOf(q)>=0});
   v.innerHTML='<h2 class="sec">Territórios ('+ts.length+')</h2>'
+  +'<p class="dim">Para <b>devolver</b> um território que está com um irmão, toque no botão grande <b>“Devolver território”</b> no cartão dele (filtro “Em uso” mostra só os designados).</p>'
   +'<input type="search" class="search" id="tsearch" placeholder="Buscar por número, localidade ou irmão…" value="'+esc(terrSearch)+'" aria-label="Buscar território">'
   +'<div class="chips">'+chips.map(function(c){
       return '<button type="button" data-filter="'+c[0]+'" class="'+(terrFilter===c[0]?"on":"")+'">'
@@ -568,9 +585,11 @@ function viewTerritory(v,t){
     +(camp?'<dt>Campanha</dt><dd>'+esc(camp.name)+'</dd>':"")
     +(a.notes?'<dt>Obs.</dt><dd>'+esc(a.notes)+'</dd>':"")+'</dl>'
     +'<p class="dim">Território bloqueado enquanto estiver em uso — só pode ser designado de novo depois da devolução.</p>'
-    +'<p style="margin:10px 0"><b>A imagem do cartão sempre vai junto com a mensagem</b> — com o link direto deste território dentro da mensagem. Nunca só a mensagem, nunca só o link.</p>'
+    +'<button type="button" class="btn returnbtn block" id="returnbtn">Devolver território '+esc(t.number)+' — registrar devolução</button>'
+    +'<p class="returnhint">O irmão terminou de trabalhar o território? Toque no botão acima.</p>'
+    +'<p style="margin:16px 0 10px"><b>A imagem do cartão sempre vai junto com a mensagem</b> — com o link direto deste território dentro da mensagem. Nunca só a mensagem, nunca só o link.</p>'
     +'<button type="button" class="btn whats block copylink" id="waimg">Enviar pelo WhatsApp (imagem + mensagem)</button>'
-    +'<div class="btnrow"><button type="button" class="btn primary" id="returnbtn">Registrar devolução</button></div></section>';
+    +'</section>';
   }else{
     html+='<section class="card"><h3 style="margin:0 0 6px">Território livre</h3>'
     +'<p>Última vez concluído: <b>'+fmt(lastCompleted(t.id))+'</b></p>'
@@ -586,7 +605,8 @@ function viewTerritory(v,t){
       +'<br>Designado em '+fmt(x.assignedDate)+' · prazo '+fmt(x.dueDate)
       +(x.returnedDate?'<br>Devolvido em <b>'+fmt(x.returnedDate)+'</b> — '
         +(x.returnKind==="completo"?"completo":"parcial")
-        :'<br><b>Em uso</b>')+'</li>'}).join("")+'</ul>'
+        :'<br><b>Em uso</b>')
+      +(x.notes?'<br><span class="dim">'+esc(x.notes)+'</span>':"")+'</li>'}).join("")+'</ul>'
     :'<p class="dim">Nenhuma designação registrada ainda.</p>')
   +'</section>';
   v.innerHTML=html;wireBack();
@@ -675,33 +695,60 @@ function assignForm(t){
       +". Agora toque em “Enviar pelo WhatsApp (imagem + mensagem)”.")};
 }
 function returnForm(t,a){
-  var p=pubById(a.publisherId),td=todayStr(),months=state.settings.defaultMonths||4;
+  var td=todayStr(),months=state.settings.defaultMonths||4;
+  var nome=pubNameOf(a);
+  function choice(name,value,label,checked){
+    return '<label><input type="radio" name="'+name+'" value="'+value+'"'
+      +' aria-label="'+esc(label)+'"'
+      +(checked?" checked":"")+'>'+esc(label)+'</label>'}
   openModal("Devolver território "+t.number,
-    '<p>Estava com <b>'+esc(pubNameOf(a))+'</b> desde '+fmt(a.assignedDate)
-    +', prazo '+fmt(a.dueDate)+'.</p>'
+    '<div id="f-err"></div>'
+    +'<p style="font-size:19px">Este território está com <b>'+esc(nome)+'</b> desde '
+    +fmt(a.assignedDate)+', com prazo até <b>'+fmt(a.dueDate)+'</b>.</p>'
+    +'<p style="font-size:19px">Responda abaixo e toque em <b>Confirmar devolução</b> — '
+    +'o S-13 é atualizado na hora.</p>'
     +field("Data da devolução",txt("f-rdate",td,"","date"))
-    +field("Como foi trabalhado?",
-      '<select id="f-rkind"><option value="completo">Completo — território todo coberto</option>'
-      +'<option value="parcial">Parcial — só uma parte</option></select>',
-      "Completo entra como “última data concluída” no S-13.")
-    +field("E agora?",
-      '<select id="f-rdest"><option value="arquivo">Volta para o arquivo (fica livre)</option>'
-      +'<option value="fica">Fica com o publicador para nova cobertura</option></select>',
-      "Se ficar, abre uma nova designação para o mesmo irmão a partir da data da devolução.")
-    +'<button type="button" class="btn primary block" id="f-save">Registrar devolução no S-13</button>');
+    +'<div class="privfield"><span class="privtitle">1. Como o irmão terminou?</span>'
+    +'<small>“Completo” entra como última data concluída no S-13.</small>'
+    +'<div class="privchecks">'
+    +choice("f-rkind","completo","Completo — trabalhou o território todo",true)
+    +choice("f-rkind","parcial","Parcial — trabalhou só uma parte",false)
+    +'</div></div>'
+    +'<div class="privfield"><span class="privtitle">2. E agora, para onde vai o território?</span>'
+    +'<small>Escolha uma das duas opções.</small>'
+    +'<div class="privchecks">'
+    +choice("f-rdest","arquivo","Volta para o arquivo — fica livre (disponível)",true)
+    +choice("f-rdest","fica","Fica com "+nome+" para nova cobertura",false)
+    +'</div></div>'
+    +field("Observação (opcional)",area("f-rnotes","",2),
+      "Ex.: quadra que faltou, endereço novo para não visitar…")
+    +'<button type="button" class="btn returnbtn block" id="f-save">Confirmar devolução</button>');
+  function picked(name){
+    var el=document.querySelector('input[name="'+name+'"]:checked');
+    return el?el.value:""}
   $("#f-save").onclick=function(){
     var rdate=val("f-rdate")||td;
-    a.returnedDate=rdate;a.returnKind=val("f-rkind");
+    if(rdate<a.assignedDate){
+      $("#f-err").innerHTML='<div class="errorbox" role="alert">A data da devolução '
+        +'não pode ser antes da data da designação ('+fmt(a.assignedDate)+'). '
+        +'Confira a data e tente de novo.</div>';
+      return}
+    var obs=val("f-rnotes");
+    a.returnedDate=rdate;a.returnKind=picked("f-rkind")||"completo";
+    if(obs)a.notes=(a.notes?a.notes+" · ":"")+"Devolução: "+obs;
     if(a.returnKind==="completo"&&a.campaignId){var c=campById(a.campaignId);
       if(c){c.covered=c.covered||{};c.covered[t.id]=rdate}}
-    var fica=val("f-rdest")==="fica";
+    var fica=picked("f-rdest")==="fica";
     if(fica){state.assignments.push({id:uid(),territoryId:t.id,publisherId:a.publisherId,
-      publisherName:pubNameOf(a),
+      publisherName:nome,
       kind:a.kind,assignedDate:rdate,dueDate:addMonths(rdate,months),returnedDate:null,
       returnKind:null,campaignId:a.campaignId,notes:"Nova cobertura"})}
     save();closeModal();render();
-    showNotice("Devolução do território "+t.number+" registrada"
-      +(fica?" e nova cobertura aberta para "+pubNameOf(a)+".":". Território livre."))};
+    showNotice("Território "+t.number+" devolvido por "+nome+" em "+fmt(rdate)
+      +" ("+(a.returnKind==="completo"?"completo":"parcial")+"), registrado no S-13. "
+      +(fica?"Ele continua com "+nome+" para nova cobertura, até "
+          +fmt(addMonths(rdate,months))+"."
+        :"Agora ele está disponível para designar de novo."))};
 }
 function territoryForm(t){
   var isNew=!t;t=t||{number:"",name:"",locality:"",type:"residencial",notes:"",doNotVisit:"",doVisit:""};
