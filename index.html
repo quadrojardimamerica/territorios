@@ -127,12 +127,41 @@ textarea{min-height:110px;resize:vertical}
 .s12 .maphint{color:#444;font-size:15px;margin:6px 0 0;text-align:center}
 .s12 .foot{border-top:2px solid #111;margin-top:12px;padding-top:10px;font-size:17px}
 .donot{color:var(--red);font-weight:800}
-table.s13{border-collapse:collapse;width:100%;background:#fff;color:#111;font-size:15px}
-table.s13 th,table.s13 td{border:1px solid #666;padding:6px 8px;text-align:left;vertical-align:top}
-table.s13 th{background:#eee}
+/* ===== S-13 idêntica ao formulário oficial S-13-T 01/22 =====
+   Folha A4 retrato, tabela de ~186mm. Os tamanhos internos usam cqw
+   (1cqw = 1% da largura da folha), então a folha encolhe inteira no
+   celular sem rolagem lateral e imprime em 186mm exatos. */
+.s13wrap{container-type:inline-size;width:100%;max-width:186mm;margin:0 auto}
+.s13page{background:#fff;color:#000;font-family:Arial,Helvetica,sans-serif;
+  border:1px solid #bbb;padding:3cqw 0 2.4cqw;margin:0 0 18px}
+.s13page:last-child{margin-bottom:0}
+.s13title{text-align:center;font-weight:700;text-transform:uppercase;
+  font-size:2.66cqw;line-height:1.2;margin:0 0 2.6cqw;letter-spacing:.01em}
+.s13year{font-size:1.9cqw;margin:0 0 1.6cqw}
+.s13year b{font-weight:700}
+.s13year .yr{display:inline-block;min-width:10.75cqw;text-align:center;
+  border-bottom:.28cqw solid #000;padding:0 .8cqw .15cqw;margin-left:.6cqw}
+table.s13{border-collapse:collapse;width:100%;table-layout:fixed;
+  background:#fff;color:#000;border:.45cqw solid #000}
+table.s13 col.c-terr{width:6.83%}
+table.s13 col.c-last{width:12.15%}
+table.s13 col.c-date{width:10.13%}
+table.s13 th,table.s13 td{border:.14cqw solid #000;padding:.35cqw .7cqw;
+  vertical-align:middle;overflow-wrap:break-word}
+table.s13 thead th{background:#D9D9D9;text-align:center;font-weight:700;
+  font-size:1.5cqw;line-height:1.25}
+table.s13 thead tr:first-child th{height:3.4cqw}
+table.s13 thead tr:last-child th{height:4.6cqw;border-bottom:.45cqw solid #000}
+table.s13 td{font-size:1.72cqw;line-height:1.2}
+table.s13 tbody tr{height:2.98cqw}
+table.s13 td.terrno,table.s13 td.lastdone,table.s13 td.dt{text-align:center}
+table.s13 td.terrno{font-size:1.9cqw}
+table.s13 td.name{text-align:left;font-size:1.78cqw}
+table.s13 .blk{border-left:.4cqw solid #000}
+table.s13 tbody tr.sub2 td,table.s13 td.terrno,table.s13 td.lastdone{
+  border-bottom:.3cqw solid #000}
+.s13foot{font-size:1.45cqw;line-height:1.35;margin:1.4cqw 0 0;text-align:left}
 .tablewrap{overflow-x:auto;border-radius:12px;border:1px solid var(--border)}
-@media (max-width:640px){.tablewrap{overflow-x:visible}table.s13{font-size:14px}
-  table.s13 th,table.s13 td{padding:5px}}
 #printarea{display:none}
 #printarea.show{display:block;position:fixed;inset:0;overflow:auto;z-index:80;
   background:#fff;color:#000;padding:18px 14px calc(28px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
@@ -149,9 +178,11 @@ table.s13 th{background:#eee}
   #printarea{display:block!important;position:static;overflow:visible;padding:0;
     color:#000;font-family:Georgia,"Times New Roman",serif}
   #printarea .tablewrap{overflow:visible;border:0}
-  #printarea table.s13{font-size:10.5px}
-  #printarea table.s13 th,#printarea table.s13 td{padding:4px}
-  @page{margin:12mm}
+  /* S-13 oficial: A4 retrato, margens laterais de 12mm, tabela de 186mm */
+  #printarea .s13wrap{width:186mm;margin:0 auto}
+  #printarea .s13page{border:0;padding:0;margin:0;page-break-after:always;break-after:page}
+  #printarea .s13page:last-child{page-break-after:auto;break-after:auto}
+  @page{size:A4 portrait;margin:12mm}
 }
 .hist{margin:0;padding:0;list-style:none}
 .hist li{padding:12px 0;border-bottom:1px solid var(--border)}
@@ -1178,6 +1209,20 @@ function composeCardImage(t,a){
 }
 /* ===== relatórios: S-13, S-12, Excel ===== */
 var reportYear=null;
+/* S-13 igualzinha ao formulário oficial S-13-T 01/22 (JW Hub):
+   título, Ano de Serviço, tabela com 4 blocos "Designado para",
+   20 territórios por folha e rodapé oficial. Sem colunas extras.
+   O ano de serviço começa em setembro e leva o nome do ano em que
+   termina (set/2026 a ago/2027 = Ano de Serviço 2027). */
+function s13LastCompleted(tid,yearStart){
+  var start=yearStart+"-09-01";
+  var before=state.assignments.filter(function(a){
+    return a.territoryId===tid&&a.returnedDate&&a.returnKind==="completo"
+      &&a.returnedDate<start})
+    .sort(function(a,b){return a.returnedDate<b.returnedDate?1:-1});
+  if(before.length)return before[0].returnedDate;
+  return lastCompleted(tid);
+}
 function s13Rows(yearStart){
   var start=yearStart+"-09-01",end=(yearStart+1)+"-08-31";
   return sortedTerr().map(function(t){
@@ -1186,21 +1231,86 @@ function s13Rows(yearStart){
       .sort(function(a,b){return a.assignedDate<b.assignedDate?-1:1})
       .map(function(a){return {name:pubNameOf(a),
           assigned:a.assignedDate,returned:a.returnedDate}});
-    return {number:t.number,name:t.name,lastCompleted:lastCompleted(t.id),slots:slots}});
+    return {number:t.number,lastCompleted:s13LastCompleted(t.id,yearStart),slots:slots}});
 }
-function s13TableHtml(yearStart){
-  var rows=s13Rows(yearStart);
-  var maxSlots=Math.max(4,Math.max.apply(null,rows.map(function(r){return r.slots.length}).concat([0])));
-  var head='<tr><th>N.º do território</th><th>Última data concluída</th>';
-  for(var i=0;i<maxSlots;i++)head+='<th>Designado a</th><th>Data designado</th><th>Data devolvido</th>';
+function fmtBlank(iso){return iso?fmt(iso):""}
+function s13PageHtml(rows,yearStart,slotStart){
+  var padded=rows.slice();
+  while(padded.length<20)padded.push({number:"",lastCompleted:null,slots:[]});
+  var head='<tr><th rowspan="2">Terr. n.º</th>'
+    +'<th rowspan="2">Última data concluída*</th>';
+  for(var i=0;i<4;i++)head+='<th colspan="2" class="blk">Designado para</th>';
+  head+='</tr><tr>';
+  for(var j=0;j<4;j++)head+='<th class="blk">Data da designação</th><th>Data da conclusão</th>';
   head+='</tr>';
-  var body=rows.map(function(r){
-    var cells='<td><b>'+esc(r.number)+'</b></td><td>'+fmt(r.lastCompleted)+'</td>';
-    for(var i=0;i<maxSlots;i++){var s=r.slots[i];
-      cells+=s?'<td>'+esc(s.name)+'</td><td>'+fmt(s.assigned)+'</td><td>'+fmt(s.returned)+'</td>'
-              :'<td></td><td></td><td></td>'}
-    return '<tr>'+cells+'</tr>'}).join("");
-  return '<div class="tablewrap"><table class="s13"><thead>'+head+'</thead><tbody>'+body+'</tbody></table></div>';
+  var body=padded.map(function(r){
+    var names='<td class="terrno" rowspan="2">'+esc(r.number)+'</td>'
+      +'<td class="lastdone" rowspan="2">'+fmtBlank(r.lastCompleted)+'</td>';
+    var dates="";
+    for(var k=0;k<4;k++){var s=r.slots[slotStart+k];
+      names+='<td class="name blk" colspan="2">'+(s?esc(s.name):"")+'</td>';
+      dates+='<td class="dt blk">'+(s?fmtBlank(s.assigned):"")+'</td>'
+            +'<td class="dt">'+(s?fmtBlank(s.returned):"")+'</td>'}
+    return '<tr>'+names+'</tr><tr class="sub2">'+dates+'</tr>'}).join("");
+  return '<section class="s13page" aria-label="Folha S-13">'
+    +'<p class="s13title">REGISTRO DE DESIGNAÇÃO DE TERRITÓRIO</p>'
+    +'<p class="s13year"><b>Ano de Serviço:</b>'
+    +'<span class="yr">'+(yearStart+1)+'</span></p>'
+    +'<table class="s13"><colgroup><col class="c-terr"><col class="c-last">'
+    +'<col class="c-date"><col class="c-date"><col class="c-date"><col class="c-date">'
+    +'<col class="c-date"><col class="c-date"><col class="c-date"><col class="c-date">'
+    +'</colgroup><thead>'+head+'</thead><tbody>'+body+'</tbody></table>'
+    +'<p class="s13foot">*Ao iniciar uma nova folha, use esta coluna para registrar a data em que cada território foi concluído pela última vez.<br>S-13-T 01/22</p>'
+    +'</section>';
+}
+/* 20 territórios por folha; mais de 4 designações no ano continuam
+   em nova folha com o mesmo modelo (blocos 5 a 8, e assim por diante). */
+function s13SheetsHtml(yearStart){
+  var rows=s13Rows(yearStart);
+  var maxSlots=Math.max.apply(null,rows.map(function(r){return r.slots.length}).concat([0]));
+  var slotPages=Math.max(1,Math.ceil(maxSlots/4));
+  var chunks=[];
+  for(var c=0;c<rows.length;c+=20)chunks.push(rows.slice(c,c+20));
+  if(!chunks.length)chunks=[[]];
+  var pages=[];
+  for(var sp=0;sp<slotPages;sp++)
+    for(var ci=0;ci<chunks.length;ci++)
+      pages.push(s13PageHtml(chunks[ci],yearStart,sp*4));
+  return '<div class="s13wrap">'+pages.join("")+'</div>';
+}
+function s13TableHtml(yearStart){return s13SheetsHtml(yearStart)}
+/* Excel (CSV) com as mesmas colunas do modelo oficial: 10 colunas,
+   cabeçalho em 2 linhas e 2 linhas por território (nome / datas). */
+function s13Csv(yearStart){
+  var rows=s13Rows(yearStart);
+  var maxSlots=Math.max.apply(null,rows.map(function(r){return r.slots.length}).concat([0]));
+  var slotPages=Math.max(1,Math.ceil(maxSlots/4));
+  var chunks=[];
+  for(var c=0;c<rows.length;c+=20)chunks.push(rows.slice(c,c+20));
+  if(!chunks.length)chunks=[[]];
+  var lines=[];
+  for(var sp=0;sp<slotPages;sp++)for(var ci=0;ci<chunks.length;ci++){
+    if(lines.length)lines.push("");
+    lines.push([csvCell("REGISTRO DE DESIGNAÇÃO DE TERRITÓRIO")].join(";"));
+    lines.push([csvCell("Ano de Serviço:"),csvCell(String(yearStart+1))].join(";"));
+    var h1=["Terr. n.º","Última data concluída*"],h2=["",""];
+    for(var i=0;i<4;i++){h1.push("Designado para","");
+      h2.push("Data da designação","Data da conclusão")}
+    lines.push(h1.map(csvCell).join(";"));
+    lines.push(h2.map(csvCell).join(";"));
+    var padded=chunks[ci].slice();
+    while(padded.length<20)padded.push({number:"",lastCompleted:null,slots:[]});
+    padded.forEach(function(r){
+      var names=[r.number,fmtBlank(r.lastCompleted)],dates=["",""];
+      for(var k=0;k<4;k++){var s=r.slots[sp*4+k];
+        names.push(s?s.name:"","");
+        dates.push(s?fmtBlank(s.assigned):"",s?fmtBlank(s.returned):"")}
+      lines.push(names.map(csvCell).join(";"));
+      lines.push(dates.map(csvCell).join(";"))});
+    lines.push([csvCell("*Ao iniciar uma nova folha, use esta coluna para registrar a data em que cada território foi concluído pela última vez.")].join(";"));
+    lines.push([csvCell("S-13-T 01/22")].join(";"));
+  }
+  return lines.join("\r\n");
 }
 function csvCell(s){return '"'+String(s==null?"":s).replace(/"/g,'""')+'"'}
 function viewReports(v){
@@ -1208,9 +1318,10 @@ function viewReports(v){
   var years=[];for(var y=serviceYear(todayStr())-2;y<=serviceYear(todayStr())+1;y++)years.push(y);
   v.innerHTML='<h2 class="sec">Relatórios</h2>'
   +'<section class="card"><h3 style="margin:0 0 6px;font-size:23px">Registro de Designação de Território (S-13)</h3>'
-  +'<p class="dim">Preenchido sozinho a partir das designações e devoluções registradas no aplicativo.</p>'
-  +field("Ano de serviço",'<select id="r-year">'+years.map(function(y){
-      return '<option value="'+y+'"'+(y===reportYear?" selected":"")+'>'+y+"/"+(y+1)+'</option>'}).join("")+'</select>')
+  +'<p class="dim">Modelo oficial S-13-T 01/22, preenchido sozinho a partir das designações e devoluções registradas no aplicativo.</p>'
+  +field("Ano de Serviço",'<select id="r-year">'+years.map(function(y){
+      return '<option value="'+y+'"'+(y===reportYear?" selected":"")+'>'+(y+1)
+        +" (set/"+y+" a ago/"+(y+1)+")</option>"}).join("")+'</select>')
   +s13TableHtml(reportYear)
   +'<div class="btnrow"><button type="button" class="btn primary" id="r-print">Abrir S-13 para imprimir / PDF</button>'
   +'<button type="button" class="btn" id="r-csv">Baixar S-13 em Excel (CSV)</button>'
@@ -1219,23 +1330,11 @@ function viewReports(v){
   +'<p class="dim">Abra um território e toque em “Abrir cartão S-12 para imprimir / PDF” — sai a moldura com o mapa, a localidade, o número e os “não visitar”.</p>'
   +'<div class="btnrow"><button type="button" class="btn" id="r-goterr">Ir para os territórios</button></div></section>';
   $("#r-year").onchange=function(e){reportYear=parseInt(e.target.value,10);viewReports(v)};
-  $("#r-print").onclick=function(){
-    printHtml("Registro de Designação de Território (S-13)",
-      state.settings.congregation+" — Ano de serviço "+reportYear+"/"+(reportYear+1),
-      s13TableHtml(reportYear))};
+  $("#r-print").onclick=function(){printS13(reportYear)};
   $("#r-csv").onclick=function(){
-    var rows=s13Rows(reportYear);
-    var maxSlots=Math.max(4,Math.max.apply(null,rows.map(function(r){return r.slots.length}).concat([0])));
-    var head=["Nº do território","Nome","Última data concluída"];
-    for(var i=0;i<maxSlots;i++)head.push("Designado a","Data designado","Data devolvido");
-    var lines=[head.map(csvCell).join(";")];
-    rows.forEach(function(r){var cells=[r.number,r.name,fmt(r.lastCompleted)];
-      for(var i=0;i<maxSlots;i++){var s=r.slots[i];
-        cells.push(s?s.name:"",s?fmt(s.assigned):"",s?fmt(s.returned):"")}
-      lines.push(cells.map(csvCell).join(";"))});
-    download("S-13-"+reportYear+"-"+(reportYear+1)+".csv","\ufeff"+lines.join("\r\n"),
+    download("S-13-"+(reportYear+1)+".csv","\ufeff"+s13Csv(reportYear),
       "text/csv;charset=utf-8");
-    showNotice("S-13 em Excel (CSV) baixado.")};
+    showNotice("S-13 em Excel (CSV) baixado, nas colunas do modelo oficial.")};
   $("#r-terrcsv").onclick=function(){
     var head=["Nº","Nome","Localidade","Situação","Designado a","Data designado","Prazo",
       "Última vez concluído","Não visitar","Visitar","Observações"];
@@ -1257,6 +1356,17 @@ function printHtml(title,sub,inner){
   +'<p><b>Folha pronta para imprimir.</b> Para imprimir ou salvar em PDF, use o menu do seu celular ou navegador e toque em <b>Imprimir</b> (ou <b>Salvar como PDF</b>) — sai só esta folha, sem os botões do aplicativo.</p>'
   +'<button type="button" class="btn primary block copylink" id="printback">← Voltar ao aplicativo</button></div>'
   +'<div class="printsheet"><h1>'+esc(title)+'</h1><h2>'+esc(sub)+'</h2>'+inner+'</div>';
+  pa.classList.add("show");pa.scrollTop=0;
+  $("#printback").onclick=function(){pa.classList.remove("show");pa.innerHTML=""};
+}
+/* Prévia da S-13: só a folha oficial, sem título extra do aplicativo —
+   imprime/salva em PDF em A4 retrato igual ao modelo S-13-T 01/22. */
+function printS13(yearStart){
+  var pa=$("#printarea");
+  pa.innerHTML='<div class="printbar">'
+  +'<p><b>Folha S-13 pronta, no modelo oficial.</b> Para imprimir ou salvar em PDF, use o menu do seu celular ou navegador e toque em <b>Imprimir</b> (ou <b>Salvar como PDF</b>) — sai só a folha, em A4 retrato, sem os botões do aplicativo.</p>'
+  +'<button type="button" class="btn primary block copylink" id="printback">← Voltar ao aplicativo</button></div>'
+  +'<div class="printsheet">'+s13SheetsHtml(yearStart)+'</div>';
   pa.classList.add("show");pa.scrollTop=0;
   $("#printback").onclick=function(){pa.classList.remove("show");pa.innerHTML=""};
 }
