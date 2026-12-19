@@ -217,6 +217,18 @@ footer{color:var(--dim);text-align:center;padding:26px 10px 8px;font-size:16px}
 .tplstatus.ok{color:var(--accent2)} .tplstatus.warn{color:var(--amber)} .tplstatus.err{color:var(--red)}
 @media (prefers-color-scheme:dark){.tplstatus.ok{color:var(--accent)}}
 .varlist{margin:8px 0;padding-left:22px}.varlist li{margin:4px 0}
+/* Envio em 2 passos: no Android o WhatsApp descarta o texto quando
+   ele vai junto com a imagem no compartilhamento — por isso o fluxo
+   principal manda primeiro a mensagem e depois a imagem. */
+.sendsteps{background:var(--surface2);border:2px solid var(--accent);
+  border-radius:16px;padding:16px;margin:14px 0}
+.sendsteps h3{margin:0 0 6px;font-size:22px}
+.sendsteps p{margin:6px 0;font-size:19px}
+.sendsteps .btn{min-height:68px;font-size:21px;margin:10px 0 0}
+.stepstatus{font-size:19px;font-weight:800;margin:12px 0 0;min-height:28px}
+.stepstatus.ok{color:var(--accent2)} .stepstatus.warn{color:var(--amber)}
+.stepstatus.err{color:var(--red)}
+@media (prefers-color-scheme:dark){.stepstatus.ok{color:var(--accent)}}
 </style>
 </head>
 <body>
@@ -813,8 +825,8 @@ function viewTerritory(v,t){
     +'<p class="dim">Território bloqueado enquanto estiver em uso — só pode ser designado de novo depois da devolução.</p>'
     +'<button type="button" class="btn returnbtn block" id="returnbtn">Devolver território '+esc(t.number)+' — registrar devolução</button>'
     +'<p class="returnhint">O irmão terminou de trabalhar o território? Toque no botão acima.</p>'
-    +'<p style="margin:16px 0 10px"><b>A imagem do cartão sempre vai junto com a mensagem</b> — e a mensagem vai <b>sem link</b>, só com o texto do modelo (Mensagem carinhosa ou Mensagem curta) do jeito que você editar. Nunca só a mensagem, nunca só a imagem.</p>'
-    +'<button type="button" class="btn whats block copylink" id="waimg">Enviar pelo WhatsApp (imagem + mensagem)</button>'
+    +'<p style="margin:16px 0 10px"><b>A imagem do cartão e a mensagem vão para o irmão na mesma conversa</b> — primeiro a mensagem, depois a imagem, porque o WhatsApp descarta o texto quando os dois vão juntos. A mensagem vai <b>sem link</b>, só com o texto do modelo (Mensagem carinhosa ou Mensagem curta) do jeito que você editar.</p>'
+    +'<button type="button" class="btn whats block copylink" id="waimg">Enviar pelo WhatsApp (mensagem + imagem, em 2 passos)</button>'
     +'</section>';
   }else{
     html+='<section class="card"><h3 style="margin:0 0 6px">Território livre</h3>'
@@ -921,7 +933,7 @@ function assignForm(t){
     state.assignments.push(a);save();closeModal();selTerr=t.id;render();
     var p=pubById(a.publisherId);
     showNotice("Território "+t.number+" designado para "+(p?p.name:"")+" até "+fmt(a.dueDate)
-      +". Agora toque em “Enviar pelo WhatsApp (imagem + mensagem)”"
+      +". Agora toque em “Enviar pelo WhatsApp (mensagem + imagem, em 2 passos)”"
       +(infoAntes&&ultimaObservacaoTexto(infoAntes)
         ?" — a observação da última cobertura vai incluída na mensagem e na imagem."
         :"."))};
@@ -1390,9 +1402,21 @@ function whatsModal(t,a,mode){
     +'<div class="msgpreview" id="w-preview">'+esc(messageFromTemplate(first.body,t,p,a))+'</div>'
     +field("WhatsApp do irmão (com DDD)",txt("w-phone",p.phone,"Ex.: 19 99999-9999","tel"),
       "Se ficar vazio, o WhatsApp abre para você escolher o contato.")
-    +'<button type="button" class="btn whats block copylink" id="w-send">Enviar pelo WhatsApp (imagem + mensagem)</button>'
-    +'<p class="dim">A imagem do cartão e a mensagem da prévia vão <b>juntas, num envio só</b>: escolha o WhatsApp e o irmão na tela de compartilhamento do celular. A mensagem também fica <b>copiada neste aparelho</b>: se o WhatsApp mostrar só a imagem, toque e segure na conversa e escolha <b>Colar</b> — a mensagem entra inteirinha. Se o aparelho não juntar imagem e mensagem, a imagem é baixada e o aplicativo avisa em letras grandes para anexar antes de enviar.</p>'
-    +'<div class="btnrow"><button type="button" class="btn" id="w-dlimg">Baixar só a imagem do cartão</button></div>');
+    +'<section class="sendsteps"><h3>Enviar pelo WhatsApp — em 2 passos</h3>'
+    +'<p><b>Primeiro envie a mensagem, depois a imagem, na mesma conversa.</b> '
+    +'É assim porque, no celular, o WhatsApp costuma mostrar só a imagem e '
+    +'descartar o texto quando os dois vão juntos num envio só.</p>'
+    +'<button type="button" class="btn whats block" id="w-send-text">1) Enviar a mensagem (texto)</button>'
+    +'<p>O WhatsApp abre com o texto da prévia já escrito — é só tocar em enviar lá. '
+    +'Depois volte para esta tela.</p>'
+    +'<button type="button" class="btn primary block" id="w-send-img">2) Enviar a imagem do cartão</button>'
+    +'<p>Escolha o WhatsApp e o <b>mesmo irmão</b>, na mesma conversa da mensagem.</p>'
+    +'<p class="stepstatus" id="w-step-status" role="status"></p></section>'
+    +'<div class="btnrow"><button type="button" class="btn" id="w-send-both">Ou tentar imagem + mensagem juntos (num envio só)</button>'
+    +'<button type="button" class="btn" id="w-dlimg">Baixar só a imagem do cartão</button></div>'
+    +'<p class="dim">Ao tocar em enviar, o modelo editado é <b>salvo automaticamente</b> '
+    +'e o texto vai exatamente como está na prévia. A mensagem também fica <b>copiada neste aparelho</b>: '
+    +'se o WhatsApp mostrar só a imagem, toque e segure na conversa e escolha <b>Colar</b>.</p>');
   var bodyEl=$("#w-body"),prevEl=$("#w-preview"),statusEl=$("#w-status"),selEl=$("#w-tpl");
   function currentTpl(){return state.templates.find(function(x){return x.id===selEl.value})||state.templates[0]}
   function currentMsg(){return messageFromTemplate(bodyEl.value,t,p,a)}
@@ -1412,58 +1436,94 @@ function whatsModal(t,a,mode){
     copyText(currentMsg(),
       function(){setStatus("Mensagem copiada ✓ É só colar onde quiser — sem link, do jeitinho da prévia.","ok")},
       function(){setStatus("Não consegui copiar sozinho. Segure o dedo sobre a prévia e toque em Copiar.","err")})};
-  $("#w-dlimg").onclick=function(){
-    composeCardImage(t,a).then(function(blob){
-      download("territorio-"+t.number+".png",blob);
-      setStatus("Imagem do cartão do território "+t.number+" baixada.","ok")})
-    .catch(function(){setStatus("Não consegui gerar a imagem do cartão.","err")})};
-  $("#w-send").onclick=function(){
-    if(!bodyEl.value.trim()){setStatus("Escreva o texto do modelo antes de enviar.","err");bodyEl.focus();return}
+  var stepEl=$("#w-step-status");
+  function setStep(txt,cls){stepEl.textContent=txt;
+    stepEl.className="stepstatus "+(cls||"")}
+  /* A imagem do cartão já fica gerada ao abrir a janela: assim o
+     toque no passo 2 compartilha na hora, sem perder o gesto. */
+  var cardBlob=null;
+  var cardPromise=composeCardImage(t,a).then(function(blob){
+    cardBlob=blob;return blob}).catch(function(){return null});
+  function withCardBlob(fn,onErr){
+    if(cardBlob){fn(cardBlob);return}
+    cardPromise.then(function(blob){
+      if(blob){fn(blob);return}
+      composeCardImage(t,a).then(function(b2){cardBlob=b2;fn(b2)})
+        .catch(onErr)})}
+  /* Prepara o envio com o texto ATUAL do campo editável — mesmo sem
+     tocar em “Salvar este modelo”: a edição é salva automaticamente
+     aqui, e a prévia e o texto enviado são o mesmo texto. */
+  function prepareSend(){
+    if(!bodyEl.value.trim()){
+      setStatus("Escreva o texto do modelo antes de enviar.","err");
+      setStep("Escreva o texto do modelo antes de enviar.","err");
+      bodyEl.focus();return null}
     var phone=val("w-phone");
     if(p.id&&phone&&phone!==p.phone)p.phone=phone;
-    /* Salva o modelo editado ANTES de enviar: a prévia e o texto enviado
-       são o mesmo texto, palavra por palavra, sem link acrescentado. */
     var tpl=saveTemplate(selEl.value,currentTpl().name,bodyEl.value);
     bodyEl.value=tpl.body;refresh();
-    var msg=currentMsg();
-    /* Reserva: a mensagem fica copiada. Alguns WhatsApp mostram só a
-       imagem no compartilhamento e descartam o texto — aí é só colar. */
-    copyText(msg,null,null,true);
-    var btn=$("#w-send");btn.disabled=true;btn.textContent="Gerando a imagem…";
-    composeCardImage(t,a).then(function(blob){
+    return {phone:phone,msg:currentMsg()}}
+  /* Reserva: a mensagem fica copiada neste aparelho. Se o WhatsApp
+     mostrar só a imagem e descartar o texto, é só colar na conversa. */
+  function copyReserve(msg,okText,errText){
+    copyText(msg,
+      function(){setStep(okText,"ok")},
+      function(){if(errText)setStep(errText,"warn")},true)}
+  $("#w-dlimg").onclick=function(){
+    withCardBlob(function(blob){
+      download("territorio-"+t.number+".png",blob);
+      setStatus("Imagem do cartão do território "+t.number+" baixada.","ok")},
+    function(){setStatus("Não consegui gerar a imagem do cartão.","err")})};
+  /* PASSO 1 — a mensagem (texto): abre o WhatsApp com o texto da
+     prévia já escrito (wa.me com o número do irmão, ou sem número
+     para escolher o contato). Este caminho o WhatsApp não descarta. */
+  $("#w-send-text").onclick=function(){
+    var s=prepareSend();if(!s)return;
+    copyReserve(s.msg,
+      "Mensagem copiada: se o WhatsApp mostrar só a imagem, toque e segure na conversa e cole o texto. Depois volte aqui e toque no passo 2 para enviar a imagem do cartão.",
+      "WhatsApp aberto com a mensagem já escrita — toque em enviar lá. Depois volte aqui e toque no passo 2 para enviar a imagem do cartão.");
+    window.open(whatsLink(s.phone,s.msg),"_blank");
+    setStep("WhatsApp aberto com a mensagem já escrita — toque em enviar lá. A mensagem também ficou copiada: se o WhatsApp mostrar só a imagem, toque e segure na conversa e cole o texto. Depois volte aqui e toque no passo 2.","ok")};
+  function shareCard(withText,msg,btn){
+    var label=btn.textContent;btn.disabled=true;
+    withCardBlob(function(blob){
       var file=new File([blob],"territorio-"+t.number+".png",{type:"image/png"});
+      function downloaded(){
+        download("territorio-"+t.number+".png",blob);
+        btn.disabled=false;btn.textContent=label;
+        setStep("A imagem do cartão foi baixada (territorio-"+t.number+".png). Volte ao WhatsApp, na mesma conversa da mensagem toque no clipe de anexar e escolha essa imagem. A mensagem está copiada: se precisar, toque e segure na conversa e cole o texto.","warn")}
       if(navigator.canShare&&navigator.canShare({files:[file]})&&navigator.share){
-        return navigator.share({files:[file],text:msg}).then(function(){
-          closeModal();showNotice("Imagem e mensagem enviadas juntas. Se no WhatsApp aparecer só a imagem, a mensagem está copiada: toque e segure na conversa e escolha Colar.")},
+        var data=withText?{files:[file],text:msg}:{files:[file]};
+        navigator.share(data).then(function(){
+          btn.disabled=false;btn.textContent=label;
+          setStep(withText
+            ?"Imagem e mensagem compartilhadas. Confira no WhatsApp: se aparecer só a imagem, a mensagem está copiada — toque e segure na conversa e cole o texto."
+            :"Imagem do cartão compartilhada ✓ Confira se foi para a mesma conversa da mensagem.","ok")},
         function(err){
           if(err&&err.name==="AbortError"){
-            btn.disabled=false;
-            btn.textContent="Enviar pelo WhatsApp (imagem + mensagem)";
-            setStatus("Envio cancelado — nada foi enviado. A prévia continua aqui, do mesmo jeito.","warn");return}
-          download("territorio-"+t.number+".png",blob);
-          attachWarning(t,phone,msg)});
-      }
-      /* Caminho reserva: baixa a imagem e avisa em letras grandes
-         ANTES de abrir o WhatsApp — nunca só a mensagem. */
-      download("territorio-"+t.number+".png",blob);
-      attachWarning(t,phone,msg);
-    }).catch(function(){
-      btn.disabled=false;btn.textContent="Enviar pelo WhatsApp (imagem + mensagem)";
-      setStatus("Não consegui gerar a imagem do cartão. Tente de novo — a mensagem não foi enviada sem a imagem.","err")});
-  };
-}
-function attachWarning(t,phone,msg){
-  openModal("Falta anexar a imagem",
-    '<p class="bigwarn">Anexe a imagem do cartão que foi baixada</p>'
-    +'<p style="font-size:20px">Este aparelho não junta imagem e mensagem sozinho, então a imagem do <b>território '+esc(t.number)+'</b> foi baixada agora. A mensagem já vai escrita (sem link, do jeitinho da prévia) e também ficou copiada neste aparelho — mas ela <b>não pode ir sem a imagem</b>.</p>'
-    +'<ol class="bigsteps">'
-    +'<li>Toque no botão verde abaixo para abrir o WhatsApp.</li>'
-    +'<li>Na conversa, toque no clipe de anexar e escolha a imagem <b>territorio-'+esc(t.number)+'.png</b> que foi baixada.</li>'
-    +'<li>Confira: <b>imagem + mensagem juntas</b>. Aí sim, envie.</li></ol>'
-    +'<button type="button" class="btn whats block copylink" id="attach-open">Entendi — abrir o WhatsApp</button>');
-  $("#attach-open").onclick=function(){
-    window.open(whatsLink(phone,msg),"_blank");closeModal();
-    showNotice("WhatsApp aberto com a mensagem pronta. Não esqueça: anexe a imagem territorio-"+t.number+".png antes de enviar.")};
+            btn.disabled=false;btn.textContent=label;
+            setStep("Envio da imagem cancelado — nada foi enviado. A mensagem continua aqui na prévia; toque no passo 2 para tentar de novo.","warn");return}
+          downloaded()});
+      }else downloaded();
+    },function(){
+      btn.disabled=false;btn.textContent=label;
+      setStep("Não consegui gerar a imagem do cartão. Tente de novo — a mensagem da prévia continua aqui.","err")})}
+  /* PASSO 2 — a imagem do cartão, na mesma conversa da mensagem. */
+  $("#w-send-img").onclick=function(){
+    var s=prepareSend();if(!s)return;
+    copyReserve(s.msg,
+      "Mensagem copiada: se o WhatsApp mostrar só a imagem, toque e segure na conversa e cole o texto.",
+      null);
+    shareCard(false,s.msg,this)};
+  /* Opção: imagem + texto num compartilhamento só. Em muitos
+     celulares o WhatsApp descarta o texto nesse caminho — por isso
+     o fluxo principal é o de 2 passos, e a mensagem vai copiada. */
+  $("#w-send-both").onclick=function(){
+    var s=prepareSend();if(!s)return;
+    copyReserve(s.msg,
+      "Mensagem copiada: se o WhatsApp mostrar só a imagem, toque e segure na conversa e cole o texto.",
+      null);
+    shareCard(true,s.msg,this)};
 }
 function wrapText(ctx,text,maxW){
   var words=String(text).split(/\s+/),lines=[],line="";
