@@ -130,6 +130,15 @@ textarea{min-height:110px;resize:vertical}
 .s12 .maphint{color:#444;font-size:15px;margin:6px 0 0;text-align:center}
 .s12 .foot{border-top:2px solid #111;margin-top:12px;padding-top:10px;font-size:17px}
 .donot{color:var(--red);font-weight:800}
+/* Observação da última cobertura (ex.: devolução parcial): quadro de
+   destaque para quem vai designar/enviar e para o próximo irmão. */
+.lastobs{background:var(--amberbg);border:3px solid var(--amber);border-radius:14px;
+  padding:14px 16px;margin:12px 0;color:var(--text);font-size:19px}
+.lastobs h3{margin:0 0 6px;font-size:21px;color:var(--amber)}
+.lastobs p{margin:6px 0}
+.lastobs .obsmeta{font-weight:800}
+.lastobsmini{background:var(--amberbg);border:2px solid var(--amber);border-radius:12px;
+  padding:10px 12px;margin:8px 0;color:var(--text);font-size:17px}
 /* ===== S-13 idêntica ao formulário oficial S-13-T 01/22 =====
    Folha A4 retrato, tabela de ~186mm. Os tamanhos internos usam cqw
    (1cqw = 1% da largura da folha), então a folha encolhe inteira no
@@ -264,8 +273,29 @@ var LS_KEY = "territorios-congregacao-v1";
    Camargo) — a imagem do cartão já vai junto no envio. O link direto
    do território continua no aplicativo, só para copiar separado. */
 function defaultTemplates(){return [
-  {id:"tpl1",name:"Mensagem carinhosa",body:"Olá, {nome}! Tudo bem?\n\nVocê recebeu o território nº {territorio}, na localidade {localidade}. Por favor, devolva até {prazo}.\n\nNão visitar:\n{nao_visitar}\n\nQuando terminar de trabalhar o território, me avise para eu registrar a devolução. Muito obrigado pelo seu esforço no serviço!"},
-  {id:"tpl2",name:"Mensagem curta",body:"Olá, {nome}! Território nº {territorio} ({localidade}) para você, devolver até {prazo}. Não visitar: {nao_visitar}. Obrigado!"}]}
+  {id:"tpl1",name:"Mensagem carinhosa",body:"Olá, {nome}! Tudo bem?\n\nVocê recebeu o território nº {territorio}, na localidade {localidade}. Por favor, devolva até {prazo}.\n\nNão visitar:\n{nao_visitar}\n\nObservação da última cobertura: {ultima_observacao}\n\nQuando terminar de trabalhar o território, me avise para eu registrar a devolução. Muito obrigado pelo seu esforço no serviço!"},
+  {id:"tpl2",name:"Mensagem curta",body:"Olá, {nome}! Território nº {territorio} ({localidade}) para você, devolver até {prazo}. Não visitar: {nao_visitar}. Observação da última cobertura: {ultima_observacao}. Obrigado!"}]}
+/* Acrescenta a linha da observação da última cobertura aos modelos
+   padrão já salvos neste aparelho (uma vez só, na migração). A linha
+   só aparece na mensagem quando existe observação registrada —
+   sem observação, ela some sozinha (ver fillTemplate). */
+function addUltimaObsLine(tpl){
+  if(!tpl||/\{ultima_observacao\}/i.test(tpl.body||""))return false;
+  if(tpl.id==="tpl1"){
+    if(String(tpl.body||"").indexOf("\n\nQuando terminar")>=0)
+      tpl.body=tpl.body.replace("\n\nQuando terminar",
+        "\n\nObservação da última cobertura: {ultima_observacao}\n\nQuando terminar");
+    else tpl.body=String(tpl.body||"").trim()
+      +"\n\nObservação da última cobertura: {ultima_observacao}";
+    return true}
+  if(tpl.id==="tpl2"){
+    if(/ Obrigado!?\s*$/.test(tpl.body||""))
+      tpl.body=tpl.body.replace(/ Obrigado!?\s*$/,
+        " Observação da última cobertura: {ultima_observacao}. Obrigado!");
+    else tpl.body=String(tpl.body||"").trim()
+      +" Observação da última cobertura: {ultima_observacao}.";
+    return true}
+  return false}
 /* Tira de um modelo antigo a parte do link: a frase "Veja o cartão…",
    a variável {link} e qualquer linha só com endereço. O resto do texto
    editado fica exatamente como a pessoa escreveu. */
@@ -291,8 +321,10 @@ function cleanTemplateBody(body){
    modelos já salvos neste aparelho. Retorna true se algo mudou. */
 function ensureTemplates(){
   var changed=false;
+  if(!state.settings)state.settings={};
   if(!Array.isArray(state.templates)||!state.templates.length){
-    state.templates=defaultTemplates();return true}
+    state.templates=defaultTemplates();
+    state.settings.ultimaObsTemplateV1=true;return true}
   var defs=defaultTemplates();
   defs.forEach(function(d){
     if(!state.templates.some(function(t){return t.id===d.id})){
@@ -301,6 +333,13 @@ function ensureTemplates(){
     var clean=cleanTemplateBody(t.body);
     if(clean!==t.body){t.body=clean;changed=true}
     if(!t.name){t.name="Modelo de mensagem";changed=true}});
+  /* Migração única: modelos padrão salvos ganham a linha da
+     observação da última cobertura. Depois disso, se a pessoa
+     tirar a linha do modelo, ela não volta sozinha. */
+  if(!state.settings.ultimaObsTemplateV1){
+    state.templates.forEach(function(t){
+      if(addUltimaObsLine(t))changed=true});
+    state.settings.ultimaObsTemplateV1=true;changed=true}
   return changed}
 function saveTemplate(id,name,body){
   var tpl=state.templates.find(function(x){return x.id===id});
@@ -316,7 +355,8 @@ function templateVarsHtml(){
   +'<li><b>{territorio}</b> — número do território (ex.: 01)</li>'
   +'<li><b>{localidade}</b> — localidade do território (ex.: Jardim América)</li>'
   +'<li><b>{prazo}</b> — data de devolver (ex.: 19/04/2027)</li>'
-  +'<li><b>{nao_visitar}</b> — os “não visitar” do cartão</li></ul>'
+  +'<li><b>{nao_visitar}</b> — os “não visitar” do cartão</li>'
+  +'<li><b>{ultima_observacao}</b> — a observação da última devolução (ex.: no parcial, o que ficou faltando), com quem devolveu e a data. <b>Só aparece quando existe observação</b> — se não houver, a linha “Observação da última cobertura: …” some sozinha da mensagem. Mesmo num modelo sem essa variável, a observação é acrescentada ao final da mensagem, para o próximo irmão saber como proceder.</li></ul>'
   +'<p class="dim">A mensagem <b>não leva link nenhum</b> — a imagem do cartão já vai junto no envio. '
   +'Se um modelo tiver {link}, “Veja o cartão…” ou qualquer endereço de link, essa parte é retirada sozinha, sem mexer no resto do seu texto.</p>'}
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8)}
@@ -330,7 +370,7 @@ function seedState(){
   return {version:1,
     settings:{congregation:"Jardim América",locality:"Jardim América — Rio Claro, SP",
       defaultMonths:4,backupName:"Jamenson Lisboa",backupPhone:"",lastBackupAt:null,
-      groupSuperintendentsV1:true},
+      groupSuperintendentsV1:true,ultimaObsTemplateV1:true},
     territories:terr, publishers:pubs,
     assignments:[{id:"a1",territoryId:"t01",publisherId:"p1",publisherName:"Adalberto Camargo",kind:"pessoal",
       assignedDate:"2026-12-19",dueDate:"2027-04-19",returnedDate:null,returnKind:null,
@@ -467,6 +507,74 @@ function assignmentObsHtml(x){
   if(x.keepNotes)out+='<br><span class="dim">Por que ficou com o irmão: '
     +esc(x.keepNotes)+'</span>';
   return out}
+/* ===== observação da última cobertura =====
+   Quando o território é devolvido parcialmente (ou com observação),
+   essa observação precisa acompanhar o território: fica visível ao
+   designar e ao enviar para o próximo irmão, entra na mensagem e na
+   imagem do cartão, para ele saber como proceder. Vale a devolução
+   mais recente: se depois o território for concluído por completo
+   sem observação, a observação antiga deixa de aparecer. */
+function returnObsText(x){
+  if(x&&String(x.returnNotes||"").trim())return String(x.returnNotes).trim();
+  /* registros antigos guardavam a observação em notes ("Devolução: …") */
+  var m=String((x&&x.notes)||"").match(/^\s*Devolu[çc][ãa]o\s*:\s*([\s\S]+)$/i);
+  return m?m[1].trim():""}
+function lastReturnInfo(tid){
+  if(!tid||!state||!Array.isArray(state.assignments))return null;
+  var returned=state.assignments
+    .map(function(x,i){return {x:x,i:i}})
+    .filter(function(r){return r.x.territoryId===tid&&r.x.returnedDate})
+    .sort(function(A,B){
+      if(A.x.returnedDate!==B.x.returnedDate)
+        return A.x.returnedDate<B.x.returnedDate?1:-1;
+      if(A.x.assignedDate!==B.x.assignedDate)
+        return A.x.assignedDate<B.x.assignedDate?1:-1;
+      return B.i-A.i});
+  if(!returned.length)return null;
+  var x=returned[0].x;
+  var obs=returnObsText(x),keep=String(x.keepNotes||"").trim();
+  var partial=x.returnKind==="parcial";
+  if(!partial&&!obs&&!keep)return null;
+  return {assignment:x,obs:obs,keepNotes:keep,partial:partial,
+    kind:x.returnKind||"",name:pubNameOf(x),date:x.returnedDate}}
+/* Texto da observação para a mensagem/imagem: a observação (e o
+   porquê, se o território ficou com o irmão), com quem devolveu,
+   a data e se a cobertura foi parcial. Vazio quando não há texto. */
+function ultimaObservacaoTexto(info){
+  if(!info)return "";
+  var base=info.obs||"";
+  if(info.keepNotes&&info.keepNotes!==info.obs)
+    base=base?base+" (Por que ficou com o irmão: "+info.keepNotes+")"
+      :info.keepNotes;
+  if(!base)return "";
+  return base+" (devolvido por "+info.name+" em "+fmt(info.date)
+    +(info.partial?", cobertura parcial":"")+")"}
+/* Quadro de destaque com a observação da última cobertura.
+   context: "envio" (janela de enviar), "designar" ou "detalhe". */
+function lastReturnObsHtml(t,context){
+  var info=t?lastReturnInfo(t.id):null;
+  if(!info)return "";
+  var title="Observação da última cobertura"+(info.partial?" (parcial)":"");
+  var obs=info.obs||info.keepNotes;
+  var note;
+  if(!obs)note="Confira com quem devolveu o que ficou faltando antes de "
+    +(context==="envio"?"enviar":"designar")+" o território.";
+  else if(context==="envio")note="Esta observação vai incluída na mensagem "
+    +"e na imagem do cartão, para o irmão saber como proceder.";
+  else if(context==="designar")note="Quem receber o território precisa ver "
+    +"esta observação — ela vai incluída na mensagem e na imagem ao enviar.";
+  else note="Esta observação acompanha o território: aparece aqui e vai "
+    +"incluída na mensagem e na imagem ao enviar para o irmão.";
+  return '<section class="lastobs" role="note" aria-label="'+esc(title)+'">'
+  +'<h3>'+esc(title)+'</h3>'
+  +(obs?'<p>'+esc(obs)+'</p>'
+    :'<p><b>Devolução parcial sem observação registrada.</b></p>')
+  +'<p class="obsmeta">Devolvido por '+esc(info.name)+' em '+fmt(info.date)
+  +' — cobertura '+(info.partial?"parcial"
+    :info.kind==="completo"?"completa":"registrada")+'</p>'
+  +(info.obs&&info.keepNotes
+    ?'<p><b>Por que ficou com o irmão:</b> '+esc(info.keepNotes)+'</p>':"")
+  +'<p>'+esc(note)+'</p></section>'}
 function mapSrc(t){return t.mapData||t.mapAsset}
 function sortedTerr(){return state.territories.slice().sort(function(a,b){
   return parseFloat(a.number)-parseFloat(b.number)||a.number.localeCompare(b.number)})}
@@ -534,6 +642,7 @@ function wireBack(){var b=$("#backbtn");if(b)b.onclick=function(){
   selTerr=selPub=selCamp=null;clearTerritoryHash();render()}}
 function terrCard(t){
   var a=openAssign(t.id),p=a?pubById(a.publisherId):null;
+  var info=!a?lastReturnInfo(t.id):null;
   return '<article class="tcard"><img src="'+esc(mapSrc(t))+'" alt="Mapa do território '+esc(t.number)+'" loading="lazy">'
   +'<div class="body"><h3>Território '+esc(t.number)+' '+pill(t)+'</h3>'
   +'<p class="dim" style="margin:2px 0">'+esc(t.name)+'</p>'
@@ -541,6 +650,11 @@ function terrCard(t){
       +'<br>Devolver até <b>'+fmt(a.dueDate)+'</b>'+(a.kind==="grupo"?" · grupo":"")+'</p>'
     :'<p style="margin:6px 0">Livre para designar.</p>')
   +(t.doNotVisit?'<p class="donot" style="margin:6px 0">Não visitar: '+esc(t.doNotVisit)+'</p>':"")
+  +(info?'<div class="lastobsmini"><b>Observação da última cobertura'
+      +(info.partial?" (parcial)":"")+':</b> '
+      +esc(info.obs||info.keepNotes
+        ||"devolução parcial sem observação registrada — confira ao abrir o território.")
+      +'<br>Devolvido por '+esc(info.name)+' em '+fmt(info.date)+'</div>':"")
   +(a?'<button type="button" class="btn returnbtn block" data-return-terr="'+t.id+'">Devolver território '+esc(t.number)+'</button>'
       +'<p class="returnhint">O irmão terminou? Toque no botão acima para registrar a devolução.</p>'
       +'<div style="height:10px"></div>':"")
@@ -684,6 +798,7 @@ function viewTerritory(v,t){
   var html=backBtn("Voltar aos territórios")
   +'<h2 class="sec">Território '+esc(t.number)+' '+pill(t)+'</h2>'
   +s12Html(t,false)
+  +lastReturnObsHtml(t,"detalhe")
   +'<section class="card"><h3 style="margin:0 0 6px">Link direto deste território</h3>'
   +'<p style="margin:4px 0">Este é o link do <b>território '+esc(t.number)+'</b> — quem abrir cai direto neste cartão, com o mapa, o prazo e os “não visitar”. Ele <b>não vai dentro da mensagem</b> do WhatsApp; fica aqui só para você copiar e mandar separado, se quiser.</p>'
   +'<button type="button" class="btn primary block copylink" id="copylink">Copiar link deste território</button>'
@@ -778,7 +893,8 @@ function assignForm(t){
   var td=todayStr(),months=state.settings.defaultMonths||4;
   var camps=state.campaigns;
   openModal("Designar território "+t.number,
-    field("Publicador que vai comandar o território",
+    lastReturnObsHtml(t,"designar")
+    +field("Publicador que vai comandar o território",
       '<select id="f-pub">'+state.publishers.slice()
         .sort(function(a,b){return a.name.localeCompare(b.name,"pt-BR")})
         .map(function(p){var pg=pubPrivGroup(p);return '<option value="'+p.id+'">'+esc(p.name+(pg?' — '+pg:''))+'</option>'}).join("")+'</select>')
@@ -801,10 +917,14 @@ function assignForm(t){
       assignedDate:val("f-date")||td,dueDate:val("f-due")||addMonths(td,months),
       returnedDate:null,returnKind:null,returnNotes:"",keepNotes:"",
       campaignId:val("f-camp")||null,notes:val("f-notes")};
+    var infoAntes=lastReturnInfo(t.id);
     state.assignments.push(a);save();closeModal();selTerr=t.id;render();
     var p=pubById(a.publisherId);
     showNotice("Território "+t.number+" designado para "+(p?p.name:"")+" até "+fmt(a.dueDate)
-      +". Agora toque em “Enviar pelo WhatsApp (imagem + mensagem)”.")};
+      +". Agora toque em “Enviar pelo WhatsApp (imagem + mensagem)”"
+      +(infoAntes&&ultimaObservacaoTexto(infoAntes)
+        ?" — a observação da última cobertura vai incluída na mensagem e na imagem."
+        :"."))};
 }
 function returnForm(t,a){
   var td=todayStr(),months=state.settings.defaultMonths||4;
@@ -830,7 +950,7 @@ function returnForm(t,a){
     +'</div>'
     +'<div style="height:12px"></div>'
     +field("Observação (opcional)",area("f-rnotes","",3),
-      "Sobre o trabalho feito. Ex.: no parcial, o que ficou faltando; quadra que faltou, endereço novo para não visitar…")
+      "Sobre o trabalho feito. Ex.: no parcial, o que ficou faltando; quadra que faltou, endereço novo para não visitar… Esta observação fica visível ao designar e ao enviar o território para o próximo irmão — vai incluída na mensagem e na imagem do cartão.")
     +'</div>'
     /* Passo 2: destino do território. Se ficar com o irmão, aparece
        outro quadro de observação, com o porquê. */
@@ -880,7 +1000,14 @@ function returnForm(t,a){
       +" ("+(a.returnKind==="completo"?"completo":"parcial")+"), registrado no S-13. "
       +(fica?"Ele continua com "+nome+" para nova cobertura, até "
           +fmt(addMonths(rdate,months))+"."
-        :"Agora ele está disponível para designar de novo."))};
+        :"Agora ele está disponível para designar de novo.")
+      +((a.returnNotes||a.keepNotes)
+        ?" A observação ficou registrada e vai aparecer ao designar e ao enviar "
+          +"o território para o próximo irmão, na mensagem e na imagem do cartão."
+        :(a.returnKind==="parcial"
+          ?" Como foi parcial e sem observação, o quadro de destaque vai avisar "
+            +"para conferir o que ficou faltando antes de enviar de novo."
+          :"")))};
 }
 function territoryForm(t){
   var isNew=!t;t=t||{number:"",name:"",locality:"",type:"residencial",notes:"",doNotVisit:"",doVisit:""};
@@ -1166,9 +1293,27 @@ function campaignForm(c){
     save();closeModal();render();showNotice("Campanha “"+c.name+"” salva.")};
 }
 /* ===== WhatsApp: imagem + mensagem juntas ===== */
+/* Sem observação da última cobertura, a linha/frase da variável
+   {ultima_observacao} some inteira da mensagem — nada de
+   "Observação da última cobertura: ." sobrando. */
+function stripUltimaObsPlaceholder(body){
+  var txt=String(body||"");
+  txt=txt.replace(/[ \t]*Observa[çc][ãa]o da [úu]ltima cobertura(?:\s*\(parcial\))?\s*:\s*\{(?:ultima_observacao|observacao_ultima_cobertura)\}\s*\.?/gi,"");
+  /* outra frase/linha que só exista por causa da variável também some */
+  txt=txt.replace(/[^.!?\n]*\{(?:ultima_observacao|observacao_ultima_cobertura)\}[^.!?\n]*[.!?]?/g,"");
+  return txt}
 function fillTemplate(body,t,p,a){
   var first=(p.name||"").trim().split(/\s+/)[0]||p.name||"";
-  return String(body||"")
+  var info=t&&t.id?lastReturnInfo(t.id):null;
+  var obsTxt=info?ultimaObservacaoTexto(info):"";
+  var out=String(body||"");
+  if(obsTxt){
+    out=out.split("{ultima_observacao}").join(obsTxt)
+      .split("{observacao_ultima_cobertura}").join(obsTxt);
+  }else{
+    out=stripUltimaObsPlaceholder(out);
+  }
+  return out
     .split("{nome_completo}").join(p.name||"")
     .split("{nome}").join(first)
     .split("{territorio}").join(t.number)
@@ -1176,17 +1321,27 @@ function fillTemplate(body,t,p,a){
     .split("{prazo}").join(fmt(a.dueDate))
     .split("{nao_visitar}").join(t.doNotVisit||"nenhum endereço registrado")
     .split("{naoVisitar}").join(t.doNotVisit||"nenhum endereço registrado")
+    .split("{ultima_observacao}").join(obsTxt)
+    .split("{observacao_ultima_cobertura}").join(obsTxt)
     .split("{link}").join("");
 }
 /* A mensagem final é o modelo editado, com as variáveis preenchidas e
    SEM link nenhum. É este texto — e só ele — que a prévia mostra e que
-   o envio manda, nos dois caminhos (compartilhar e wa.me). */
+   o envio manda, nos dois caminhos (compartilhar e wa.me).
+   Se existe observação da última cobertura e o modelo não tem a
+   variável {ultima_observacao}, a linha da observação é acrescentada
+   ao final — ela sempre vai para o próximo irmão, e a prévia mostra. */
 function messageFromTemplate(body,t,p,a){
-  return cleanTemplateBody(fillTemplate(cleanTemplateBody(body),t,p,a));
+  var msg=cleanTemplateBody(fillTemplate(cleanTemplateBody(body),t,p,a));
+  var info=t&&t.id?lastReturnInfo(t.id):null;
+  var obsTxt=info?ultimaObservacaoTexto(info):"";
+  if(obsTxt&&!/\{(?:ultima_observacao|observacao_ultima_cobertura)\}/i.test(String(body||"")))
+    msg=cleanTemplateBody(msg+"\n\nObservação da última cobertura: "+obsTxt);
+  return msg;
 }
 function defaultMessage(t,p,a){
   return messageFromTemplate(state.templates.length?state.templates[0].body:
-    "Olá, {nome}! Você recebeu o território nº {territorio} ({localidade}). Devolver até {prazo}. Não visitar: {nao_visitar}. Obrigado!",t,p,a);
+    "Olá, {nome}! Você recebeu o território nº {territorio} ({localidade}). Devolver até {prazo}. Não visitar: {nao_visitar}. Observação da última cobertura: {ultima_observacao}. Obrigado!",t,p,a);
 }
 /* Exemplo real para a prévia em Ajustes: território 01 e quem está com
    ele (ou o responsável pelo backup, se estiver livre). */
@@ -1220,12 +1375,13 @@ function whatsModal(t,a,mode){
   var first=state.templates[0];
   openModal("Enviar imagem + mensagem",
     '<p>Território <b>'+esc(t.number)+'</b> para <b>'+esc(p.name)+'</b>, devolver até <b>'+fmt(a.dueDate)+'</b>.</p>'
+    +lastReturnObsHtml(t,"envio")
     +field("Modelo de mensagem",
       '<select id="w-tpl">'+state.templates.map(function(x,i){
         return '<option value="'+x.id+'"'+(i===0?" selected":"")+'>'+esc(x.name)+'</option>'}).join("")
       +'</select>',"Escolha a Mensagem carinhosa, a Mensagem curta ou outro modelo salvo.")
     +field("Texto do modelo (pode editar aqui mesmo)",area("w-body",first.body,7),
-      "Variáveis preenchidas sozinhas: {nome} {nome_completo} {territorio} {localidade} {prazo} {nao_visitar}. A mensagem não leva link — a imagem do cartão vai junto.")
+      "Variáveis preenchidas sozinhas: {nome} {nome_completo} {territorio} {localidade} {prazo} {nao_visitar} {ultima_observacao}. A observação da última cobertura só aparece quando existe — sem observação, a linha some sozinha. A mensagem não leva link — a imagem do cartão vai junto.")
     +'<div class="btnrow"><button type="button" class="btn primary" id="w-save-tpl">Salvar este modelo</button>'
     +'<button type="button" class="btn" id="w-copy">Copiar a mensagem</button></div>'
     +'<p class="tplstatus" id="w-status" role="status"></p>'
@@ -1336,9 +1492,17 @@ function composeCardImage(t,a){
           font:"36px "+sans,color:"#333"});
         if(t.doNotVisit)band.push({text:"NÃO VISITAR: "+t.doNotVisit,
           font:"bold 42px "+sans,color:"#b91c1c"});
+        /* Observação da última cobertura (ex.: devolução parcial),
+           logo abaixo do "não visitar", para o próximo irmão saber
+           como proceder. Sem observação, nenhuma linha aparece. */
+        var infoImg=lastReturnInfo(t.id);
+        var obsImg=infoImg?ultimaObservacaoTexto(infoImg):"";
+        if(obsImg)band.push({text:"Observação da última cobertura: "+obsImg,
+          font:"bold 38px "+sans,color:"#92400e"});
         if(t.doVisit)band.push({text:"Visitar: "+t.doVisit,font:"36px "+sans,color:"#111"});
         /* Sem link na imagem (decisão de Camargo): só mapa, título,
-           designado, datas e "não visitar". */
+           designado, datas, "não visitar" e a observação da última
+           cobertura, quando existir. */
         var lines=[];
         band.forEach(function(b){meas.font=b.font;
           wrapText(meas,b.text,mapW).forEach(function(l){
@@ -1699,7 +1863,7 @@ function templateForm(t){
   openModal(isNew?"Novo modelo de mensagem":"Editar modelo",
     field("Nome do modelo",txt("f-name",t.name,"Ex.: Mensagem carinhosa"))
     +field("Texto do modelo",area("f-body",t.body,8),
-      "Variáveis: {nome} {nome_completo} {territorio} {localidade} {prazo} {nao_visitar}. Sem link — a imagem do cartão vai junto.")
+      "Variáveis: {nome} {nome_completo} {territorio} {localidade} {prazo} {nao_visitar} {ultima_observacao}. A observação da última cobertura só aparece quando existe. Sem link — a imagem do cartão vai junto.")
     +'<p style="margin:0 0 6px"><b>Prévia</b> <span class="dim">(exemplo — sem link)</span></p>'
     +'<div class="msgpreview" id="f-preview"></div>'
     +'<p class="tplstatus" id="f-status" role="status"></p>'
