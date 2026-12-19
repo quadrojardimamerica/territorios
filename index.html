@@ -78,6 +78,9 @@ p.dim,.dim{color:var(--dim)}
   font-weight:800;cursor:pointer}
 .privchecks label:has(input:checked){border-color:var(--accent);background:var(--surface2)}
 .privchecks input[type=checkbox],.privchecks input[type=radio]{width:28px;height:28px;flex:0 0 auto;accent-color:var(--accent);margin:0}
+.keepbox{background:var(--surface2);border:2px solid var(--border);border-radius:14px;
+  padding:14px 14px 0;margin:12px 0 0}
+.keepbox[hidden]{display:none}
 .btn.returnbtn{min-height:68px;font-size:21px;background:var(--amberbg);
   border:3px solid var(--amber);color:var(--amber)}
 .returnhint{margin:6px 0 0;text-align:center;color:var(--dim);font-weight:700}
@@ -387,6 +390,18 @@ function lastCompleted(tid){var done=state.assignments.filter(function(a){
   return a.territoryId===tid&&a.returnedDate&&a.returnKind==="completo"})
   .sort(function(a,b){return a.returnedDate<b.returnedDate?1:-1});
   return done.length?done[0].returnedDate:null}
+/* Observações da devolução no histórico: a do trabalho feito
+   (returnNotes) e, quando o território fica com o irmão, o porquê
+   (keepNotes). Registros antigos guardavam tudo em notes
+   ("Devolução: …") e continuam aparecendo do mesmo jeito. */
+function assignmentObsHtml(x){
+  var out="";
+  if(x.notes)out+='<br><span class="dim">'+esc(x.notes)+'</span>';
+  if(x.returnNotes)out+='<br><span class="dim">Observação da devolução: '
+    +esc(x.returnNotes)+'</span>';
+  if(x.keepNotes)out+='<br><span class="dim">Por que ficou com o irmão: '
+    +esc(x.keepNotes)+'</span>';
+  return out}
 function mapSrc(t){return t.mapData||t.mapAsset}
 function sortedTerr(){return state.territories.slice().sort(function(a,b){
   return parseFloat(a.number)-parseFloat(b.number)||a.number.localeCompare(b.number)})}
@@ -637,7 +652,7 @@ function viewTerritory(v,t){
       +(x.returnedDate?'<br>Devolvido em <b>'+fmt(x.returnedDate)+'</b> — '
         +(x.returnKind==="completo"?"completo":"parcial")
         :'<br><b>Em uso</b>')
-      +(x.notes?'<br><span class="dim">'+esc(x.notes)+'</span>':"")+'</li>'}).join("")+'</ul>'
+      +assignmentObsHtml(x)+'</li>'}).join("")+'</ul>'
     :'<p class="dim">Nenhuma designação registrada ainda.</p>')
   +'</section>';
   v.innerHTML=html;wireBack();
@@ -719,7 +734,8 @@ function assignForm(t){
     var a={id:uid(),territoryId:t.id,publisherId:val("f-pub"),
       publisherName:(pubById(val("f-pub"))||{}).name||"",kind:val("f-kind"),
       assignedDate:val("f-date")||td,dueDate:val("f-due")||addMonths(td,months),
-      returnedDate:null,returnKind:null,campaignId:val("f-camp")||null,notes:val("f-notes")};
+      returnedDate:null,returnKind:null,returnNotes:"",keepNotes:"",
+      campaignId:val("f-camp")||null,notes:val("f-notes")};
     state.assignments.push(a);save();closeModal();selTerr=t.id;render();
     var p=pubById(a.publisherId);
     showNotice("Território "+t.number+" designado para "+(p?p.name:"")+" até "+fmt(a.dueDate)
@@ -739,24 +755,40 @@ function returnForm(t,a){
     +'<p style="font-size:19px">Responda abaixo e toque em <b>Confirmar devolução</b> — '
     +'o S-13 é atualizado na hora.</p>'
     +field("Data da devolução",txt("f-rdate",td,"","date"))
-    +'<div class="privfield"><span class="privtitle">1. Como o irmão terminou?</span>'
+    /* Passo 1: completo/parcial e, logo em seguida, a observação
+       sobre o trabalho feito — antes do passo 2. */
+    +'<div class="privfield"><span class="privtitle">1. O território foi trabalhado por completo?</span>'
     +'<small>“Completo” entra como última data concluída no S-13.</small>'
     +'<div class="privchecks">'
     +choice("f-rkind","completo","Completo — trabalhou o território todo",true)
     +choice("f-rkind","parcial","Parcial — trabalhou só uma parte",false)
-    +'</div></div>'
-    +'<div class="privfield"><span class="privtitle">2. E agora, para onde vai o território?</span>'
+    +'</div>'
+    +'<div style="height:12px"></div>'
+    +field("Observação (opcional)",area("f-rnotes","",3),
+      "Sobre o trabalho feito. Ex.: no parcial, o que ficou faltando; quadra que faltou, endereço novo para não visitar…")
+    +'</div>'
+    /* Passo 2: destino do território. Se ficar com o irmão, aparece
+       outro quadro de observação, com o porquê. */
+    +'<div class="privfield"><span class="privtitle">2. Para onde vai o território?</span>'
     +'<small>Escolha uma das duas opções.</small>'
     +'<div class="privchecks">'
     +choice("f-rdest","arquivo","Volta para o arquivo — fica livre (disponível)",true)
-    +choice("f-rdest","fica","Fica com "+nome+" para nova cobertura",false)
+    +choice("f-rdest","fica","Permanece com "+nome+" para nova cobertura",false)
+    +'</div>'
+    +'<div class="keepbox" id="f-keepbox" hidden>'
+    +field("Por que o território fica com o irmão? (opcional)",area("f-keepnotes","",3),
+      "Ex.: vai terminar a parte que faltou, conhece bem as quadras…")
     +'</div></div>'
-    +field("Observação (opcional)",area("f-rnotes","",2),
-      "Ex.: quadra que faltou, endereço novo para não visitar…")
     +'<button type="button" class="btn returnbtn block" id="f-save">Confirmar devolução</button>');
   function picked(name){
     var el=document.querySelector('input[name="'+name+'"]:checked');
     return el?el.value:""}
+  function syncKeepBox(){
+    var box=$("#f-keepbox");if(box)box.hidden=picked("f-rdest")!=="fica"}
+  Array.prototype.forEach.call(
+    document.querySelectorAll('input[name="f-rdest"]'),function(r){
+      r.addEventListener("change",syncKeepBox)});
+  syncKeepBox();
   $("#f-save").onclick=function(){
     var rdate=val("f-rdate")||td;
     if(rdate<a.assignedDate){
@@ -764,16 +796,20 @@ function returnForm(t,a){
         +'não pode ser antes da data da designação ('+fmt(a.assignedDate)+'). '
         +'Confira a data e tente de novo.</div>';
       return}
-    var obs=val("f-rnotes");
+    var fica=picked("f-rdest")==="fica";
     a.returnedDate=rdate;a.returnKind=picked("f-rkind")||"completo";
-    if(obs)a.notes=(a.notes?a.notes+" · ":"")+"Devolução: "+obs;
+    /* As duas observações ficam no histórico desta devolução:
+       a do trabalho feito sempre; a do porquê, só quando o
+       território permanece com o irmão. */
+    a.returnNotes=val("f-rnotes");
+    a.keepNotes=fica?val("f-keepnotes"):"";
     if(a.returnKind==="completo"&&a.campaignId){var c=campById(a.campaignId);
       if(c){c.covered=c.covered||{};c.covered[t.id]=rdate}}
-    var fica=picked("f-rdest")==="fica";
     if(fica){state.assignments.push({id:uid(),territoryId:t.id,publisherId:a.publisherId,
       publisherName:nome,
       kind:a.kind,assignedDate:rdate,dueDate:addMonths(rdate,months),returnedDate:null,
-      returnKind:null,campaignId:a.campaignId,notes:"Nova cobertura"})}
+      returnKind:null,returnNotes:"",keepNotes:"",
+      campaignId:a.campaignId,notes:"Nova cobertura"})}
     save();closeModal();render();
     showNotice("Território "+t.number+" devolvido por "+nome+" em "+fmt(rdate)
       +" ("+(a.returnKind==="completo"?"completo":"parcial")+"), registrado no S-13. "
@@ -906,7 +942,8 @@ function viewPublisher(v,p){
   +'<h3 class="sec">Histórico</h3><section class="card">'
   +(hist.length?'<ul class="hist">'+hist.map(function(a){var t=terrById(a.territoryId);
       return '<li>Território <b>'+esc(t?t.number:"?")+'</b> — '+fmt(a.assignedDate)
-      +' a '+fmt(a.returnedDate)+' ('+(a.returnKind==="completo"?"completo":"parcial")+')</li>'}).join("")+'</ul>'
+      +' a '+fmt(a.returnedDate)+' ('+(a.returnKind==="completo"?"completo":"parcial")+')'
+      +assignmentObsHtml(a)+'</li>'}).join("")+'</ul>'
     :'<p class="dim">Nenhuma devolução registrada ainda.</p>')+'</section>';
   wireBack();wireTerrCards(v);
   $("#editpub").onclick=function(){publisherForm(p)};
