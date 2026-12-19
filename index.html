@@ -329,6 +329,48 @@ function cleanTemplateBody(body){
     .replace(/[ \t]+\n/g,"\n").replace(/\n{3,}/g,"\n\n")
     .replace(/ {2,}/g," ").replace(/ ([.!?,;:])/g,"$1");
   return txt.trim()}
+/* Saudação da imagem do cartão (pedido de Camargo): uma linha de
+   saudação logo acima das informações do território na imagem
+   gerada, ex.: "Olá, Jamenson! Tudo bem?". É editável (Ajustes e
+   janela de envio), aceita {nome} e nunca leva link. Campo vazio
+   = nenhuma saudação na imagem. */
+var DEFAULT_CARD_GREETING="Olá, {nome}! Tudo bem?";
+function cleanCardGreeting(v){
+  return cleanTemplateBody(String(v==null?"":v).replace(/\s*\n\s*/g," "))}
+function cardGreetingTemplate(){
+  if(!state||!state.settings||state.settings.cardGreeting==null)
+    return DEFAULT_CARD_GREETING;
+  return String(state.settings.cardGreeting)}
+function ensureCardGreeting(){
+  if(!state.settings)state.settings={};
+  if(state.settings.cardGreeting==null){
+    state.settings.cardGreeting=DEFAULT_CARD_GREETING;return true}
+  return false}
+function saveCardGreeting(v){
+  if(!state.settings)state.settings={};
+  state.settings.cardGreeting=cleanCardGreeting(v);
+  save();return state.settings.cardGreeting}
+/* Preenche a saudação com o primeiro nome do irmão designado.
+   Sem nome (ou sem prazo), a variável some sem deixar pontuação
+   sobrando: "Olá, {nome}! Tudo bem?" vira "Olá! Tudo bem?". */
+function fillCardGreeting(raw,t,p,a){
+  var txt=cleanCardGreeting(raw==null?cardGreetingTemplate():raw);
+  if(!txt)return "";
+  var full=(p&&p.name)?p.name:(a?pubNameOf(a):"");
+  if(full==="—")full="";
+  var first=String(full||"").trim().split(/\s+/)[0]||"";
+  txt=txt.split("{nome_completo}").join(full||"")
+    .split("{nome}").join(first)
+    .split("{territorio}").join(t?t.number:"")
+    .split("{localidade}").join(t?(t.locality||""):"")
+    .split("{prazo}").join(a&&a.dueDate?fmt(a.dueDate):"")
+    .replace(/\{\w+\}/g,"");
+  txt=txt.replace(/\s+([,.!?;:])/g,"$1")
+    .replace(/,\s*([.!?;:])/g,"$1")
+    .replace(/,\s*,/g,",")
+    .replace(/\s{2,}/g," ").trim()
+    .replace(/^[,;:]\s*/,"");
+  return cleanCardGreeting(txt)}
 /* Garante a Mensagem carinhosa e a Mensagem curta e limpa o link dos
    modelos já salvos neste aparelho. Retorna true se algo mudou. */
 function ensureTemplates(){
@@ -382,6 +424,7 @@ function seedState(){
   return {version:1,
     settings:{congregation:"Jardim América",locality:"Jardim América — Rio Claro, SP",
       defaultMonths:4,backupName:"Jamenson Lisboa",backupPhone:"",lastBackupAt:null,
+      cardGreeting:DEFAULT_CARD_GREETING,
       groupSuperintendentsV1:true,ultimaObsTemplateV1:true},
     territories:terr, publishers:pubs,
     assignments:[{id:"a1",territoryId:"t01",publisherId:"p1",publisherName:"Adalberto Camargo",kind:"pessoal",
@@ -397,6 +440,7 @@ function load(){
     if(raw){var s=JSON.parse(raw); if(s&&s.territories&&s.publishers){state=s;
       var changed=normalizePubs();
       if(ensureTemplates())changed=true;
+      if(ensureCardGreeting())changed=true;
       /* correção da grafia confirmada por Camargo: Gesaias Vencatto */
       state.publishers.forEach(function(p){
         if(p.name==="Jezaías Vencato"||p.name==="Gesaías Vencato"||p.name==="Gesaias Vencato"){
@@ -1400,6 +1444,11 @@ function whatsModal(t,a,mode){
     +'<p style="margin:10px 0 6px"><b>Prévia — é exatamente este texto que vai ser enviado</b> '
     +'<span class="dim">(sem link; a imagem do cartão vai junto)</span></p>'
     +'<div class="msgpreview" id="w-preview">'+esc(messageFromTemplate(first.body,t,p,a))+'</div>'
+    +field("Saudação da imagem",txt("w-greeting",cardGreetingTemplate(),"Ex.: Olá, {nome}! Tudo bem?"),
+      "Esta saudação aparece na imagem do cartão, logo acima das informações do território. Use {nome} para o primeiro nome do irmão. O que estiver neste campo é o que aparece na imagem — sem link. Se deixar vazio, nenhuma saudação aparece.")
+    +'<p style="margin:-4px 0 14px"><b>Na imagem vai aparecer:</b> '
+    +'<span id="w-greeting-preview">'+esc(fillCardGreeting(cardGreetingTemplate(),t,p,a)
+      ||"(nenhuma saudação — campo vazio)")+'</span></p>'
     +field("WhatsApp do irmão (com DDD)",txt("w-phone",p.phone,"Ex.: 19 99999-9999","tel"),
       "Se ficar vazio, o WhatsApp abre para você escolher o contato.")
     +'<section class="sendsteps"><h3>Enviar pelo WhatsApp — em 2 passos</h3>'
@@ -1414,10 +1463,15 @@ function whatsModal(t,a,mode){
     +'<p class="stepstatus" id="w-step-status" role="status"></p></section>'
     +'<div class="btnrow"><button type="button" class="btn" id="w-send-both">Ou tentar imagem + mensagem juntos (num envio só)</button>'
     +'<button type="button" class="btn" id="w-dlimg">Baixar só a imagem do cartão</button></div>'
-    +'<p class="dim">Ao tocar em enviar, o modelo editado é <b>salvo automaticamente</b> '
+    +'<p class="dim">Ao tocar em enviar, o modelo editado e a <b>saudação da imagem</b> são <b>salvos automaticamente</b> '
     +'e o texto vai exatamente como está na prévia. A mensagem também fica <b>copiada neste aparelho</b>: '
     +'se o WhatsApp mostrar só a imagem, toque e segure na conversa e escolha <b>Colar</b>.</p>');
   var bodyEl=$("#w-body"),prevEl=$("#w-preview"),statusEl=$("#w-status"),selEl=$("#w-tpl");
+  var greetingEl=$("#w-greeting"),greetingPrevEl=$("#w-greeting-preview");
+  function currentGreetingRaw(){return greetingEl?greetingEl.value:cardGreetingTemplate()}
+  function refreshGreetingPreview(){
+    var g=fillCardGreeting(currentGreetingRaw(),t,p,a);
+    if(greetingPrevEl)greetingPrevEl.textContent=g||"(nenhuma saudação — campo vazio)"}
   function currentTpl(){return state.templates.find(function(x){return x.id===selEl.value})||state.templates[0]}
   function currentMsg(){return messageFromTemplate(bodyEl.value,t,p,a)}
   function setStatus(txt,cls){statusEl.textContent=txt;statusEl.className="tplstatus "+(cls||"")}
@@ -1440,16 +1494,34 @@ function whatsModal(t,a,mode){
   function setStep(txt,cls){stepEl.textContent=txt;
     stepEl.className="stepstatus "+(cls||"")}
   /* A imagem do cartão já fica gerada ao abrir a janela: assim o
-     toque no passo 2 compartilha na hora, sem perder o gesto. */
-  var cardBlob=null;
-  var cardPromise=composeCardImage(t,a).then(function(blob){
-    cardBlob=blob;return blob}).catch(function(){return null});
+     toque no passo 2 compartilha na hora, sem perder o gesto.
+     Se a saudação for editada, a imagem é gerada de novo com o
+     texto atual do campo — o que estiver no campo é o que aparece
+     na imagem, mesmo sem tocar em salvar. */
+  var cardBlob=null,cardGreetingUsed=null,cardPromise=null,greetingTimer=null;
+  function regenerateCard(){
+    var raw=currentGreetingRaw(),key=cleanCardGreeting(raw);
+    cardGreetingUsed=key;cardBlob=null;
+    cardPromise=composeCardImage(t,a,raw).then(function(blob){
+      if(cardGreetingUsed===key)cardBlob=blob;
+      return blob}).catch(function(){return null});
+    return cardPromise}
+  regenerateCard();
+  if(greetingEl)greetingEl.addEventListener("input",function(){
+    refreshGreetingPreview();
+    setStatus("Você editou a saudação da imagem. Ao enviar ou baixar, eu salvo a edição e a imagem sai com a saudação do campo.","warn");
+    clearTimeout(greetingTimer);
+    greetingTimer=setTimeout(regenerateCard,350)});
   function withCardBlob(fn,onErr){
-    if(cardBlob){fn(cardBlob);return}
-    cardPromise.then(function(blob){
-      if(blob){fn(blob);return}
-      composeCardImage(t,a).then(function(b2){cardBlob=b2;fn(b2)})
-        .catch(onErr)})}
+    var key=cleanCardGreeting(currentGreetingRaw());
+    if(cardBlob&&cardGreetingUsed===key){fn(cardBlob);return}
+    var pr=(cardPromise&&cardGreetingUsed===key)?cardPromise:regenerateCard();
+    pr.then(function(blob){
+      if(blob&&cardGreetingUsed===cleanCardGreeting(currentGreetingRaw())){
+        fn(blob);return}
+      composeCardImage(t,a,currentGreetingRaw()).then(function(b2){
+        cardBlob=b2;cardGreetingUsed=cleanCardGreeting(currentGreetingRaw());
+        fn(b2)}).catch(onErr)})}
   /* Prepara o envio com o texto ATUAL do campo editável — mesmo sem
      tocar em “Salvar este modelo”: a edição é salva automaticamente
      aqui, e a prévia e o texto enviado são o mesmo texto. */
@@ -1462,6 +1534,8 @@ function whatsModal(t,a,mode){
     if(p.id&&phone&&phone!==p.phone)p.phone=phone;
     var tpl=saveTemplate(selEl.value,currentTpl().name,bodyEl.value);
     bodyEl.value=tpl.body;refresh();
+    if(greetingEl){greetingEl.value=saveCardGreeting(currentGreetingRaw());
+      refreshGreetingPreview()}
     return {phone:phone,msg:currentMsg()}}
   /* Reserva: a mensagem fica copiada neste aparelho. Se o WhatsApp
      mostrar só a imagem e descartar o texto, é só colar na conversa. */
@@ -1470,6 +1544,8 @@ function whatsModal(t,a,mode){
       function(){setStep(okText,"ok")},
       function(){if(errText)setStep(errText,"warn")},true)}
   $("#w-dlimg").onclick=function(){
+    if(greetingEl){greetingEl.value=saveCardGreeting(currentGreetingRaw());
+      refreshGreetingPreview()}
     withCardBlob(function(blob){
       download("territorio-"+t.number+".png",blob);
       setStatus("Imagem do cartão do território "+t.number+" baixada.","ok")},
@@ -1531,7 +1607,7 @@ function wrapText(ctx,text,maxW){
     if(ctx.measureText(test).width>maxW&&line){lines.push(line);line=w}else line=test});
   if(line)lines.push(line);return lines;
 }
-function composeCardImage(t,a){
+function composeCardImage(t,a,greetingRaw){
   return new Promise(function(resolve,reject){
     var img=new Image();
     img.onload=function(){
@@ -1542,6 +1618,13 @@ function composeCardImage(t,a){
         var sans="system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif";
         var meas=document.createElement("canvas").getContext("2d");
         var band=[];
+        /* Saudação editável logo acima das informações do
+           território, com o primeiro nome do irmão designado.
+           Campo vazio = nenhuma linha de saudação. Sem link. */
+        var greeting=fillCardGreeting(
+          greetingRaw==null?cardGreetingTemplate():greetingRaw,t,p,a);
+        if(greeting)band.push({text:greeting,
+          font:"bold 48px "+sans,color:"#14532d"});
         band.push({text:"Território nº "+t.number+(t.name?" — "+t.name:""),
           font:"bold 46px "+sans,color:"#14532d"});
         if(a)band.push({text:"Designado para: "+pubNameOf(a)+(a.kind==="grupo"?" (grupo)":""),
@@ -1561,8 +1644,8 @@ function composeCardImage(t,a){
           font:"bold 38px "+sans,color:"#92400e"});
         if(t.doVisit)band.push({text:"Visitar: "+t.doVisit,font:"36px "+sans,color:"#111"});
         /* Sem link na imagem (decisão de Camargo): só mapa, título,
-           designado, datas, "não visitar" e a observação da última
-           cobertura, quando existir. */
+           saudação, designado, datas, "não visitar" e a observação
+           da última cobertura, quando existir. */
         var lines=[];
         band.forEach(function(b){meas.font=b.font;
           wrapText(meas,b.text,mapW).forEach(function(l){
@@ -1806,7 +1889,7 @@ function onImportFile(file){
         state=pendingImport;pendingImport=null;
         if(!state.settings)state.settings=seedState().settings;
         if(!state.templates)state.templates=seedState().templates;
-        ensureTemplates();
+        ensureTemplates();ensureCardGreeting();
         if(!state.ideas)state.ideas=[];
         if(!state.campaigns)state.campaigns=[];
         normalizePubs();applyGroupSuperintendentsOnce();
@@ -1818,6 +1901,7 @@ function onImportFile(file){
 /* ===== ajustes ===== */
 function viewSettings(v){
   var s=state.settings;
+  var greetCtx=previewContext();
   v.innerHTML='<h2 class="sec">Ajustes</h2>'
   +backupCardHtml()
   +'<section class="card"><h3 style="margin:0 0 10px;font-size:23px">Congregação</h3>'
@@ -1834,6 +1918,20 @@ function viewSettings(v){
   +'<p class="dim">Exporte o arquivo aqui e importe no outro aparelho — territórios, mapas trocados, publicadores, S-13, campanhas e modelos vão juntos.</p>'
   +'<div class="btnrow"><button type="button" class="btn primary" id="bk-export">Exportar backup (JSON)</button>'
   +'<button type="button" class="btn" id="bk-import">Importar backup…</button></div></section>'
+  +'<section class="card"><h3 style="margin:0 0 6px;font-size:23px">Saudação da imagem do cartão</h3>'
+  +'<p>Esta saudação aparece na <b>imagem do cartão</b> enviada ao irmão, logo acima das informações do território. '
+  +'Use <b>{nome}</b> para o primeiro nome do irmão designado — ex.: “Olá, {nome}! Tudo bem?” vira “Olá, '
+  +esc(String(greetCtx.p.name||"").trim().split(/\s+/)[0]||"Jamenson")+'! Tudo bem?”. '
+  +'O que estiver neste campo é o que aparece na imagem, sem link. Se deixar vazio, nenhuma saudação aparece. '
+  +'Também dá para editar na própria janela de envio.</p>'
+  +field("Saudação da imagem",txt("s-greeting",cardGreetingTemplate(),"Ex.: Olá, {nome}! Tudo bem?"),
+    "Variáveis: {nome} {nome_completo} {territorio} {localidade} {prazo}.")
+  +'<p style="margin:0 0 6px"><b>Prévia</b> <span class="dim">(exemplo para '+esc(greetCtx.p.name)+')</span></p>'
+  +'<div class="msgpreview" id="s-greeting-preview">'
+  +esc(fillCardGreeting(cardGreetingTemplate(),greetCtx.t,greetCtx.p,greetCtx.a)
+    ||"(nenhuma saudação — campo vazio)")+'</div>'
+  +'<p class="tplstatus" id="s-greeting-status" role="status"></p>'
+  +'<button type="button" class="btn primary block" id="s-greeting-save">Salvar saudação da imagem</button></section>'
   +'<section class="card"><h3 style="margin:0 0 6px;font-size:23px">Modelos de mensagem do WhatsApp</h3>'
   +'<p>Edite aqui a <b>Mensagem carinhosa</b> e a <b>Mensagem curta</b> do seu jeito e toque em <b>Salvar</b> em cada uma. A <b>prévia</b> mostra como a mensagem chega para o irmão — e é exatamente esse texto, sem link, que vai junto com a imagem do cartão.</p>'
   +templateVarsHtml()
@@ -1873,6 +1971,22 @@ function viewSettings(v){
   $("#bk-export").onclick=function(){downloadBackup();
     showNotice("Backup completo baixado. Importe esse arquivo no outro aparelho.")};
   $("#bk-import").onclick=function(){var f=$("#hiddenjson");f.value="";f.click()};
+  var greetEl=$("#s-greeting"),greetPrevEl=$("#s-greeting-preview"),
+    greetStatusEl=$("#s-greeting-status");
+  function refreshGreetPreview(){
+    var ctx=previewContext();
+    var g=fillCardGreeting(greetEl.value,ctx.t,ctx.p,ctx.a);
+    greetPrevEl.textContent=g||"(nenhuma saudação — campo vazio)"}
+  greetEl.addEventListener("input",function(){refreshGreetPreview();
+    greetStatusEl.textContent="Alterações ainda não salvas — toque em Salvar saudação da imagem para guardar.";
+    greetStatusEl.className="tplstatus warn"});
+  $("#s-greeting-save").onclick=function(){
+    greetEl.value=saveCardGreeting(greetEl.value);
+    refreshGreetPreview();
+    greetStatusEl.textContent=greetEl.value
+      ?"Saudação da imagem salva ✓ É esta saudação, sem link, que aparece na imagem do cartão."
+      :"Saudação apagada ✓ Nenhuma saudação vai aparecer na imagem do cartão.";
+    greetStatusEl.className="tplstatus ok"};
   Array.prototype.forEach.call(v.querySelectorAll("[data-tpl-save]"),function(b){
     var id=b.getAttribute("data-tpl-save");
     var nameEl=document.getElementById("tpl-name-"+id);
