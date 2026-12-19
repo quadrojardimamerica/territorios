@@ -35,11 +35,39 @@ header.top h1{font-family:Georgia,"Times New Roman",serif;font-size:34px;line-he
 header.top p.sub{margin:4px 0 0;color:var(--dim);font-size:19px}
 .aviso{margin:16px 0 4px;background:var(--amberbg);color:var(--amber);border:2px solid currentColor;
   border-radius:14px;padding:14px 16px;font-weight:700;font-size:18px}
+/* Navegação com os ícones 3D aprovados por Camargo: ícone em cima,
+   nome da aba escrito embaixo, grande e fácil de tocar no celular.
+   6 abas numa fileira no computador; 3 + 3 no celular, sem rolagem
+   lateral. Se a imagem falhar, ela some e fica só o nome. */
 nav.tabs{position:sticky;top:0;z-index:30;background:var(--bg);padding:12px 0 10px;
-  display:flex;flex-wrap:wrap;gap:8px}
-nav.tabs button{flex:1 1 auto;min-height:54px;padding:10px 14px;border-radius:999px;
-  border:2px solid var(--border);background:var(--surface);font-weight:800;font-size:17px}
+  display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+nav.tabs button{display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:6px;min-height:88px;padding:10px 4px;border-radius:18px;
+  border:2px solid var(--border);background:var(--surface);font-weight:800;
+  font-size:16px;line-height:1.15;text-align:center}
+nav.tabs button .tablabel{white-space:nowrap;letter-spacing:-.02em;max-width:100%;
+  overflow:hidden;text-overflow:ellipsis}
 nav.tabs button.on{background:var(--accent);border-color:var(--accent);color:var(--onaccent)}
+nav.tabs button.on .appicon{box-shadow:0 0 0 3px rgba(255,255,255,.9),0 3px 8px rgba(0,0,0,.30)}
+@media (max-width:900px){
+  nav.tabs{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media (max-width:700px){
+  nav.tabs button{min-height:82px;font-size:14px;padding:9px 2px}
+}
+@media (max-width:370px){
+  nav.tabs button{font-size:13px}
+  nav.tabs .appicon{width:34px;height:34px}
+}
+/* Ícone 3D (imagem quadrada com fundo branco): a moldura arredondada
+   recorta o branco e o ícone aparece como um azulejo de aplicativo. */
+.appicon{display:inline-flex;flex:0 0 auto;width:38px;height:38px;border-radius:11px;
+  overflow:hidden;background:#fff;box-shadow:0 2px 6px rgba(20,60,30,.28)}
+.appicon img{width:100%;height:100%;object-fit:cover;transform:scale(1.14);display:block}
+.appicon.title{width:46px;height:46px;border-radius:13px}
+.appicon.small{width:32px;height:32px;border-radius:9px}
+h2.sec,h3.sec{display:flex;align-items:center;gap:11px;flex-wrap:wrap}
+.cardtitle{display:flex;align-items:center;gap:11px}
 h2.sec{font-size:26px;margin:26px 0 10px}
 h3.sec{font-size:21px;margin:22px 0 8px}
 p.dim,.dim{color:var(--dim)}
@@ -113,9 +141,11 @@ textarea{min-height:110px;resize:vertical}
 .listrow{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;
   padding:14px 0;border-bottom:1px solid var(--border)}
 .listrow:last-child{border-bottom:0}
-.notice{position:sticky;top:78px;z-index:40;background:var(--greenbg);color:var(--accent2);
+.notice{position:sticky;top:118px;z-index:40;background:var(--greenbg);color:var(--accent2);
   border:2px solid var(--accent);border-radius:14px;padding:14px 16px;font-weight:800;margin:10px 0}
 @media (prefers-color-scheme:dark){.notice{color:var(--accent)}}
+@media (max-width:900px){.notice{top:214px}}
+@media (max-width:700px){.notice{top:202px}}
 .errorbox{background:var(--redbg);color:var(--red);border:2px solid var(--red);border-radius:14px;
   padding:14px 16px;font-weight:800;margin:10px 0}
 .modalback{position:fixed;inset:0;background:rgba(10,20,12,.55);z-index:60;overflow:auto;
@@ -974,9 +1004,23 @@ var tab="painel", selTerr=null, selPub=null, selCamp=null;
 var terrFilter="todos", terrSearch="", pubSearch="", pubPrivFilter="todos", pubGroupFilter="todos";
 var TABS=[["painel","Painel"],["territorios","Territórios"],["publicadores","Publicadores"],
 ["campanhas","Campanhas"],["relatorios","Relatórios"],["ajustes","Ajustes"]];
+/* Ícones 3D aprovados por Camargo, um para cada aba (a casinha é a
+   aba Campanhas, o "campo"). Caminho relativo: funciona no GitHub
+   Pages e no espaço. Se a imagem não carregar, ela se esconde sem
+   quebrar o layout — fica só o nome escrito. */
+var TAB_ICONS={painel:"icone-painel.png",territorios:"icone-territorios.png",
+  publicadores:"icone-publicadores.png",campanhas:"icone-campo.png",
+  relatorios:"icone-relatorios.png",ajustes:"icone-ajustes.png"};
+function iconHtml(key,cls){
+  var f=TAB_ICONS[key];if(!f)return "";
+  return '<span class="appicon '+(cls||"")+'" aria-hidden="true">'
+    +'<img src="assets/icones/'+f+'" alt="" loading="lazy" '
+    +'onerror="this.parentNode.style.display=\'none\'"></span>'}
 function renderTabs(){$("#tabs").innerHTML=TABS.map(function(t){
   var on=tab===t[0]&&!selTerr&&!selPub&&!selCamp;
-  return '<button type="button" class="'+(on?"on":"")+'" data-tab="'+t[0]+'">'+t[1]+'</button>'}).join("");
+  return '<button type="button" class="'+(on?"on":"")+'" data-tab="'+t[0]+'"'
+    +(on?' aria-current="page"':"")+'>'+iconHtml(t[0])
+    +'<span class="tablabel">'+t[1]+'</span></button>'}).join("");
   Array.prototype.forEach.call(document.querySelectorAll("[data-tab]"),function(b){
     b.onclick=function(){tab=b.getAttribute("data-tab");selTerr=selPub=selCamp=null;
       clearTerritoryHash();render()}})}
@@ -1049,7 +1093,8 @@ function backupDue(){var last=state.settings.lastBackupAt;if(!last)return true;
 function backupCardHtml(){
   var last=state.settings.lastBackupAt,name=state.settings.backupName||"Jamenson Lisboa";
   var due=backupDue();
-  return '<section class="card"><h2 style="margin:0 0 6px;font-size:24px">'
+  return '<section class="card"><h2 class="cardtitle" style="margin:0 0 6px;font-size:24px">'
+  +iconHtml("relatorios","small")
   +(due?"Hora do backup do S-13":"Backup do S-13")+'</h2>'
   +'<p style="margin:4px 0">Último backup: <b>'+(last?fmt(last.slice(0,10)):"ainda não enviado")+'</b>. '
   +'A cada 2 dias, envie o backup para <b>'+esc(name)+'</b> (servo de territórios), para não perder as informações.</p>'
@@ -1070,7 +1115,7 @@ function viewPainel(v){
   var ys=serviceYear(td);
   var covered=ts.filter(function(t){var l=lastCompleted(t.id);
     return l&&l>=ys+"-09-01"&&l<=(ys+1)+"-08-31"});
-  var html='<h2 class="sec">Painel</h2><div class="stats">'
+  var html='<h2 class="sec">'+iconHtml("painel","title")+'Painel</h2><div class="stats">'
   +'<div class="stat green"><b>'+disp.length+'</b><span>disponíveis</span></div>'
   +'<div class="stat"><b>'+uso.length+'</b><span>em uso</span></div>'
   +'<div class="stat red"><b>'+venc.length+'</b><span>vencidos</span></div>'
@@ -1097,7 +1142,8 @@ function campProgress(c){var covered=Object.keys(c.covered||{}).length;
   var goal=c.goal||state.territories.length;
   return {covered:covered,goal:goal,pct:goal?Math.min(100,Math.round(covered/goal*100)):0}}
 function campSummary(c){var pr=campProgress(c);
-  return '<section class="card"><h3 style="margin:0 0 4px;font-size:22px">Campanha especial: '+esc(c.name)+'</h3>'
+  return '<section class="card"><h3 class="cardtitle" style="margin:0 0 4px;font-size:22px">'
+  +iconHtml("campanhas","small")+'Campanha especial: '+esc(c.name)+'</h3>'
   +'<p class="dim" style="margin:2px 0">'+fmt(c.start)+(c.end?" a "+fmt(c.end):"")+'</p>'
   +'<div class="progress" role="progressbar" aria-valuenow="'+pr.pct+'" aria-valuemin="0" aria-valuemax="100"><i style="width:'+pr.pct+'%"></i></div>'
   +'<p style="margin:8px 0"><b>'+pr.covered+' de '+pr.goal+'</b> territórios cobertos ('+pr.pct+'%)</p>'
@@ -1121,7 +1167,7 @@ function viewTerritories(v){
     if(!q)return true;
     var a=openAssign(t.id),p=a?pubById(a.publisherId):null;
     return (t.number+" "+t.name+" "+t.locality+" "+(a?pubNameOf(a):"")).toLowerCase().indexOf(q)>=0});
-  v.innerHTML='<h2 class="sec">Territórios ('+ts.length+')</h2>'
+  v.innerHTML='<h2 class="sec">'+iconHtml("territorios","title")+'Territórios ('+ts.length+')</h2>'
   +'<p class="dim">Para <b>devolver</b> um território que está com um irmão, toque no botão grande <b>“Devolver território”</b> no cartão dele (filtro “Em uso” mostra só os designados).</p>'
   +'<input type="search" class="search" id="tsearch" placeholder="Buscar por número, localidade ou irmão…" value="'+esc(terrSearch)+'" aria-label="Buscar território">'
   +'<div class="chips">'+chips.map(function(c){
@@ -1499,7 +1545,7 @@ function viewPublishers(v){
     +list.map(function(o){return '<option value="'+esc(o)+'"'+(cur===o?" selected":"")+'>'
       +esc(labelFn?labelFn(o):o)+'</option>'}).join("")
     +'<option value="sem"'+(cur==="sem"?" selected":"")+'>Ainda não informado</option>'}
-  v.innerHTML='<h2 class="sec">Publicadores ('+state.publishers.length+')</h2>'
+  v.innerHTML='<h2 class="sec">'+iconHtml("publicadores","title")+'Publicadores ('+state.publishers.length+')</h2>'
   +'<p class="dim">Irmãos que podem receber o privilégio de comandar território. Aqui você pode <b>adicionar</b> um novo publicador, <b>editar</b> quem já está na lista (se errar o nome ou o WhatsApp, é só arrumar) e <b>excluir</b> quem não deve mais ficar na lista. No cadastro, marque <b>todos os privilégios</b> do irmão — a mesma pessoa pode ser, ao mesmo tempo, publicador, pioneiro regular, servo ministerial e ancião — e escolha o <b>grupo de serviço</b> (Grupo 1 a Grupo 5). Tudo fica salvo neste aparelho na hora.</p>'
   +'<h3 class="sec" style="margin-top:18px">Grupos de serviço</h3>'
   +'<section class="card">'+GROUPS.map(function(g){
@@ -1673,7 +1719,7 @@ function deletePublisher(p){
 }
 /* ===== campanhas ===== */
 function viewCampaigns(v){
-  v.innerHTML='<h2 class="sec">Campanhas especiais</h2>'
+  v.innerHTML='<h2 class="sec">'+iconHtml("campanhas","title")+'Campanhas especiais</h2>'
   +'<p class="dim">Nos meses de campanha especial da organização, acompanhe aqui quantos territórios já foram cobertos e quantos faltam.</p>'
   +(state.campaigns.length?state.campaigns.map(campSummary).join("")
     :'<div class="card">Nenhuma campanha criada ainda.</div>')
@@ -2478,7 +2524,7 @@ function csvCell(s){return '"'+String(s==null?"":s).replace(/"/g,'""')+'"'}
 function viewReports(v){
   if(reportYear===null)reportYear=serviceYear(todayStr());
   var years=[];for(var y=serviceYear(todayStr())-2;y<=serviceYear(todayStr())+1;y++)years.push(y);
-  v.innerHTML='<h2 class="sec">Relatórios</h2>'
+  v.innerHTML='<h2 class="sec">'+iconHtml("relatorios","title")+'Relatórios</h2>'
   +'<section class="card"><h3 style="margin:0 0 6px;font-size:23px">Registro de Designação de Território (S-13)</h3>'
   +'<p class="dim">Modelo oficial S-13-T 01/22, preenchido sozinho a partir das designações e devoluções registradas no aplicativo.</p>'
   +field("Ano de Serviço",'<select id="r-year">'+years.map(function(y){
@@ -2641,7 +2687,7 @@ function onImportFile(file){
 function viewSettings(v){
   var s=state.settings;
   var greetCtx=previewContext();
-  v.innerHTML='<h2 class="sec">Ajustes</h2>'
+  v.innerHTML='<h2 class="sec">'+iconHtml("ajustes","title")+'Ajustes</h2>'
   +accountCardHtml()
   +backupCardHtml()
   +'<section class="card"><h3 style="margin:0 0 10px;font-size:23px">Congregação</h3>'
