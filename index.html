@@ -61,6 +61,12 @@ p.dim,.dim{color:var(--dim)}
 .pill.use{background:var(--surface2);color:var(--text)}
 .pill.late{background:var(--redbg);color:var(--red)}
 .pill.soon{background:var(--amberbg);color:var(--amber)}
+.pill.priv{background:var(--surface2);color:var(--accent2);border:1px solid var(--border)}
+.pill.grp{background:var(--amberbg);color:var(--amber)}
+@media (prefers-color-scheme:dark){.pill.priv{color:var(--accent)}}
+.filters2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0 2px}
+@media (max-width:560px){.filters2{grid-template-columns:1fr}}
+.pubmeta{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 2px}
 @media (prefers-color-scheme:dark){.pill.ok{color:var(--accent)}}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:54px;
   padding:12px 20px;border-radius:14px;border:2px solid var(--border);background:var(--surface);
@@ -169,7 +175,7 @@ function seedState(){
     id:"t"+t.number, number:t.number, name:t.name, locality:t.locality, type:"residencial",
     notes:t.notes, doNotVisit:(t.number==="01"?"Quadra 11 — não bater":""), doVisit:"",
     mapAsset:"assets/cartao-"+t.number+".jpg", mapData:null};});
-  var pubs = SEED_PUBLISHERS.map(function(n,i){return {id:"p"+(i+1),name:n,phone:"",group:"",notes:""}});
+  var pubs = SEED_PUBLISHERS.map(function(n,i){return {id:"p"+(i+1),name:n,phone:"",privilege:"",group:"",notes:""}});
   return {version:1,
     settings:{congregation:"Jardim América",locality:"Jardim América — Rio Claro, SP",
       defaultMonths:4,backupName:"Jamenson Lisboa",backupPhone:"",lastBackupAt:null},
@@ -216,13 +222,33 @@ function daysBetween(a,b){return Math.round((new Date(b+"T12:00:00")-new Date(a+
 function serviceYear(iso){var p=iso.split("-").map(Number);return p[1]>=9?p[0]:p[0]-1}
 function terrById(id){return state.territories.find(function(t){return t.id===id})}
 function pubById(id){return state.publishers.find(function(p){return p.id===id})}
+/* Privilégio e grupo de serviço — listas pré-definidas pedidas por Camargo.
+   Quem já estava cadastrado fica sem os dois até ser editado (não inventar). */
+var PRIVILEGES=["Publicador","Pioneiro regular","Servo ministerial","Ancião"];
+var GROUPS=["Grupo 1","Grupo 2","Grupo 3","Grupo 4","Grupo 5"];
+function pubPrivGroup(p){
+  var parts=[];
+  if(p&&p.privilege)parts.push(p.privilege);
+  if(p&&p.group)parts.push(p.group);
+  return parts.join(" · ")}
+function pubBadges(p){
+  var out="";
+  if(p.privilege)out+='<span class="pill priv">'+esc(p.privilege)+'</span>';
+  if(p.group)out+='<span class="pill grp">'+esc(p.group)+'</span>';
+  if(!out)out='<span class="pill use">Privilégio e grupo ainda não informados</span>';
+  return '<span class="pubmeta">'+out+'</span>'}
 /* Nome de quem comandou: se o publicador for excluído da lista, o nome
    guardado na designação mantém o histórico do S-13 intacto. */
 function pubNameOf(a){var p=a?pubById(a.publisherId):null;
   return p?p.name:((a&&a.publisherName)||"—")}
 function normalizePubs(){
   state.publishers.forEach(function(p){
-    if(p.group==null)p.group="";if(p.phone==null)p.phone="";if(p.notes==null)p.notes=""});
+    if(p.group==null)p.group="";if(p.phone==null)p.phone="";if(p.notes==null)p.notes="";
+    if(p.privilege==null)p.privilege="";
+    /* grupo antigo digitado à mão ("1", "grupo 2") vira o pré-definido */
+    var gm=String(p.group).trim().match(/^(?:grupo\s*)?([1-5])$/i);
+    if(gm)p.group="Grupo "+gm[1];
+    });
   state.assignments.forEach(function(a){
     if(!a.publisherName){var p=pubById(a.publisherId);if(p)a.publisherName=p.name}})}
 function campById(id){return state.campaigns.find(function(c){return c.id===id})}
@@ -275,7 +301,7 @@ function showError(t){$("#msg").innerHTML='<div class="errorbox" role="alert">'+
   window.scrollTo({top:0,behavior:"smooth"})}
 /* ===== navegação ===== */
 var tab="painel", selTerr=null, selPub=null, selCamp=null;
-var terrFilter="todos", terrSearch="", pubSearch="";
+var terrFilter="todos", terrSearch="", pubSearch="", pubPrivFilter="todos", pubGroupFilter="todos";
 var TABS=[["painel","Painel"],["territorios","Territórios"],["publicadores","Publicadores"],
 ["campanhas","Campanhas"],["relatorios","Relatórios"],["ajustes","Ajustes"]];
 function renderTabs(){$("#tabs").innerHTML=TABS.map(function(t){
@@ -533,7 +559,7 @@ function assignForm(t){
     field("Publicador que vai comandar o território",
       '<select id="f-pub">'+state.publishers.slice()
         .sort(function(a,b){return a.name.localeCompare(b.name,"pt-BR")})
-        .map(function(p){return '<option value="'+p.id+'">'+esc(p.name)+'</option>'}).join("")+'</select>')
+        .map(function(p){var pg=pubPrivGroup(p);return '<option value="'+p.id+'">'+esc(p.name+(pg?' — '+pg:''))+'</option>'}).join("")+'</select>')
     +field("Tipo de designação",
       '<select id="f-kind"><option value="pessoal">Pessoal</option>'
       +'<option value="grupo">Grupo (saída de campo)</option></select>')
@@ -623,17 +649,33 @@ function territoryForm(t){
 function viewPublishers(v){
   var q=pubSearch.trim().toLowerCase(),td=todayStr();
   var pubs=state.publishers.slice().sort(function(a,b){return a.name.localeCompare(b.name,"pt-BR")})
-    .filter(function(p){return !q||(p.name+" "+(p.group||"")).toLowerCase().indexOf(q)>=0});
+    .filter(function(p){
+      if(pubPrivFilter==="sem"&&p.privilege)return false;
+      if(pubPrivFilter!=="todos"&&pubPrivFilter!=="sem"&&p.privilege!==pubPrivFilter)return false;
+      if(pubGroupFilter==="sem"&&p.group)return false;
+      if(pubGroupFilter!=="todos"&&pubGroupFilter!=="sem"&&p.group!==pubGroupFilter)return false;
+      return !q||(p.name+" "+(p.privilege||"")+" "+(p.group||"")).toLowerCase().indexOf(q)>=0});
+  function filterOptions(list,cur,allLabel){
+    return '<option value="todos"'+(cur==="todos"?" selected":"")+'>'+allLabel+'</option>'
+    +list.map(function(o){return '<option value="'+esc(o)+'"'+(cur===o?" selected":"")+'>'+esc(o)+'</option>'}).join("")
+    +'<option value="sem"'+(cur==="sem"?" selected":"")+'>Ainda não informado</option>'}
   v.innerHTML='<h2 class="sec">Publicadores ('+state.publishers.length+')</h2>'
-  +'<p class="dim">Irmãos que podem receber o privilégio de comandar território. Aqui você pode <b>adicionar</b> um novo publicador, <b>editar</b> quem já está na lista (se errar o nome ou o WhatsApp, é só arrumar) e <b>excluir</b> quem não deve mais ficar na lista. Tudo fica salvo neste aparelho na hora.</p>'
+  +'<p class="dim">Irmãos que podem receber o privilégio de comandar território. Aqui você pode <b>adicionar</b> um novo publicador, <b>editar</b> quem já está na lista (se errar o nome ou o WhatsApp, é só arrumar) e <b>excluir</b> quem não deve mais ficar na lista. No cadastro, escolha o <b>privilégio</b> (publicador, pioneiro regular, servo ministerial ou ancião) e o <b>grupo de serviço</b> (Grupo 1 a Grupo 5). Tudo fica salvo neste aparelho na hora.</p>'
   +'<button type="button" class="btn primary block copylink" id="newpub">+ Adicionar novo publicador</button>'
-  +'<input type="search" class="search" id="psearch" style="margin-top:14px" placeholder="Buscar irmão…" value="'+esc(pubSearch)+'" aria-label="Buscar publicador">'
-  +'<section class="card" style="margin-top:14px">'+(pubs.length?pubs.map(function(p){
+  +'<input type="search" class="search" id="psearch" style="margin-top:14px" placeholder="Buscar irmão, privilégio ou grupo…" value="'+esc(pubSearch)+'" aria-label="Buscar publicador">'
+  +'<div class="filters2">'
+  +field("Filtrar por privilégio",'<select id="pprivfilter">'+filterOptions(PRIVILEGES,pubPrivFilter,"Todos os privilégios")+'</select>')
+  +field("Filtrar por grupo de serviço",'<select id="pgroupfilter">'+filterOptions(GROUPS,pubGroupFilter,"Todos os grupos")+'</select>')
+  +'</div>'
+  +((pubPrivFilter!=="todos"||pubGroupFilter!=="todos"||q)
+     ?'<p class="dim" style="margin:2px 0 8px">Mostrando <b>'+pubs.length+'</b> de '+state.publishers.length+' publicadores. '
+      +'<button type="button" class="btn" id="pclearfilters" style="min-height:44px;padding:6px 14px">Limpar filtros</button></p>':"")
+  +'<section class="card" style="margin-top:8px">'+(pubs.length?pubs.map(function(p){
       var held=state.assignments.filter(function(a){return a.publisherId===p.id&&!a.returnedDate});
       var late=held.filter(function(a){return a.dueDate<td});
       return '<div class="listrow" style="display:block"><div><b style="font-size:20px">'+esc(p.name)+'</b>'
-      +'<br><span class="dim">'+(p.phone?"WhatsApp: "+esc(p.phone):"WhatsApp ainda não cadastrado")
-      +(p.group?' · Grupo de serviço: '+esc(p.group):"")
+      +pubBadges(p)
+      +'<span class="dim">'+(p.phone?"WhatsApp: "+esc(p.phone):"WhatsApp ainda não cadastrado")
       +' · '+held.length+' território(s) em mãos'
       +(late.length?' · <span class="donot">'+late.length+' vencido(s)</span>':"")+'</span></div>'
       +'<div class="btnrow tight" style="margin-bottom:0">'
@@ -641,11 +683,15 @@ function viewPublishers(v){
       +'<button type="button" class="btn" data-edit-pub="'+p.id+'">Editar</button>'
       +'<button type="button" class="btn danger" data-del-pub="'+p.id+'">Excluir</button>'
       +'</div></div>'}).join("")
-    :'<p class="dim">Nenhum publicador encontrado.</p>')+'</section>'
+    :'<p class="dim">Nenhum publicador encontrado com esses filtros.</p>')+'</section>'
   +'<button type="button" class="btn primary block copylink" id="newpub2">+ Adicionar novo publicador</button>';
   $("#psearch").oninput=function(e){pubSearch=e.target.value;
     var pos=e.target.selectionStart;viewPublishers(v);
     var el=$("#psearch");el.focus();el.setSelectionRange(pos,pos)};
+  $("#pprivfilter").onchange=function(e){pubPrivFilter=e.target.value;viewPublishers(v)};
+  $("#pgroupfilter").onchange=function(e){pubGroupFilter=e.target.value;viewPublishers(v)};
+  var cf=$("#pclearfilters");if(cf)cf.onclick=function(){
+    pubPrivFilter="todos";pubGroupFilter="todos";pubSearch="";viewPublishers(v)};
   Array.prototype.forEach.call(v.querySelectorAll("[data-open-pub]"),function(b){
     b.onclick=function(){selPub=b.getAttribute("data-open-pub");render();window.scrollTo(0,0)}});
   Array.prototype.forEach.call(v.querySelectorAll("[data-edit-pub]"),function(b){
@@ -662,8 +708,10 @@ function viewPublisher(v,p){
     .sort(function(a,b){return a.returnedDate<b.returnedDate?1:-1});
   v.innerHTML=backBtn("Voltar aos publicadores")
   +'<h2 class="sec">'+esc(p.name)+'</h2>'
-  +'<section class="card"><dl class="kv"><dt>WhatsApp</dt><dd>'+esc(p.phone||"não cadastrado")+'</dd>'
-  +'<dt>Grupo de serviço</dt><dd>'+esc(p.group||"não informado")+'</dd>'
+  +'<section class="card">'+pubBadges(p)
+  +'<dl class="kv"><dt>Privilégio</dt><dd>'+esc(p.privilege||"ainda não informado — toque em Editar para escolher")+'</dd>'
+  +'<dt>Grupo de serviço</dt><dd>'+esc(p.group||"ainda não informado — toque em Editar para escolher")+'</dd>'
+  +'<dt>WhatsApp</dt><dd>'+esc(p.phone||"não cadastrado")+'</dd>'
   +(p.notes?'<dt>Obs.</dt><dd>'+esc(p.notes)+'</dd>':"")+'</dl>'
   +'<div class="btnrow tight" style="margin-bottom:0">'
   +'<button type="button" class="btn primary" id="editpub">Editar</button>'
@@ -682,14 +730,24 @@ function viewPublisher(v,p){
   $("#delpub").onclick=function(){deletePublisher(p)};
 }
 function publisherForm(p){
-  var isNew=!p;p=p||{name:"",phone:"",group:"",notes:""};
+  var isNew=!p;p=p||{name:"",phone:"",privilege:"",group:"",notes:""};
   openModal(isNew?"Adicionar novo publicador":"Editar publicador",
     '<div id="f-err"></div>'
     +field("Nome do publicador",txt("f-name",p.name,"Nome do irmão"))
     +field("WhatsApp (com DDD)",txt("f-phone",p.phone,"Ex.: 19 99999-9999","tel"),
       "Com o número cadastrado, o envio abre direto na conversa do irmão.")
-    +field("Grupo de serviço",txt("f-group",p.group,"Ex.: Grupo 1"),
-      "Grupo de saída de campo do irmão, se tiver. Pode deixar vazio.")
+    +field("Privilégio",'<select id="f-privilege">'
+      +'<option value=""'+(!p.privilege?" selected":"")+'>— escolher — (ainda não informado)</option>'
+      +PRIVILEGES.map(function(o){return '<option value="'+esc(o)+'"'+(p.privilege===o?" selected":"")+'>'+esc(o)+'</option>'}).join("")
+      +(p.privilege&&PRIVILEGES.indexOf(p.privilege)<0
+        ?'<option value="'+esc(p.privilege)+'" selected>'+esc(p.privilege)+'</option>':"")
+      +'</select>',"Publicador, pioneiro regular, servo ministerial ou ancião.")
+    +field("Grupo de serviço",'<select id="f-group">'
+      +'<option value=""'+(!p.group?" selected":"")+'>— escolher — (ainda não informado)</option>'
+      +GROUPS.map(function(o){return '<option value="'+esc(o)+'"'+(p.group===o?" selected":"")+'>'+esc(o)+'</option>'}).join("")
+      +(p.group&&GROUPS.indexOf(p.group)<0
+        ?'<option value="'+esc(p.group)+'" selected>'+esc(p.group)+'</option>':"")
+      +'</select>',"Grupo de saída de campo do irmão: Grupo 1, 2, 3, 4 ou 5.")
     +field("Observações",area("f-notes",p.notes,2))
     +'<button type="button" class="btn primary block copylink" id="f-save">'
     +(isNew?"Adicionar publicador":"Salvar alterações")+'</button>'
@@ -702,11 +760,12 @@ function publisherForm(p){
     var dup=state.publishers.find(function(x){return x!==p&&norm(x.name)===norm(name)});
     if(dup){formError("Já existe um publicador chamado "+dup.name+" na lista. "
       +"Se for a mesma pessoa, feche esta janela e toque em Editar no nome dele para arrumar.");return}
-    p.name=name;p.phone=val("f-phone");p.group=val("f-group");p.notes=val("f-notes");
+    p.name=name;p.phone=val("f-phone");p.privilege=val("f-privilege");p.group=val("f-group");p.notes=val("f-notes");
     if(isNew){p.id=uid();state.publishers.push(p);pubSearch=""}
     save();closeModal();render();
-    showNotice(isNew?p.name+" adicionado à lista de publicadores e salvo neste aparelho."
-      :"Alterações de "+p.name+" salvas neste aparelho.")};
+    var pg=pubPrivGroup(p);
+    showNotice(isNew?p.name+" adicionado à lista de publicadores"+(pg?" ("+pg+")":"")+" e salvo neste aparelho."
+      :"Alterações de "+p.name+(pg?" ("+pg+")":"")+" salvas neste aparelho.")};
   var del=$("#f-del");if(del)del.onclick=function(){deletePublisher(p)};
 }
 function deletePublisher(p){
