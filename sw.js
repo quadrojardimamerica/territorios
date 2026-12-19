@@ -4,7 +4,7 @@
    continuam guardados pelo próprio aplicativo e sincronizam com o
    servidor quando a internet volta — este arquivo nunca guarda nem
    intercepta as chamadas ao servidor de sincronização. */
-var CACHE = "territorios-app-v3";
+var CACHE = "territorios-app-v4";
 var CORE = [
   "./",
   "./index.html",
@@ -20,9 +20,11 @@ var CORE = [
   "./assets/icones/icone-ajustes.png",
   "./assets/icones/icone-sol.png",
   "./assets/icones/icone-lua.png",
-  "./assets/quadras/territorio-01/mapa-total.jpg",
-  "./assets/quadras/territorio-01/quadra-08.jpg"
+  "./assets/quadras/territorio-01/mapa-total.jpg"
 ];
+for (var q = 1; q <= 11; q++) {
+  CORE.push("./assets/quadras/territorio-01/quadra-" + (q < 10 ? "0" + q : q) + ".jpg");
+}
 for (var i = 1; i <= 20; i++) {
   CORE.push("./assets/cartao-" + (i < 10 ? "0" + i : i) + ".jpg");
 }

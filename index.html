@@ -859,16 +859,36 @@ function normalizeTerritoryData(){
     if(a.sendObservation==null){a.sendObservation="";changed=true}
     if(!Array.isArray(a.quadrasFeitas)){a.quadrasFeitas=[];changed=true}});
   if(!Array.isArray(state.quadras)){state.quadras=[];changed=true}
-  /* Quadras recortadas por Camargo (espaço Recortar Quadras): a
-     Quadra 8 do território 01 entra uma vez, com as ruas que ele
-     escreveu. As próximas quadras que ele recortar entram aqui. */
-  if(!state.settings.quadrasV1){
-    if(!state.quadras.some(function(q){return q.id==="q-t01-08"}))
-      state.quadras.push({id:"q-t01-08",territoryNumber:"01",numero:8,cor:"#16a34a",
-        ruas:{cima:"Av 50 A",baixo:"Av 52 A",esquerda:"Rua 7 JA",direita:"Rua 6 JA"},
-        imagem:"assets/quadras/territorio-01/quadra-08.jpg",
-        mapaTotal:"assets/quadras/territorio-01/mapa-total.jpg"});
-    state.settings.quadrasV1=true;changed=true}
+  /* Quadras recortadas por Camargo (espaço Recortar Quadras): as
+     11 quadras do território 01, com as ruas exatamente como ele
+     salvou. O mapa total é o mapa ORIGINAL, limpo, sem marcações
+     das quadras — a pintura e a tarja verde vão só nas imagens
+     de cada quadra. */
+  if(!state.settings.quadrasV3){
+    /* Ruas finais conferidas por Camargo em 19/12/2026 20h14
+       (é "Rua 3 A" mesmo, sem o J). */
+    var QUADRAS_T01=[
+      {numero:1,ruas:{cima:"Av 54 A",baixo:"Av 56 A",esquerda:"Rua 8 JA",direita:"Rua 7 JA"}},
+      {numero:2,ruas:{cima:"Av 54 A",baixo:"Av 56 A",esquerda:"Rua 6 JA",direita:"Rua 5 JA"}},
+      {numero:3,ruas:{cima:"Av 54 A",baixo:"Av 56 A",esquerda:"Rua 4 JA",direita:"Rua 3 A"}},
+      {numero:4,ruas:{cima:"Av 52 A",baixo:"Av 54 A",esquerda:"Av José F.Castellano",direita:"Rua 7 JA"}},
+      {numero:5,ruas:{cima:"Av 52 A",baixo:"Av 54 A",esquerda:"Rua 7 JA",direita:"Rua 6 JA"}},
+      {numero:6,ruas:{cima:"Av 52 A",baixo:"Av 54 A",esquerda:"Rua 6 JA",direita:"Rua 5 JA"}},
+      {numero:7,ruas:{cima:"Av 52 A",baixo:"Av 54 A",esquerda:"Rua 5 JA",direita:"Rua 4 JA"}},
+      {numero:8,ruas:{cima:"Av 50 A",baixo:"Av 52 A",esquerda:"Rua 7 JA",direita:"Rua 6 JA"}},
+      {numero:9,ruas:{cima:"Av 50 A",baixo:"Av 52 A",esquerda:"Rua 6 JA",direita:"Rua 5 JA"}},
+      {numero:10,ruas:{cima:"Av 50 A",baixo:"Av 52 A",esquerda:"Rua 5 JA",direita:"Rua 4 JA"}},
+      {numero:11,ruas:{cima:"Av 50 A",baixo:"Av 52 A",esquerda:"Rua 4 JA",direita:"Rua 3 A"}}];
+    QUADRAS_T01.forEach(function(qd){
+      var id="q-t01-"+(qd.numero<10?"0":"")+qd.numero;
+      var img="assets/quadras/territorio-01/quadra-"+(qd.numero<10?"0":"")+qd.numero+".jpg";
+      var ex=state.quadras.find(function(q){return q.id===id||(q.territoryNumber==="01"&&q.numero===qd.numero)});
+      if(ex){ex.id=id;ex.cor="#16a34a";ex.ruas=qd.ruas;ex.imagem=img;
+        ex.mapaTotal="assets/quadras/territorio-01/mapa-total.jpg"}
+      else state.quadras.push({id:id,territoryNumber:"01",numero:qd.numero,cor:"#16a34a",
+          ruas:qd.ruas,imagem:img,
+          mapaTotal:"assets/quadras/territorio-01/mapa-total.jpg"})});
+    state.settings.quadrasV3=true;changed=true}
   if(!state.settings.territorio13NaoVisitarV1){
     var t13=(state.territories||[]).find(function(t){return t.number==="13"});
     if(t13&&!String(t13.doNotVisit||"").trim()){
@@ -1458,10 +1478,10 @@ function quadrasSectionHtml(t){
   +' O progresso se atualiza na devolução (completa ou parcial).</p>'
   +(total?'<button type="button" class="mapatotalbtn" data-zoom-src="'+esc(total)
     +'" data-zoom-title="Mapa total do território '+esc(t.number)
-    +' — quadras numeradas" aria-label="Ampliar o mapa total do território '
+    +'" aria-label="Ampliar o mapa total do território '
     +esc(t.number)+'"><img src="'+esc(total)+'" alt="Mapa total do território '
-    +esc(t.number)+' com as quadras numeradas"></button>'
-    +'<p class="mapzoomhint">Mapa total — toque para ampliar</p>':"")
+    +esc(t.number)+' (mapa original, sem marcações)"></button>'
+    +'<p class="mapzoomhint">Mapa total (original, sem marcações) — toque para ampliar</p>':"")
   +'<div class="quadragrid">'+qs.map(function(q){
       var feita=pr.feitas.indexOf(q.numero)>=0;
       var ruas=[q.ruas&&q.ruas.cima,q.ruas&&q.ruas.baixo,
