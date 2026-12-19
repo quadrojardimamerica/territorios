@@ -63,6 +63,7 @@ p.dim,.dim{color:var(--dim)}
 .pill.soon{background:var(--amberbg);color:var(--amber)}
 .pill.priv{background:var(--surface2);color:var(--accent2);border:1px solid var(--border)}
 .pill.grp{background:var(--amberbg);color:var(--amber)}
+.pill.sup{background:var(--accent);color:var(--onaccent)}
 @media (prefers-color-scheme:dark){.pill.priv{color:var(--accent)}}
 .filters2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0 2px}
 @media (max-width:560px){.filters2{grid-template-columns:1fr}}
@@ -120,13 +121,23 @@ table.s13 th{background:#eee}
 @media (max-width:640px){.tablewrap{overflow-x:visible}table.s13{font-size:14px}
   table.s13 th,table.s13 td{padding:5px}}
 #printarea{display:none}
+#printarea.show{display:block;position:fixed;inset:0;overflow:auto;z-index:80;
+  background:#fff;color:#000;padding:18px 14px calc(28px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+#printarea .printsheet{max-width:920px;margin:0 auto;font-family:Georgia,"Times New Roman",serif}
+#printarea h1{font-size:22px;text-align:center;margin:0 0 4px}
+#printarea h2{font-size:17px;text-align:center;margin:0 0 14px;font-weight:400}
+#printarea .s12{border:2px solid #000}
+.printbar{max-width:920px;margin:0 auto 16px;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.printbar p{font-size:19px;line-height:1.45;margin:0 0 12px}
 @media print{
   body{background:#fff}
   #app{display:none!important}
-  #printarea{display:block;color:#000;font-family:Georgia,"Times New Roman",serif}
-  #printarea h1{font-size:20px;text-align:center;margin:0 0 4px}
-  #printarea h2{font-size:16px;text-align:center;margin:0 0 14px;font-weight:400}
-  #printarea .s12{border:2px solid #000}
+  .printbar{display:none!important}
+  #printarea{display:block!important;position:static;overflow:visible;padding:0;
+    color:#000;font-family:Georgia,"Times New Roman",serif}
+  #printarea .tablewrap{overflow:visible;border:0}
+  #printarea table.s13{font-size:10.5px}
+  #printarea table.s13 th,#printarea table.s13 td{padding:4px}
   @page{margin:12mm}
 }
 .hist{margin:0;padding:0;list-style:none}
@@ -168,6 +179,32 @@ var SEED_TERRITORIES = [{"number": "01", "locality": "Jardim América", "name": 
 var SEED_PUBLISHERS = ["Adalberto Camargo","Marcel Silvério","Adriano Carbonato","Samuel Chinetz",
 "Rogério Balista","Guerino Bastelli","Laércio Paulino","Lucas Carbonato","Gesaias Vencatto",
 "Jorge Ramos","René Mordente"];
+/* Grupos de serviço e seus Superintendentes, definidos por Camargo:
+   Grupo 1 — Guerino Bastelli; Grupo 2 — Rogério Balista;
+   Grupo 3 — Adriano Carbonato; Grupo 4 — Marcel Silvério;
+   Grupo 5 — Laércio Paulino. */
+var GROUPS=["Grupo 1","Grupo 2","Grupo 3","Grupo 4","Grupo 5"];
+var GROUP_SUPERVISORS={"Grupo 1":"Guerino Bastelli","Grupo 2":"Rogério Balista",
+"Grupo 3":"Adriano Carbonato","Grupo 4":"Marcel Silvério","Grupo 5":"Laércio Paulino"};
+function normPersonName(x){return String(x||"").trim().toLowerCase().replace(/\s+/g," ")
+  .normalize("NFD").replace(/[\u0300-\u036f]/g,"")}
+function supervisorGroupForName(name){
+  var n=normPersonName(name);
+  if(n==="adriano carbinato")return "Grupo 3"; /* grafia do ditado por voz */
+  for(var i=0;i<GROUPS.length;i++){
+    if(normPersonName(GROUP_SUPERVISORS[GROUPS[i]])===n)return GROUPS[i]}
+  return ""}
+function groupSupervisor(group){return GROUP_SUPERVISORS[group]||""}
+function groupLabel(group){
+  var sup=groupSupervisor(group);
+  return sup?group+" · Superintendente: "+sup:group}
+/* O título acompanha o cadastro: só aparece enquanto o irmão estiver
+   no grupo do qual é Superintendente. Se o grupo for alterado na edição,
+   o título deixa de aparecer (nada quebra) e volta se ele retornar. */
+function isGroupSupervisor(pub){
+  return !!(pub&&pub.group&&supervisorGroupForName(pub.name)===pub.group)}
+function supervisorTitle(pub){
+  return isGroupSupervisor(pub)?"Superintendente do "+pub.group:""}
 var LS_KEY = "territorios-congregacao-v1";
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8)}
 function seedState(){
@@ -175,10 +212,12 @@ function seedState(){
     id:"t"+t.number, number:t.number, name:t.name, locality:t.locality, type:"residencial",
     notes:t.notes, doNotVisit:(t.number==="01"?"Quadra 11 — não bater":""), doVisit:"",
     mapAsset:"assets/cartao-"+t.number+".jpg", mapData:null};});
-  var pubs = SEED_PUBLISHERS.map(function(n,i){return {id:"p"+(i+1),name:n,phone:"",privilege:"",group:"",notes:""}});
+  var pubs = SEED_PUBLISHERS.map(function(n,i){return {id:"p"+(i+1),name:n,phone:"",privilege:"",
+    group:supervisorGroupForName(n)||"",notes:""}});
   return {version:1,
     settings:{congregation:"Jardim América",locality:"Jardim América — Rio Claro, SP",
-      defaultMonths:4,backupName:"Jamenson Lisboa",backupPhone:"",lastBackupAt:null},
+      defaultMonths:4,backupName:"Jamenson Lisboa",backupPhone:"",lastBackupAt:null,
+      groupSuperintendentsV1:true},
     territories:terr, publishers:pubs,
     assignments:[{id:"a1",territoryId:"t01",publisherId:"p1",publisherName:"Adalberto Camargo",kind:"pessoal",
       assignedDate:"2026-12-19",dueDate:"2027-04-19",returnedDate:null,returnKind:null,
@@ -201,6 +240,7 @@ function load(){
       state.territories.forEach(function(t){
         if(t.notes&&t.notes.indexOf("Casa do Gesaías")>=0){
           t.notes=t.notes.replace("Casa do Gesaías","Casa do Gesaias");changed=true;}});
+      if(applyGroupSuperintendentsOnce())changed=true;
       if(changed)save();
       return}}
   }catch(e){}
@@ -223,18 +263,28 @@ function serviceYear(iso){var p=iso.split("-").map(Number);return p[1]>=9?p[0]:p
 function terrById(id){return state.territories.find(function(t){return t.id===id})}
 function pubById(id){return state.publishers.find(function(p){return p.id===id})}
 /* Privilégio e grupo de serviço — listas pré-definidas pedidas por Camargo.
-   Quem já estava cadastrado fica sem os dois até ser editado (não inventar). */
+   Quem já estava cadastrado fica sem os dois até ser editado (não inventar),
+   exceto os cinco Superintendentes de grupo, que entram no seu grupo. */
 var PRIVILEGES=["Publicador","Pioneiro regular","Servo ministerial","Ancião"];
-var GROUPS=["Grupo 1","Grupo 2","Grupo 3","Grupo 4","Grupo 5"];
+function applyGroupSuperintendentsOnce(){
+  if(!state.settings)state.settings={};
+  if(state.settings.groupSuperintendentsV1)return false;
+  state.publishers.forEach(function(p){
+    var g=supervisorGroupForName(p.name);
+    if(g)p.group=g});
+  state.settings.groupSuperintendentsV1=true;
+  return true}
 function pubPrivGroup(p){
   var parts=[];
   if(p&&p.privilege)parts.push(p.privilege);
-  if(p&&p.group)parts.push(p.group);
+  if(p&&p.group)parts.push(isGroupSupervisor(p)?supervisorTitle(p):groupLabel(p.group));
   return parts.join(" · ")}
 function pubBadges(p){
   var out="";
+  if(isGroupSupervisor(p))out+='<span class="pill sup">'+esc(supervisorTitle(p))+'</span>';
   if(p.privilege)out+='<span class="pill priv">'+esc(p.privilege)+'</span>';
-  if(p.group)out+='<span class="pill grp">'+esc(p.group)+'</span>';
+  if(p.group)out+='<span class="pill grp">'
+    +esc(isGroupSupervisor(p)?p.group:groupLabel(p.group))+'</span>';
   if(!out)out='<span class="pill use">Privilégio e grupo ainda não informados</span>';
   return '<span class="pubmeta">'+out+'</span>'}
 /* Nome de quem comandou: se o publicador for excluído da lista, o nome
@@ -485,7 +535,7 @@ function viewTerritory(v,t){
     +'<p>Última vez concluído: <b>'+fmt(lastCompleted(t.id))+'</b></p>'
     +'<button type="button" class="btn primary block" id="assignbtn">Designar este território</button></section>';
   }
-  html+='<div class="btnrow"><button type="button" class="btn" id="prints12">Imprimir cartão S-12 (PDF)</button>'
+  html+='<div class="btnrow"><button type="button" class="btn" id="prints12">Abrir cartão S-12 para imprimir / PDF</button>'
   +'<button type="button" class="btn" id="editterr">Editar território</button>'
   +(t.mapData?'<button type="button" class="btn" id="restoremap">Voltar ao mapa original</button>':"")
   +'</div>'
@@ -654,18 +704,28 @@ function viewPublishers(v){
       if(pubPrivFilter!=="todos"&&pubPrivFilter!=="sem"&&p.privilege!==pubPrivFilter)return false;
       if(pubGroupFilter==="sem"&&p.group)return false;
       if(pubGroupFilter!=="todos"&&pubGroupFilter!=="sem"&&p.group!==pubGroupFilter)return false;
-      return !q||(p.name+" "+(p.privilege||"")+" "+(p.group||"")).toLowerCase().indexOf(q)>=0});
-  function filterOptions(list,cur,allLabel){
+      return !q||(p.name+" "+(p.privilege||"")+" "+(p.group||"")+" "
+        +groupSupervisor(p.group)+" "+supervisorTitle(p)).toLowerCase().indexOf(q)>=0});
+  function filterOptions(list,cur,allLabel,labelFn){
     return '<option value="todos"'+(cur==="todos"?" selected":"")+'>'+allLabel+'</option>'
-    +list.map(function(o){return '<option value="'+esc(o)+'"'+(cur===o?" selected":"")+'>'+esc(o)+'</option>'}).join("")
+    +list.map(function(o){return '<option value="'+esc(o)+'"'+(cur===o?" selected":"")+'>'
+      +esc(labelFn?labelFn(o):o)+'</option>'}).join("")
     +'<option value="sem"'+(cur==="sem"?" selected":"")+'>Ainda não informado</option>'}
   v.innerHTML='<h2 class="sec">Publicadores ('+state.publishers.length+')</h2>'
   +'<p class="dim">Irmãos que podem receber o privilégio de comandar território. Aqui você pode <b>adicionar</b> um novo publicador, <b>editar</b> quem já está na lista (se errar o nome ou o WhatsApp, é só arrumar) e <b>excluir</b> quem não deve mais ficar na lista. No cadastro, escolha o <b>privilégio</b> (publicador, pioneiro regular, servo ministerial ou ancião) e o <b>grupo de serviço</b> (Grupo 1 a Grupo 5). Tudo fica salvo neste aparelho na hora.</p>'
+  +'<h3 class="sec" style="margin-top:18px">Grupos de serviço</h3>'
+  +'<section class="card">'+GROUPS.map(function(g){
+      var count=state.publishers.filter(function(p){return p.group===g}).length;
+      return '<div class="listrow"><div><b style="font-size:20px">'+esc(g)+'</b>'
+      +' — Superintendente: <b>'+esc(groupSupervisor(g))+'</b>'
+      +'<br><span class="dim">'+count+' publicador(es) neste grupo</span></div>'
+      +'<button type="button" class="btn" data-group-filter="'+esc(g)+'">Ver grupo</button></div>'}).join("")
+  +'<p class="dim" style="margin:10px 0 0">Toque em “Ver grupo” para ver só os irmãos daquele grupo de serviço.</p></section>'
   +'<button type="button" class="btn primary block copylink" id="newpub">+ Adicionar novo publicador</button>'
   +'<input type="search" class="search" id="psearch" style="margin-top:14px" placeholder="Buscar irmão, privilégio ou grupo…" value="'+esc(pubSearch)+'" aria-label="Buscar publicador">'
   +'<div class="filters2">'
   +field("Filtrar por privilégio",'<select id="pprivfilter">'+filterOptions(PRIVILEGES,pubPrivFilter,"Todos os privilégios")+'</select>')
-  +field("Filtrar por grupo de serviço",'<select id="pgroupfilter">'+filterOptions(GROUPS,pubGroupFilter,"Todos os grupos")+'</select>')
+  +field("Filtrar por grupo de serviço",'<select id="pgroupfilter">'+filterOptions(GROUPS,pubGroupFilter,"Todos os grupos",function(g){return g+" — Superintendente: "+groupSupervisor(g)})+'</select>')
   +'</div>'
   +((pubPrivFilter!=="todos"||pubGroupFilter!=="todos"||q)
      ?'<p class="dim" style="margin:2px 0 8px">Mostrando <b>'+pubs.length+'</b> de '+state.publishers.length+' publicadores. '
@@ -692,6 +752,9 @@ function viewPublishers(v){
   $("#pgroupfilter").onchange=function(e){pubGroupFilter=e.target.value;viewPublishers(v)};
   var cf=$("#pclearfilters");if(cf)cf.onclick=function(){
     pubPrivFilter="todos";pubGroupFilter="todos";pubSearch="";viewPublishers(v)};
+  Array.prototype.forEach.call(v.querySelectorAll("[data-group-filter]"),function(b){
+    b.onclick=function(){pubGroupFilter=b.getAttribute("data-group-filter");
+      viewPublishers(v);window.scrollTo(0,0)}});
   Array.prototype.forEach.call(v.querySelectorAll("[data-open-pub]"),function(b){
     b.onclick=function(){selPub=b.getAttribute("data-open-pub");render();window.scrollTo(0,0)}});
   Array.prototype.forEach.call(v.querySelectorAll("[data-edit-pub]"),function(b){
@@ -710,7 +773,8 @@ function viewPublisher(v,p){
   +'<h2 class="sec">'+esc(p.name)+'</h2>'
   +'<section class="card">'+pubBadges(p)
   +'<dl class="kv"><dt>Privilégio</dt><dd>'+esc(p.privilege||"ainda não informado — toque em Editar para escolher")+'</dd>'
-  +'<dt>Grupo de serviço</dt><dd>'+esc(p.group||"ainda não informado — toque em Editar para escolher")+'</dd>'
+  +'<dt>Grupo de serviço</dt><dd>'+esc(p.group?groupLabel(p.group):"ainda não informado — toque em Editar para escolher")+'</dd>'
+  +(isGroupSupervisor(p)?'<dt>Função no grupo</dt><dd><b>'+esc(supervisorTitle(p))+'</b></dd>':"")
   +'<dt>WhatsApp</dt><dd>'+esc(p.phone||"não cadastrado")+'</dd>'
   +(p.notes?'<dt>Obs.</dt><dd>'+esc(p.notes)+'</dd>':"")+'</dl>'
   +'<div class="btnrow tight" style="margin-bottom:0">'
@@ -744,10 +808,12 @@ function publisherForm(p){
       +'</select>',"Publicador, pioneiro regular, servo ministerial ou ancião.")
     +field("Grupo de serviço",'<select id="f-group">'
       +'<option value=""'+(!p.group?" selected":"")+'>— escolher — (ainda não informado)</option>'
-      +GROUPS.map(function(o){return '<option value="'+esc(o)+'"'+(p.group===o?" selected":"")+'>'+esc(o)+'</option>'}).join("")
+      +GROUPS.map(function(o){return '<option value="'+esc(o)+'"'+(p.group===o?" selected":"")+'>'+esc(o+" — Superintendente: "+groupSupervisor(o))+'</option>'}).join("")
       +(p.group&&GROUPS.indexOf(p.group)<0
         ?'<option value="'+esc(p.group)+'" selected>'+esc(p.group)+'</option>':"")
-      +'</select>',"Grupo de saída de campo do irmão: Grupo 1, 2, 3, 4 ou 5.")
+      +'</select>',isGroupSupervisor(p)
+        ?"Este irmão é o "+supervisorTitle(p)+". Se o grupo dele for alterado aqui, o título de Superintendente deixa de aparecer até ele voltar para este grupo."
+        :"Grupo de saída de campo do irmão: Grupo 1, 2, 3, 4 ou 5, cada um com o seu Superintendente.")
     +field("Observações",area("f-notes",p.notes,2))
     +'<button type="button" class="btn primary block copylink" id="f-save">'
     +(isNew?"Adicionar publicador":"Salvar alterações")+'</button>'
@@ -1048,11 +1114,11 @@ function viewReports(v){
   +field("Ano de serviço",'<select id="r-year">'+years.map(function(y){
       return '<option value="'+y+'"'+(y===reportYear?" selected":"")+'>'+y+"/"+(y+1)+'</option>'}).join("")+'</select>')
   +s13TableHtml(reportYear)
-  +'<div class="btnrow"><button type="button" class="btn primary" id="r-print">Imprimir S-13 (PDF)</button>'
+  +'<div class="btnrow"><button type="button" class="btn primary" id="r-print">Abrir S-13 para imprimir / PDF</button>'
   +'<button type="button" class="btn" id="r-csv">Baixar S-13 em Excel (CSV)</button>'
   +'<button type="button" class="btn" id="r-terrcsv">Baixar lista de territórios (CSV)</button></div></section>'
   +'<section class="card"><h3 style="margin:0 0 6px;font-size:23px">Cartões de Mapa de Território (S-12)</h3>'
-  +'<p class="dim">Abra um território e toque em “Imprimir cartão S-12 (PDF)” — sai a moldura com o mapa, a localidade, o número e os “não visitar”.</p>'
+  +'<p class="dim">Abra um território e toque em “Abrir cartão S-12 para imprimir / PDF” — sai a moldura com o mapa, a localidade, o número e os “não visitar”.</p>'
   +'<div class="btnrow"><button type="button" class="btn" id="r-goterr">Ir para os territórios</button></div></section>';
   $("#r-year").onchange=function(e){reportYear=parseInt(e.target.value,10);viewReports(v)};
   $("#r-print").onclick=function(){
@@ -1084,9 +1150,17 @@ function viewReports(v){
     showNotice("Lista de territórios em Excel (CSV) baixada.")};
   $("#r-goterr").onclick=function(){tab="territorios";render()};
 }
+/* Prévia imprimível dentro da página: a impressão direta é bloqueada na
+   moldura do aplicativo, então mostramos a folha pronta e o irmão imprime
+   ou salva em PDF pelo menu do celular/navegador (sai só a folha). */
 function printHtml(title,sub,inner){
-  $("#printarea").innerHTML='<h1>'+esc(title)+'</h1><h2>'+esc(sub)+'</h2>'+inner;
-  setTimeout(function(){window.print()},60);
+  var pa=$("#printarea");
+  pa.innerHTML='<div class="printbar">'
+  +'<p><b>Folha pronta para imprimir.</b> Para imprimir ou salvar em PDF, use o menu do seu celular ou navegador e toque em <b>Imprimir</b> (ou <b>Salvar como PDF</b>) — sai só esta folha, sem os botões do aplicativo.</p>'
+  +'<button type="button" class="btn primary block copylink" id="printback">← Voltar ao aplicativo</button></div>'
+  +'<div class="printsheet"><h1>'+esc(title)+'</h1><h2>'+esc(sub)+'</h2>'+inner+'</div>';
+  pa.classList.add("show");pa.scrollTop=0;
+  $("#printback").onclick=function(){pa.classList.remove("show");pa.innerHTML=""};
 }
 /* ===== backup ===== */
 function backupObject(){
@@ -1143,7 +1217,7 @@ function onImportFile(file){
         if(!state.templates)state.templates=seedState().templates;
         if(!state.ideas)state.ideas=[];
         if(!state.campaigns)state.campaigns=[];
-        normalizePubs();
+        normalizePubs();applyGroupSuperintendentsOnce();
         save();closeModal();tab="painel";selTerr=selPub=selCamp=null;clearTerritoryHash();render();
         showNotice("Backup importado. Dados atualizados neste aparelho.")};
     }catch(e){showError("Esse arquivo não é um backup válido do aplicativo de territórios.")}};
