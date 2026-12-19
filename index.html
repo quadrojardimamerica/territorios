@@ -1,0 +1,1024 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<title>Territórios da Congregação</title>
+<style>
+:root{
+  color-scheme:light dark;
+  --bg:#f3f6f0; --surface:#ffffff; --surface2:#e9f1e5; --text:#18281c; --dim:#55665a;
+  --border:#d3dfcd; --accent:#166534; --accent2:#14532d; --onaccent:#fff;
+  --amber:#92400e; --amberbg:#fef3c7; --red:#b91c1c; --redbg:#fee2e2;
+  --greenbg:#dcfce7; --whats:#128c4a; --shadow:0 2px 10px rgba(20,60,30,.10);
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#0f160f;--surface:#1a241a;--surface2:#23301f;--text:#eef4ec;--dim:#a9bba6;
+  --border:#33452f;--accent:#4ade80;--accent2:#22c55e;--onaccent:#0b1f10;
+  --amber:#fbbf24;--amberbg:#3a2c07;--red:#f87171;--redbg:#3d1414;--greenbg:#14301c;--whats:#25d366;
+  --shadow:0 2px 10px rgba(0,0,0,.4)}
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  font-size:18px;line-height:1.45;
+  padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.wrap{max-width:1080px;margin:0 auto;padding:16px 16px 48px}
+header.top{padding:22px 0 6px}
+header.top h1{font-family:Georgia,"Times New Roman",serif;font-size:34px;line-height:1.15;margin:0;color:var(--accent2)}
+@media (prefers-color-scheme:dark){header.top h1{color:var(--accent)}}
+header.top p.sub{margin:4px 0 0;color:var(--dim);font-size:19px}
+.aviso{margin:16px 0 4px;background:var(--amberbg);color:var(--amber);border:2px solid currentColor;
+  border-radius:14px;padding:14px 16px;font-weight:700;font-size:18px}
+nav.tabs{position:sticky;top:0;z-index:30;background:var(--bg);padding:12px 0 10px;
+  display:flex;flex-wrap:wrap;gap:8px}
+nav.tabs button{flex:1 1 auto;min-height:54px;padding:10px 14px;border-radius:999px;
+  border:2px solid var(--border);background:var(--surface);font-weight:800;font-size:17px}
+nav.tabs button.on{background:var(--accent);border-color:var(--accent);color:var(--onaccent)}
+h2.sec{font-size:26px;margin:26px 0 10px}
+h3.sec{font-size:21px;margin:22px 0 8px}
+p.dim,.dim{color:var(--dim)}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:18px;
+  padding:18px;box-shadow:var(--shadow);margin:0 0 16px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:6px 0 18px}
+.stat{background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:16px;box-shadow:var(--shadow)}
+.stat b{display:block;font-size:40px;line-height:1.05}
+.stat span{color:var(--dim);font-weight:700}
+.stat.red b{color:var(--red)} .stat.amber b{color:var(--amber)} .stat.green b{color:var(--accent)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+@media (max-width:420px){.grid{grid-template-columns:1fr}}
+.tcard{background:var(--surface);border:1px solid var(--border);border-radius:18px;overflow:hidden;box-shadow:var(--shadow)}
+.tcard img{width:100%;aspect-ratio:2/1;object-fit:cover;display:block;background:var(--surface2)}
+.tcard .body{padding:14px 16px 16px}
+.tcard h3{margin:0 0 2px;font-size:21px}
+.pill{display:inline-block;padding:3px 12px;border-radius:999px;font-weight:800;font-size:15px;vertical-align:middle}
+.pill.ok{background:var(--greenbg);color:var(--accent2)}
+.pill.use{background:var(--surface2);color:var(--text)}
+.pill.late{background:var(--redbg);color:var(--red)}
+.pill.soon{background:var(--amberbg);color:var(--amber)}
+@media (prefers-color-scheme:dark){.pill.ok{color:var(--accent)}}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:54px;
+  padding:12px 20px;border-radius:14px;border:2px solid var(--border);background:var(--surface);
+  font-weight:800;font-size:18px;text-decoration:none;text-align:center}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--onaccent)}
+.btn.whats{background:var(--whats);border-color:var(--whats);color:#fff}
+.btn.danger{background:var(--redbg);border-color:var(--red);color:var(--red)}
+.btn.block{display:flex;width:100%}
+.btnrow{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
+.btnrow .btn{flex:1 1 200px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 16px}
+.chips button{min-height:48px;padding:8px 16px;border-radius:999px;border:2px solid var(--border);
+  background:var(--surface);font-weight:800}
+.chips button.on{background:var(--accent);border-color:var(--accent);color:var(--onaccent)}
+label.f{display:block;margin:0 0 14px;font-weight:800}
+label.f small{display:block;font-weight:400;color:var(--dim);margin-top:2px}
+input[type=text],input[type=tel],input[type=date],input[type=number],input[type=search],select,textarea{
+  width:100%;margin-top:6px;padding:13px 14px;border:2px solid var(--border);border-radius:12px;
+  background:var(--surface);min-height:54px;font-size:18px}
+textarea{min-height:110px;resize:vertical}
+.search{margin:4px 0 6px}
+.progress{height:22px;border-radius:999px;background:var(--surface2);overflow:hidden;border:1px solid var(--border)}
+.progress>i{display:block;height:100%;background:var(--accent);border-radius:999px}
+.listrow{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;
+  padding:14px 0;border-bottom:1px solid var(--border)}
+.listrow:last-child{border-bottom:0}
+.notice{position:sticky;top:78px;z-index:40;background:var(--greenbg);color:var(--accent2);
+  border:2px solid var(--accent);border-radius:14px;padding:14px 16px;font-weight:800;margin:10px 0}
+@media (prefers-color-scheme:dark){.notice{color:var(--accent)}}
+.errorbox{background:var(--redbg);color:var(--red);border:2px solid var(--red);border-radius:14px;
+  padding:14px 16px;font-weight:800;margin:10px 0}
+.modalback{position:fixed;inset:0;background:rgba(10,20,12,.55);z-index:60;overflow:auto;
+  padding:18px 12px calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+.modal{background:var(--surface);color:var(--text);border-radius:20px;max-width:640px;margin:0 auto;padding:22px}
+.modal h2{margin:0 0 14px;font-size:25px}
+.s12{background:#fff;color:#111;border:3px solid #111;border-radius:6px;padding:18px;margin:0 0 16px}
+.s12 .head{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:baseline;
+  border-bottom:2px solid #111;padding-bottom:10px;margin-bottom:12px}
+.s12 .head .loc{font-size:22px;font-weight:800;font-style:italic}
+.s12 .head .num{font-size:22px}.s12 .head .num b{font-size:30px;font-style:italic}
+.s12 button.mapbtn{display:block;width:100%;padding:0;border:0;background:none}
+.s12 img.map{width:100%;display:block;border:1px solid #999}
+.s12 .maphint{color:#444;font-size:15px;margin:6px 0 0;text-align:center}
+.s12 .foot{border-top:2px solid #111;margin-top:12px;padding-top:10px;font-size:17px}
+.donot{color:var(--red);font-weight:800}
+table.s13{border-collapse:collapse;width:100%;background:#fff;color:#111;font-size:15px}
+table.s13 th,table.s13 td{border:1px solid #666;padding:6px 8px;text-align:left;vertical-align:top}
+table.s13 th{background:#eee}
+.tablewrap{overflow-x:auto;border-radius:12px;border:1px solid var(--border)}
+@media (max-width:640px){.tablewrap{overflow-x:visible}table.s13{font-size:14px}
+  table.s13 th,table.s13 td{padding:5px}}
+#printarea{display:none}
+@media print{
+  body{background:#fff}
+  #app{display:none!important}
+  #printarea{display:block;color:#000;font-family:Georgia,"Times New Roman",serif}
+  #printarea h1{font-size:20px;text-align:center;margin:0 0 4px}
+  #printarea h2{font-size:16px;text-align:center;margin:0 0 14px;font-weight:400}
+  #printarea .s12{border:2px solid #000}
+  @page{margin:12mm}
+}
+.hist{margin:0;padding:0;list-style:none}
+.hist li{padding:12px 0;border-bottom:1px solid var(--border)}
+.hist li:last-child{border-bottom:0}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:10px 0}
+.kv dt{font-weight:800;color:var(--dim)} .kv dd{margin:0}
+footer{color:var(--dim);text-align:center;padding:26px 10px 8px;font-size:16px}
+</style>
+</head>
+<body>
+<div id="app" class="wrap">
+  <header class="top">
+    <h1>Territórios da Congregação</h1>
+    <p class="sub" id="subtitle">Jardim América — Rio Claro, SP</p>
+    <div class="aviso">Os dados ficam salvos neste aparelho. Use o backup para passar para outro aparelho.</div>
+  </header>
+  <nav class="tabs" id="tabs" aria-label="Seções do aplicativo"></nav>
+  <div id="msg"></div>
+  <main id="view"></main>
+  <footer>Registro de territórios — designações, devoluções, S-12, S-13 e campanhas especiais.</footer>
+</div>
+<div id="modalroot"></div>
+<div id="printarea"></div>
+<input type="file" id="hiddenfile" accept="image/*" hidden>
+<input type="file" id="hiddenjson" accept="application/json,.json" hidden>
+<script>
+"use strict";
+/* ===== dados iniciais ===== */
+var SEED_TERRITORIES = [{"number": "01", "locality": "Jardim América", "name": "Jardim América — Av 50A a Av 56A", "notes": "Limites pelo cartão S-12-T: Av 50A, Av 52A, Av 54A e Av 56A; Ruas 3A, 4JA, 5JA, 6JA, 7JA e 8JA e Av. José F. Castellano. Quadras numeradas de 1 a 11. Referências no cartão: Eletro Perez, Drogaria Cobrão, Paulistão e posto de gasolina."}, {"number": "02", "locality": "Jardim América", "name": "Jardim América — Av 56A a Av 62A", "notes": "Limites pelo cartão S-12-T: Av 56A, Av 58A, Av 60A e Av 62A; Ruas 3A, 4JA, 5JA e 6JA. Quadras numeradas de 1 a 9. Referência no cartão: campo de futebol ao sul, na Av 62A."}, {"number": "03", "locality": "Jardim América", "name": "Jardim América — Av 56A a Av 62A (lado oeste)", "notes": "Limites pelo cartão S-12-T: Av 56A, Av 58A, Av 60A e Av 62A; Ruas 6JA, 7JA, 8JA e 9JA e Av. José F. Castellano. Quadras numeradas de 1 a 10. Referências no cartão: Cóbal Prefeitura e Casa da Eliana."}, {"number": "04", "locality": "Jardim América", "name": "Jardim América — Av 62A a Av 68A", "notes": "Limites pelo cartão S-12-T: Av 62A, Av 64A, Av 66A e Av 68A; Ruas 3A, 4JA, 5JA, 6JA e 7JA. Quadras numeradas de 1 a 10. Referência no cartão: campo de futebol entre a Av 62A e a Av 66A."}, {"number": "05", "locality": "Jardim América", "name": "Jardim América — Av 62A a Av 68A, Ruas 6JA a 11JA", "notes": "Limites pelo cartão S-12-T: Av 62A, Av 64A, Av 66A e Av 68A; Ruas 6JA, 7JA, 8JA, 9JA, 10JA e 11JA e Av. José F. Castellano. Quadras numeradas de 1 a 12. Referências no cartão: campo de futebol, Casa do Ênio, Casa do Degéa, Casa do Adão, laboratório e Supermercado Savegnago."}, {"number": "06", "locality": "ArcoÍris", "name": "ArcoÍris — Av 68A e Ruas 3A a 12C", "notes": "Limites pelo cartão S-12-T: Av 68A; Ruas 3A, 4C, 5C, 6JA, 7C, 8C e 12C e a Passarela. Quadras numeradas de 1 a 4. Referências no cartão: Casa do Marcelo e Casa da Maria José."}, {"number": "07", "locality": "ArcoÍris", "name": "ArcoÍris — Ruas 1C a 5C e Av 76A", "notes": "Limites pelo cartão S-12-T: Ruas 1C, 2C, 3C, 4C, 5C, 6JA e 3A, Av 76A e as Passarelas. Quadras numeradas de 1 a 3. Referências no cartão: Casa da Maria José, Casa do Carlos, Casa do Gilmar, Casa do Victor e Supermercado Furkim."}, {"number": "08", "locality": "ArcoÍris", "name": "ArcoÍris — Av 68A e Ruas 4C a 16C", "notes": "Limites pelo cartão S-12-T: Av 68A; Ruas 4C, 6JA, 9C, 11C, 12C e 16C e as Passarelas. Quadras numeradas de 1 a 4. Referências no cartão: E.E. Prof. José Cardoso, E.M. Profª Lygia do Carmo, Casa da Virgínia e Casa do Adão."}, {"number": "09", "locality": "ArcoÍris", "name": "ArcoÍris — Ruas 3C a 15C e Av 76A", "notes": "Limites pelo cartão S-12-T: Ruas 3C, 6JA, 9C, 13C, 14C e 15C, Av 76A e a Passarela. Quadras numeradas de 1 a 4. Referências no cartão: Salão do Reino (do outro lado da Av 76A), Casa do Jorge e Chácara/Quadra."}, {"number": "10", "locality": "ArcoÍris", "name": "ArcoÍris — Av 68A a Av 76A, Ruas 9C a 22C", "notes": "Limites pelo cartão S-12-T: Av 68A e Av 76A; Ruas 9C, 17C, 19C, 20C, 21C e 22C e as Passarelas. Quadras numeradas de 1 a 5. Referências no cartão: E.E. Prof. José Cardoso, Tênis & Cia e Lotérica."}, {"number": "11", "locality": "ArcoÍris", "name": "ArcoÍris — Av José F. Castellano, Ruas 17C a 21C", "notes": "Limites pelo cartão S-12-T: Av. José F. Castellano, Av 68A e Av 76A; Ruas 17C, 18C, 19C, 20C e 21C e as Passarelas. Quadras numeradas de 1 a 6. Referências no cartão: Tênis & Cia, Lotérica e Casa do Mário."}, {"number": "12", "locality": "Vila Cristina", "name": "Vila Cristina — Av 58A a Av 60A", "notes": "Limites pelo cartão S-12-T: Av 58A e Av 60A; Ruas 7A, 8A e 9A e Av. José F. Castellano. Quadras numeradas de 1 a 3. Referências no cartão: UBS Vila Cristina e Casa do Djalma."}, {"number": "13", "locality": "Vila Cristina", "name": "Vila Cristina — Av 60A a Av 62A", "notes": "Limites pelo cartão S-12-T: Av 60A e Av 62A; Ruas 7A, 8A e 9A e Av. José F. Castellano. Quadras numeradas de 1 a 3. Referências no cartão: Varejão HortiForte e Victor Games."}, {"number": "14", "locality": "Vila Cristina", "name": "Vila Cristina — Av 62A a Av 66A", "notes": "Limites pelo cartão S-12-T: Av 62A, Av 64A e Av 66A; Ruas 7A, 8A e 9A e Av. José F. Castellano. Quadras numeradas de 1 a 4. Referências no cartão: Supermercado Savegnago, Condomínio Santa Luzia, Casa da Luzia e Padaria São Miguel."}, {"number": "15", "locality": "São Miguel", "name": "São Miguel — Av 66A a Av 70A", "notes": "Limites pelo cartão S-12-T: Av 66A, Av 68A e Av 70A; Ruas 8A e 9A e Av. José F. Castellano. Quadras numeradas de 1 a 3. Referências no cartão: Condomínio Maria Aurora e Casa do Adalberto."}, {"number": "16", "locality": "São Miguel", "name": "São Miguel — Rua 8A, Av 68A a Av 74A", "notes": "Limites pelo cartão S-12-T: Rua 8A; Av 68A, Av 70A, Av 72A e Av 74A e Av. José F. Castellano. Quadras numeradas de 1 a 3. Referências no cartão: Padaria Florença e Matteco Materiais de Construção."}, {"number": "17", "locality": "São Miguel", "name": "São Miguel — Av 68A a Av 70A, Ruas 9A a 13A", "notes": "Limites pelo cartão S-12-T: Av 68A e Av 70A; Ruas 9A, 10A, 11A, 12A e 13A e Av. Ulysses Guimarães. Quadras numeradas de 1 a 5. Referências no cartão: Casa do Gesaías e CAF Máquinas."}, {"number": "18", "locality": "Vila Cristina", "name": "Vila Cristina — Av 64A a Av 68A, Ruas 9A a 11A", "notes": "Limites pelo cartão S-12-T: Av 64A, Av 66A e Av 68A; Ruas 9A, 10A e 11A. Quadras numeradas de 1 a 4. Referência no cartão: Padaria São Miguel."}, {"number": "19", "locality": "Vila Cristina", "name": "Vila Cristina — Av 64A a Av 68A, Ruas 11A a 14A", "notes": "Limites pelo cartão S-12-T: Av 64A, Av 66A e Av 68A; Ruas 11A, 12A, 13A e 14A. Quadras numeradas de 1 a 5. Referências no cartão: Casa da Ana Vaz e Casa do Renê."}, {"number": "20", "locality": "Vila Cristina", "name": "Vila Cristina — Av 62A a Av 64A e Rua 1JB", "notes": "Limites pelo cartão S-12-T: Av 62A e Av 64A; Rua 1JB (Jd. Bandeirante) e Ruas 9A, 10A, 11A e 12A. Quadras numeradas de 1 a 5."}];
+var SEED_PUBLISHERS = ["Adalberto Camargo","Marcel Silvério","Adriano Carbonato","Samuel Chinetz",
+"Rogério Balista","Guerino Bastelli","Laércio Paulino","Lucas Carbonato","Jezaías Vencato",
+"Jorge Ramos","René Mordente"];
+var LS_KEY = "territorios-congregacao-v1";
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8)}
+function seedState(){
+  var terr = SEED_TERRITORIES.map(function(t,i){return {
+    id:"t"+t.number, number:t.number, name:t.name, locality:t.locality, type:"residencial",
+    notes:t.notes, doNotVisit:(t.number==="01"?"Quadra 11 — não bater":""), doVisit:"",
+    mapAsset:"assets/cartao-"+t.number+".jpg", mapData:null};});
+  var pubs = SEED_PUBLISHERS.map(function(n,i){return {id:"p"+(i+1),name:n,phone:"",notes:""}});
+  return {version:1,
+    settings:{congregation:"Jardim América",locality:"Jardim América — Rio Claro, SP",
+      defaultMonths:4,backupName:"Jamenson Lisboa",backupPhone:"",lastBackupAt:null},
+    territories:terr, publishers:pubs,
+    assignments:[{id:"a1",territoryId:"t01",publisherId:"p1",kind:"pessoal",
+      assignedDate:"2026-12-19",dueDate:"2027-04-19",returnedDate:null,returnKind:null,
+      campaignId:null,notes:""}],
+    campaigns:[],
+    templates:[
+      {id:"tpl1",name:"Mensagem carinhosa",body:"Olá, {nome}! Tudo bem?\n\nVocê recebeu o território nº {territorio}, na localidade {localidade}. Por favor, devolva até {prazo}.\n\nNão visitar:\n{nao_visitar}\n\nQuando terminar de trabalhar o território, me avise para eu registrar a devolução. Muito obrigado pelo seu esforço no serviço!"},
+      {id:"tpl2",name:"Mensagem curta",body:"Olá, {nome}! Território nº {territorio} ({localidade}) para você, devolver até {prazo}. Não visitar: {nao_visitar}. Obrigado!"}],
+    ideas:[]};
+}
+var state;
+function load(){
+  try{var raw=localStorage.getItem(LS_KEY);
+    if(raw){var s=JSON.parse(raw); if(s&&s.territories&&s.publishers){state=s;return}}
+  }catch(e){}
+  state=seedState(); save();
+}
+function save(){try{localStorage.setItem(LS_KEY,JSON.stringify(state))}catch(e){
+  showError("Não consegui salvar neste aparelho (espaço cheio?). Faça um backup em Ajustes.");}}
+/* ===== utilidades ===== */
+function $(s,r){return (r||document).querySelector(s)}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){
+  return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function todayStr(){var d=new Date();var l=new Date(d.getTime()-d.getTimezoneOffset()*60000);
+  return l.toISOString().slice(0,10)}
+function fmt(iso){if(!iso)return "—";var p=String(iso).slice(0,10).split("-");
+  return p.length===3?p[2]+"/"+p[1]+"/"+p[0]:iso}
+function addMonths(iso,m){var d=new Date(iso+"T12:00:00");d.setMonth(d.getMonth()+m);
+  var l=new Date(d.getTime()-d.getTimezoneOffset()*60000);return l.toISOString().slice(0,10)}
+function daysBetween(a,b){return Math.round((new Date(b+"T12:00:00")-new Date(a+"T12:00:00"))/86400000)}
+function serviceYear(iso){var p=iso.split("-").map(Number);return p[1]>=9?p[0]:p[0]-1}
+function terrById(id){return state.territories.find(function(t){return t.id===id})}
+function pubById(id){return state.publishers.find(function(p){return p.id===id})}
+function campById(id){return state.campaigns.find(function(c){return c.id===id})}
+function openAssign(tid){return state.assignments.find(function(a){
+  return a.territoryId===tid&&!a.returnedDate})}
+function statusOf(t){var a=openAssign(t.id);if(!a)return "disponivel";var td=todayStr();
+  if(a.dueDate<td)return "vencido";if(daysBetween(td,a.dueDate)<=30)return "avencer";return "emuso"}
+var STATUS={disponivel:["Disponível","ok"],emuso:["Em uso","use"],vencido:["Vencido","late"],avencer:["Vence em breve","soon"]};
+function pill(t){var s=STATUS[statusOf(t)];return '<span class="pill '+s[1]+'">'+s[0]+'</span>'}
+function lastCompleted(tid){var done=state.assignments.filter(function(a){
+  return a.territoryId===tid&&a.returnedDate&&a.returnKind==="completo"})
+  .sort(function(a,b){return a.returnedDate<b.returnedDate?1:-1});
+  return done.length?done[0].returnedDate:null}
+function mapSrc(t){return t.mapData||t.mapAsset}
+function sortedTerr(){return state.territories.slice().sort(function(a,b){
+  return parseFloat(a.number)-parseFloat(b.number)||a.number.localeCompare(b.number)})}
+function whatsNumber(phone){var n=String(phone||"").replace(/\D/g,"");
+  if(n&&n.length<=11)n="55"+n;return n}
+function whatsLink(phone,msg){var n=whatsNumber(phone);
+  return "https://wa.me/"+(n?n:"")+"?text="+encodeURIComponent(msg)}
+function download(name,content,type){var blob=content instanceof Blob?content:
+  new Blob([content],{type:type||"text/plain;charset=utf-8"});
+  var url=URL.createObjectURL(blob);var a=document.createElement("a");
+  a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(function(){URL.revokeObjectURL(url)},4000)}
+var msgTimer=null;
+function showNotice(t){$("#msg").innerHTML='<div class="notice" role="status">'+esc(t)+'</div>';
+  clearTimeout(msgTimer);msgTimer=setTimeout(function(){$("#msg").innerHTML=""},9000);
+  window.scrollTo({top:0,behavior:"smooth"})}
+function showError(t){$("#msg").innerHTML='<div class="errorbox" role="alert">'+esc(t)+'</div>';
+  window.scrollTo({top:0,behavior:"smooth"})}
+/* ===== navegação ===== */
+var tab="painel", selTerr=null, selPub=null, selCamp=null;
+var terrFilter="todos", terrSearch="", pubSearch="";
+var TABS=[["painel","Painel"],["territorios","Territórios"],["publicadores","Publicadores"],
+["campanhas","Campanhas"],["relatorios","Relatórios"],["ajustes","Ajustes"]];
+function renderTabs(){$("#tabs").innerHTML=TABS.map(function(t){
+  var on=tab===t[0]&&!selTerr&&!selPub&&!selCamp;
+  return '<button type="button" class="'+(on?"on":"")+'" data-tab="'+t[0]+'">'+t[1]+'</button>'}).join("");
+  Array.prototype.forEach.call(document.querySelectorAll("[data-tab]"),function(b){
+    b.onclick=function(){tab=b.getAttribute("data-tab");selTerr=selPub=selCamp=null;render()}})}
+function render(){
+  var cong=state.settings.congregation||"",loc=state.settings.locality||"";
+  $("#subtitle").textContent=loc.indexOf(cong)===0?loc:(cong+" — "+loc);
+  renderTabs();
+  var v=$("#view");
+  if(selTerr)return viewTerritory(v,terrById(selTerr));
+  if(selPub)return viewPublisher(v,pubById(selPub));
+  if(selCamp)return viewCampaign(v,campById(selCamp));
+  ({painel:viewPainel,territorios:viewTerritories,publicadores:viewPublishers,
+    campanhas:viewCampaigns,relatorios:viewReports,ajustes:viewSettings}[tab])(v);
+}
+function backBtn(label){return '<div class="btnrow"><button type="button" class="btn" id="backbtn">← '+esc(label)+'</button></div>'}
+function wireBack(){var b=$("#backbtn");if(b)b.onclick=function(){
+  selTerr=selPub=selCamp=null;render()}}
+function terrCard(t){
+  var a=openAssign(t.id),p=a?pubById(a.publisherId):null;
+  return '<article class="tcard"><img src="'+esc(mapSrc(t))+'" alt="Mapa do território '+esc(t.number)+'" loading="lazy">'
+  +'<div class="body"><h3>Território '+esc(t.number)+' '+pill(t)+'</h3>'
+  +'<p class="dim" style="margin:2px 0">'+esc(t.name)+'</p>'
+  +(a?'<p style="margin:6px 0">Com <b>'+esc(p?p.name:"—")+'</b> desde '+fmt(a.assignedDate)
+      +'<br>Devolver até <b>'+fmt(a.dueDate)+'</b>'+(a.kind==="grupo"?" · grupo":"")+'</p>'
+    :'<p style="margin:6px 0">Livre para designar.</p>')
+  +(t.doNotVisit?'<p class="donot" style="margin:6px 0">Não visitar: '+esc(t.doNotVisit)+'</p>':"")
+  +'<button type="button" class="btn primary block" data-open-terr="'+t.id+'">Abrir território '+esc(t.number)+'</button>'
+  +'</div></article>'}
+function wireTerrCards(root){
+  Array.prototype.forEach.call(root.querySelectorAll("[data-open-terr]"),function(b){
+    b.onclick=function(){selTerr=b.getAttribute("data-open-terr");render();
+      window.scrollTo(0,0)}})}
+/* ===== painel ===== */
+function backupDue(){var last=state.settings.lastBackupAt;if(!last)return true;
+  return daysBetween(last.slice(0,10),todayStr())>=2}
+function backupCardHtml(){
+  var last=state.settings.lastBackupAt,name=state.settings.backupName||"Jamenson Lisboa";
+  var due=backupDue();
+  return '<section class="card"><h2 style="margin:0 0 6px;font-size:24px">'
+  +(due?"Hora do backup do S-13":"Backup do S-13")+'</h2>'
+  +'<p style="margin:4px 0">Último backup: <b>'+(last?fmt(last.slice(0,10)):"ainda não enviado")+'</b>. '
+  +'A cada 2 dias, envie o backup para <b>'+esc(name)+'</b> (servo de territórios), para não perder as informações.</p>'
+  +(state.settings.backupPhone?"":'<p class="dim">Falta o WhatsApp de '+esc(name.split(" ")[0])
+    +'. Cadastre em Ajustes, em “Responsável pelo backup”.</p>')
+  +'<div class="btnrow"><button type="button" class="btn whats" id="sendbackup">Enviar backup pelo WhatsApp</button>'
+  +'<button type="button" class="btn" id="dlbackup">Baixar arquivo de backup</button></div></section>'}
+function wireBackup(){
+  var b=$("#sendbackup");if(b)b.onclick=sendBackupWhats;
+  var d=$("#dlbackup");if(d)d.onclick=function(){downloadBackup();
+    showNotice("Arquivo de backup baixado. Guarde-o ou envie para o irmão responsável.")}}
+function viewPainel(v){
+  var ts=sortedTerr(),td=todayStr();
+  var disp=ts.filter(function(t){return statusOf(t)==="disponivel"});
+  var uso=ts.filter(function(t){return openAssign(t.id)});
+  var venc=ts.filter(function(t){return statusOf(t)==="vencido"});
+  var soon=ts.filter(function(t){return statusOf(t)==="avencer"});
+  var ys=serviceYear(td);
+  var covered=ts.filter(function(t){var l=lastCompleted(t.id);
+    return l&&l>=ys+"-09-01"&&l<=(ys+1)+"-08-31"});
+  var html='<h2 class="sec">Painel</h2><div class="stats">'
+  +'<div class="stat green"><b>'+disp.length+'</b><span>disponíveis</span></div>'
+  +'<div class="stat"><b>'+uso.length+'</b><span>em uso</span></div>'
+  +'<div class="stat red"><b>'+venc.length+'</b><span>vencidos</span></div>'
+  +'<div class="stat amber"><b>'+soon.length+'</b><span>vencem em 30 dias</span></div>'
+  +'<div class="stat"><b>'+covered.length+'/'+ts.length+'</b><span>cobertos no ano de serviço '+ys+"/"+(ys+1)+'</span></div></div>'
+  +backupCardHtml();
+  if(venc.length){html+='<h3 class="sec">Territórios vencidos</h3><div class="grid">'
+    +venc.map(terrCard).join("")+'</div>'}
+  if(soon.length){html+='<h3 class="sec">Vencem em breve</h3><div class="grid">'
+    +soon.map(terrCard).join("")+'</div>'}
+  var camps=state.campaigns.filter(function(c){return !c.end||c.end>=td});
+  if(camps.length){html+='<h3 class="sec">Campanhas especiais</h3>'+camps.map(campSummary).join("")}
+  html+='<h3 class="sec">Territórios disponíveis</h3>'
+    +(disp.length?'<div class="grid">'+disp.map(terrCard).join("")+'</div>'
+      :'<div class="card">Nenhum território livre no momento.</div>');
+  v.innerHTML=html;wireTerrCards(v);wireBackup();wireCampSummaries(v);
+}
+function campProgress(c){var covered=Object.keys(c.covered||{}).length;
+  var goal=c.goal||state.territories.length;
+  return {covered:covered,goal:goal,pct:goal?Math.min(100,Math.round(covered/goal*100)):0}}
+function campSummary(c){var pr=campProgress(c);
+  return '<section class="card"><h3 style="margin:0 0 4px;font-size:22px">Campanha especial: '+esc(c.name)+'</h3>'
+  +'<p class="dim" style="margin:2px 0">'+fmt(c.start)+(c.end?" a "+fmt(c.end):"")+'</p>'
+  +'<div class="progress" role="progressbar" aria-valuenow="'+pr.pct+'" aria-valuemin="0" aria-valuemax="100"><i style="width:'+pr.pct+'%"></i></div>'
+  +'<p style="margin:8px 0"><b>'+pr.covered+' de '+pr.goal+'</b> territórios cobertos ('+pr.pct+'%)</p>'
+  +'<button type="button" class="btn" data-open-camp="'+c.id+'">Abrir campanha</button></section>'}
+function wireCampSummaries(root){
+  Array.prototype.forEach.call(root.querySelectorAll("[data-open-camp]"),function(b){
+    b.onclick=function(){selCamp=b.getAttribute("data-open-camp");render();window.scrollTo(0,0)}})}
+/* ===== territórios ===== */
+function viewTerritories(v){
+  var ts=sortedTerr();
+  var counts={todos:ts.length,disponivel:0,emuso:0,vencido:0,avencer:0};
+  ts.forEach(function(t){var s=statusOf(t);counts[s]++;
+    if(s!=="disponivel")counts.emuso+=0});
+  counts.emuso=ts.filter(function(t){return openAssign(t.id)}).length;
+  var chips=[["todos","Todos"],["disponivel","Disponíveis"],["emuso","Em uso"],
+    ["vencido","Vencidos"],["avencer","Vencem em breve"]];
+  var q=terrSearch.trim().toLowerCase();
+  var list=ts.filter(function(t){
+    if(terrFilter==="emuso"&&!openAssign(t.id))return false;
+    if(terrFilter!=="todos"&&terrFilter!=="emuso"&&statusOf(t)!==terrFilter)return false;
+    if(!q)return true;
+    var a=openAssign(t.id),p=a?pubById(a.publisherId):null;
+    return (t.number+" "+t.name+" "+t.locality+" "+(p?p.name:"")).toLowerCase().indexOf(q)>=0});
+  v.innerHTML='<h2 class="sec">Territórios ('+ts.length+')</h2>'
+  +'<input type="search" class="search" id="tsearch" placeholder="Buscar por número, localidade ou irmão…" value="'+esc(terrSearch)+'" aria-label="Buscar território">'
+  +'<div class="chips">'+chips.map(function(c){
+      return '<button type="button" data-filter="'+c[0]+'" class="'+(terrFilter===c[0]?"on":"")+'">'
+      +c[1]+" ("+counts[c[0]]+")</button>"}).join("")+'</div>'
+  +(list.length?'<div class="grid">'+list.map(terrCard).join("")+'</div>'
+    :'<div class="card">Nenhum território encontrado com esse filtro.</div>')
+  +'<div class="btnrow"><button type="button" class="btn" id="newterr">+ Novo território</button></div>';
+  $("#tsearch").oninput=function(e){terrSearch=e.target.value;
+    var pos=e.target.selectionStart;viewTerritories(v);
+    var el=$("#tsearch");el.focus();el.setSelectionRange(pos,pos)};
+  Array.prototype.forEach.call(v.querySelectorAll("[data-filter]"),function(b){
+    b.onclick=function(){terrFilter=b.getAttribute("data-filter");viewTerritories(v)}});
+  $("#newterr").onclick=function(){territoryForm(null)};
+  wireTerrCards(v);
+}
+function s12Html(t,forPrint){
+  var last=lastCompleted(t.id);
+  return '<div class="s12"><div class="head"><span>Mapa de Território</span>'
+  +'<span class="loc">'+esc(t.locality||state.settings.congregation)+'</span>'
+  +'<span class="num">Território N.º <b>'+esc(t.number)+'</b></span></div>'
+  +(forPrint?'<img class="map" src="'+esc(mapSrc(t))+'" alt="Mapa do território '+esc(t.number)+'">'
+    :'<button type="button" class="mapbtn" id="mapbtn" aria-label="Trocar a imagem do mapa do território '+esc(t.number)+'">'
+     +'<img class="map" src="'+esc(mapSrc(t))+'" alt="Mapa do território '+esc(t.number)+'"></button>'
+     +'<p class="maphint">Toque no mapa para trocar a imagem.</p>')
+  +'<div class="foot"><div><b>'+esc(t.name)+'</b></div>'
+  +'<div>Última data concluída: <b>'+fmt(last)+'</b></div>'
+  +(t.doNotVisit?'<div class="donot">Não visitar: '+esc(t.doNotVisit)+'</div>':"")
+  +(t.doVisit?'<div><b>Visitar:</b> '+esc(t.doVisit)+'</div>':"")
+  +(t.notes?'<div style="margin-top:6px">'+esc(t.notes)+'</div>':"")
+  +'</div></div>'}
+function viewTerritory(v,t){
+  if(!t){selTerr=null;return render()}
+  var a=openAssign(t.id),p=a?pubById(a.publisherId):null;
+  var hist=state.assignments.filter(function(x){return x.territoryId===t.id})
+    .sort(function(x,y){return x.assignedDate<y.assignedDate?1:-1});
+  var html=backBtn("Voltar aos territórios")
+  +'<h2 class="sec">Território '+esc(t.number)+' '+pill(t)+'</h2>'
+  +s12Html(t,false);
+  if(a){var camp=a.campaignId?campById(a.campaignId):null;
+    html+='<section class="card"><h3 style="margin:0 0 6px">Designação atual</h3>'
+    +'<dl class="kv"><dt>Com</dt><dd><b>'+esc(p?p.name:"—")+'</b>'+(a.kind==="grupo"?" (grupo)":" (pessoal)")+'</dd>'
+    +'<dt>Designado em</dt><dd>'+fmt(a.assignedDate)+'</dd>'
+    +'<dt>Devolver até</dt><dd><b>'+fmt(a.dueDate)+'</b></dd>'
+    +(camp?'<dt>Campanha</dt><dd>'+esc(camp.name)+'</dd>':"")
+    +(a.notes?'<dt>Obs.</dt><dd>'+esc(a.notes)+'</dd>':"")+'</dl>'
+    +'<p class="dim">Território bloqueado enquanto estiver em uso — só pode ser designado de novo depois da devolução.</p>'
+    +'<button type="button" class="btn whats block" id="waimg">Enviar pelo WhatsApp (imagem + mensagem)</button>'
+    +'<div class="btnrow"><button type="button" class="btn" id="wamsg">Enviar só a mensagem</button>'
+    +'<button type="button" class="btn primary" id="returnbtn">Registrar devolução</button></div></section>';
+  }else{
+    html+='<section class="card"><h3 style="margin:0 0 6px">Território livre</h3>'
+    +'<p>Última vez concluído: <b>'+fmt(lastCompleted(t.id))+'</b></p>'
+    +'<button type="button" class="btn primary block" id="assignbtn">Designar este território</button></section>';
+  }
+  html+='<div class="btnrow"><button type="button" class="btn" id="prints12">Imprimir cartão S-12 (PDF)</button>'
+  +'<button type="button" class="btn" id="editterr">Editar território</button>'
+  +(t.mapData?'<button type="button" class="btn" id="restoremap">Voltar ao mapa original</button>':"")
+  +'</div>'
+  +'<h3 class="sec">Histórico (vai para o S-13)</h3><section class="card">'
+  +(hist.length?'<ul class="hist">'+hist.map(function(x){var pp=pubById(x.publisherId);
+      return '<li><b>'+esc(pp?pp.name:"—")+'</b>'+(x.kind==="grupo"?" (grupo)":"")
+      +'<br>Designado em '+fmt(x.assignedDate)+' · prazo '+fmt(x.dueDate)
+      +(x.returnedDate?'<br>Devolvido em <b>'+fmt(x.returnedDate)+'</b> — '
+        +(x.returnKind==="completo"?"completo":"parcial")
+        :'<br><b>Em uso</b>')+'</li>'}).join("")+'</ul>'
+    :'<p class="dim">Nenhuma designação registrada ainda.</p>')
+  +'</section>';
+  v.innerHTML=html;wireBack();
+  $("#mapbtn").onclick=function(){pickMapImage(t)};
+  var ab=$("#assignbtn");if(ab)ab.onclick=function(){assignForm(t)};
+  var rb=$("#returnbtn");if(rb)rb.onclick=function(){returnForm(t,a)};
+  var wi=$("#waimg");if(wi)wi.onclick=function(){whatsModal(t,a,"imagem")};
+  var wm=$("#wamsg");if(wm)wm.onclick=function(){whatsModal(t,a,"mensagem")};
+  $("#prints12").onclick=function(){printHtml("Cartão de Mapa de Território (S-12)",
+    state.settings.congregation+" — "+state.settings.locality,s12Html(t,true))};
+  $("#editterr").onclick=function(){territoryForm(t)};
+  var rm=$("#restoremap");if(rm)rm.onclick=function(){t.mapData=null;save();render();
+    showNotice("Mapa original do território "+t.number+" restaurado.")};
+}
+var mapTarget=null;
+function pickMapImage(t){mapTarget=t;var f=$("#hiddenfile");f.value="";f.click()}
+function onMapFile(file){
+  if(!file||!mapTarget)return;
+  var img=new Image(),url=URL.createObjectURL(file);
+  img.onload=function(){
+    var max=1400,scale=Math.min(1,max/img.width);
+    var c=document.createElement("canvas");
+    c.width=Math.round(img.width*scale);c.height=Math.round(img.height*scale);
+    c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+    URL.revokeObjectURL(url);
+    mapTarget.mapData=c.toDataURL("image/jpeg",0.82);save();render();
+    showNotice("Mapa do território "+mapTarget.number+" trocado e salvo neste aparelho.")};
+  img.onerror=function(){showError("Não consegui ler essa imagem. Tente outra.")};
+  img.src=url;
+}
+/* ===== janelas (modal) ===== */
+function openModal(title,bodyHtml){
+  $("#modalroot").innerHTML='<div class="modalback"><div class="modal" role="dialog" aria-modal="true" aria-label="'+esc(title)+'">'
+  +'<h2>'+esc(title)+'</h2><div id="modalbody">'+bodyHtml+'</div>'
+  +'<div class="btnrow"><button type="button" class="btn" id="modalclose">Fechar</button></div></div></div>';
+  $("#modalclose").onclick=closeModal;
+  $(".modalback").addEventListener("click",function(e){
+    if(e.target.classList.contains("modalback"))closeModal()});
+  var first=$("#modalbody input,#modalbody select,#modalbody textarea");
+  if(first)first.focus();
+}
+function closeModal(){$("#modalroot").innerHTML=""}
+function confirmModal(title,body,okLabel,onOk){
+  openModal(title,'<p>'+esc(body)+'</p><div class="btnrow">'
+  +'<button type="button" class="btn danger" id="cfok">'+esc(okLabel)+'</button></div>');
+  $("#cfok").onclick=function(){closeModal();onOk()};
+}
+function field(label,inner,hint){return '<label class="f">'+esc(label)
+  +(hint?'<small>'+esc(hint)+'</small>':"")+inner+'</label>'}
+function txt(id,val,ph,type){return '<input type="'+(type||"text")+'" id="'+id+'" value="'
+  +esc(val||"")+'" placeholder="'+esc(ph||"")+'">'}
+function area(id,val,rows){return '<textarea id="'+id+'" rows="'+(rows||3)+'">'+esc(val||"")+'</textarea>'}
+function val(id){var e=document.getElementById(id);return e?e.value.trim():""}
+/* ===== designar / devolver ===== */
+function assignForm(t){
+  if(openAssign(t.id)){showError("Este território já está em uso e bloqueado.");return}
+  if(!state.publishers.length){showError("Cadastre um publicador primeiro, na aba Publicadores.");return}
+  var td=todayStr(),months=state.settings.defaultMonths||4;
+  var camps=state.campaigns;
+  openModal("Designar território "+t.number,
+    field("Publicador que vai comandar o território",
+      '<select id="f-pub">'+state.publishers.slice()
+        .sort(function(a,b){return a.name.localeCompare(b.name,"pt-BR")})
+        .map(function(p){return '<option value="'+p.id+'">'+esc(p.name)+'</option>'}).join("")+'</select>')
+    +field("Tipo de designação",
+      '<select id="f-kind"><option value="pessoal">Pessoal</option>'
+      +'<option value="grupo">Grupo (saída de campo)</option></select>')
+    +field("Data da designação",txt("f-date",td,"","date"))
+    +field("Devolver até",txt("f-due",addMonths(td,months),"","date"),
+      "Prazo padrão: "+months+" meses. Pode mudar.")
+    +(camps.length?field("Campanha especial (se for para uma campanha)",
+      '<select id="f-camp"><option value="">Não é de campanha</option>'
+      +camps.map(function(c){return '<option value="'+c.id+'">'+esc(c.name)+'</option>'}).join("")
+      +'</select>'):'<input type="hidden" id="f-camp" value="">')
+    +field("Observações",area("f-notes","",2))
+    +'<button type="button" class="btn primary block" id="f-save">Designar e registrar no S-13</button>');
+  $("#f-date").onchange=function(e){$("#f-due").value=addMonths(e.target.value,months)};
+  $("#f-save").onclick=function(){
+    var a={id:uid(),territoryId:t.id,publisherId:val("f-pub"),kind:val("f-kind"),
+      assignedDate:val("f-date")||td,dueDate:val("f-due")||addMonths(td,months),
+      returnedDate:null,returnKind:null,campaignId:val("f-camp")||null,notes:val("f-notes")};
+    state.assignments.push(a);save();closeModal();selTerr=t.id;render();
+    var p=pubById(a.publisherId);
+    showNotice("Território "+t.number+" designado para "+(p?p.name:"")+" até "+fmt(a.dueDate)
+      +". Agora toque em “Enviar pelo WhatsApp (imagem + mensagem)”.")};
+}
+function returnForm(t,a){
+  var p=pubById(a.publisherId),td=todayStr(),months=state.settings.defaultMonths||4;
+  openModal("Devolver território "+t.number,
+    '<p>Estava com <b>'+esc(p?p.name:"—")+'</b> desde '+fmt(a.assignedDate)
+    +', prazo '+fmt(a.dueDate)+'.</p>'
+    +field("Data da devolução",txt("f-rdate",td,"","date"))
+    +field("Como foi trabalhado?",
+      '<select id="f-rkind"><option value="completo">Completo — território todo coberto</option>'
+      +'<option value="parcial">Parcial — só uma parte</option></select>',
+      "Completo entra como “última data concluída” no S-13.")
+    +field("E agora?",
+      '<select id="f-rdest"><option value="arquivo">Volta para o arquivo (fica livre)</option>'
+      +'<option value="fica">Fica com o publicador para nova cobertura</option></select>',
+      "Se ficar, abre uma nova designação para o mesmo irmão a partir da data da devolução.")
+    +'<button type="button" class="btn primary block" id="f-save">Registrar devolução no S-13</button>');
+  $("#f-save").onclick=function(){
+    var rdate=val("f-rdate")||td;
+    a.returnedDate=rdate;a.returnKind=val("f-rkind");
+    if(a.returnKind==="completo"&&a.campaignId){var c=campById(a.campaignId);
+      if(c){c.covered=c.covered||{};c.covered[t.id]=rdate}}
+    var fica=val("f-rdest")==="fica";
+    if(fica){state.assignments.push({id:uid(),territoryId:t.id,publisherId:a.publisherId,
+      kind:a.kind,assignedDate:rdate,dueDate:addMonths(rdate,months),returnedDate:null,
+      returnKind:null,campaignId:a.campaignId,notes:"Nova cobertura"})}
+    save();closeModal();render();
+    showNotice("Devolução do território "+t.number+" registrada"
+      +(fica?" e nova cobertura aberta para "+(p?p.name:"")+".":". Território livre."))};
+}
+function territoryForm(t){
+  var isNew=!t;t=t||{number:"",name:"",locality:"",type:"residencial",notes:"",doNotVisit:"",doVisit:""};
+  openModal(isNew?"Novo território":"Editar território "+t.number,
+    field("Número",txt("f-num",t.number,"Ex.: 21"))
+    +field("Nome / limites",txt("f-name",t.name,"Ex.: Jardim América — Av 50A a Av 56A"))
+    +field("Localidade",txt("f-loc",t.locality,"Ex.: Jardim América"))
+    +field("Tipo",'<select id="f-type">'
+      +[["residencial","Residencial"],["comercial","Comercial"],["rural","Rural"],["outro","Outro"]]
+        .map(function(o){return '<option value="'+o[0]+'"'+(t.type===o[0]?" selected":"")+'>'+o[1]+'</option>'}).join("")
+      +'</select>')
+    +field("Não visitar",area("f-donot",t.doNotVisit,2),"Endereços/quadras que pediram para não visitar. Vai na mensagem e na imagem.")
+    +field("Visitar",area("f-dovisit",t.doVisit,2),"Quem pediu visita.")
+    +field("Observações / limites do cartão",area("f-notes",t.notes,3))
+    +'<button type="button" class="btn primary block" id="f-save">Salvar território</button>'
+    +(!isNew?'<div class="btnrow"><button type="button" class="btn danger" id="f-del">Excluir território</button></div>':""));
+  $("#f-save").onclick=function(){
+    var num=val("f-num");if(!num){showError("Informe o número do território.");return}
+    var dup=state.territories.find(function(x){return x.number===num&&x!==t});
+    if(dup){showError("Já existe um território número "+num+".");return}
+    t.number=num;t.name=val("f-name");t.locality=val("f-loc");t.type=val("f-type");
+    t.doNotVisit=val("f-donot");t.doVisit=val("f-dovisit");t.notes=val("f-notes");
+    if(isNew){t.id=uid();t.mapAsset="assets/cartao-01.jpg";t.mapData=null;
+      state.territories.push(t);selTerr=t.id}
+    save();closeModal();render();showNotice("Território "+num+" salvo.")};
+  var del=$("#f-del");if(del)del.onclick=function(){
+    confirmModal("Excluir território "+t.number+"?",
+      "O território e todo o histórico dele serão apagados deste aparelho. Isso não tem volta — faça um backup antes, se tiver dúvida.",
+      "Excluir território",function(){
+        state.territories=state.territories.filter(function(x){return x.id!==t.id});
+        state.assignments=state.assignments.filter(function(x){return x.territoryId!==t.id});
+        state.campaigns.forEach(function(c){if(c.covered)delete c.covered[t.id]});
+        selTerr=null;save();render();showNotice("Território excluído.")})};
+}
+/* ===== publicadores ===== */
+function viewPublishers(v){
+  var q=pubSearch.trim().toLowerCase(),td=todayStr();
+  var pubs=state.publishers.slice().sort(function(a,b){return a.name.localeCompare(b.name,"pt-BR")})
+    .filter(function(p){return !q||p.name.toLowerCase().indexOf(q)>=0});
+  v.innerHTML='<h2 class="sec">Publicadores ('+state.publishers.length+')</h2>'
+  +'<p class="dim">Irmãos que podem receber o privilégio de comandar território. Cadastre o WhatsApp de cada um para enviar de um toque só.</p>'
+  +'<input type="search" class="search" id="psearch" placeholder="Buscar irmão…" value="'+esc(pubSearch)+'" aria-label="Buscar publicador">'
+  +'<section class="card">'+(pubs.length?pubs.map(function(p){
+      var held=state.assignments.filter(function(a){return a.publisherId===p.id&&!a.returnedDate});
+      var late=held.filter(function(a){return a.dueDate<td});
+      return '<div class="listrow"><div><b style="font-size:20px">'+esc(p.name)+'</b>'
+      +'<br><span class="dim">'+(p.phone?"WhatsApp: "+esc(p.phone):"WhatsApp ainda não cadastrado")
+      +' · '+held.length+' território(s) em mãos'
+      +(late.length?' · <span class="donot">'+late.length+' vencido(s)</span>':"")+'</span></div>'
+      +'<button type="button" class="btn" data-open-pub="'+p.id+'">Abrir</button></div>'}).join("")
+    :'<p class="dim">Nenhum publicador encontrado.</p>')+'</section>'
+  +'<div class="btnrow"><button type="button" class="btn primary" id="newpub">+ Novo publicador</button></div>';
+  $("#psearch").oninput=function(e){pubSearch=e.target.value;
+    var pos=e.target.selectionStart;viewPublishers(v);
+    var el=$("#psearch");el.focus();el.setSelectionRange(pos,pos)};
+  Array.prototype.forEach.call(v.querySelectorAll("[data-open-pub]"),function(b){
+    b.onclick=function(){selPub=b.getAttribute("data-open-pub");render();window.scrollTo(0,0)}});
+  $("#newpub").onclick=function(){publisherForm(null)};
+}
+function viewPublisher(v,p){
+  if(!p){selPub=null;return render()}
+  var held=state.assignments.filter(function(a){return a.publisherId===p.id&&!a.returnedDate});
+  var hist=state.assignments.filter(function(a){return a.publisherId===p.id&&a.returnedDate})
+    .sort(function(a,b){return a.returnedDate<b.returnedDate?1:-1});
+  v.innerHTML=backBtn("Voltar aos publicadores")
+  +'<h2 class="sec">'+esc(p.name)+'</h2>'
+  +'<section class="card"><dl class="kv"><dt>WhatsApp</dt><dd>'+esc(p.phone||"não cadastrado")+'</dd>'
+  +(p.notes?'<dt>Obs.</dt><dd>'+esc(p.notes)+'</dd>':"")+'</dl>'
+  +'<div class="btnrow"><button type="button" class="btn" id="editpub">Editar / cadastrar WhatsApp</button></div></section>'
+  +'<h3 class="sec">Territórios em mãos ('+held.length+')</h3>'
+  +(held.length?'<div class="grid">'+held.map(function(a){
+      return terrCard(terrById(a.territoryId))}).join("")+'</div>'
+    :'<div class="card">Nenhum território em mãos agora.</div>')
+  +'<h3 class="sec">Histórico</h3><section class="card">'
+  +(hist.length?'<ul class="hist">'+hist.map(function(a){var t=terrById(a.territoryId);
+      return '<li>Território <b>'+esc(t?t.number:"?")+'</b> — '+fmt(a.assignedDate)
+      +' a '+fmt(a.returnedDate)+' ('+(a.returnKind==="completo"?"completo":"parcial")+')</li>'}).join("")+'</ul>'
+    :'<p class="dim">Nenhuma devolução registrada ainda.</p>')+'</section>';
+  wireBack();wireTerrCards(v);
+  $("#editpub").onclick=function(){publisherForm(p)};
+}
+function publisherForm(p){
+  var isNew=!p;p=p||{name:"",phone:"",notes:""};
+  openModal(isNew?"Novo publicador":"Editar "+p.name,
+    field("Nome",txt("f-name",p.name,"Nome do irmão"))
+    +field("WhatsApp (com DDD)",txt("f-phone",p.phone,"Ex.: 19 99999-9999","tel"),
+      "Com o número cadastrado, o envio abre direto na conversa do irmão.")
+    +field("Observações",area("f-notes",p.notes,2))
+    +'<button type="button" class="btn primary block" id="f-save">Salvar publicador</button>'
+    +(!isNew?'<div class="btnrow"><button type="button" class="btn danger" id="f-del">Excluir publicador</button></div>':""));
+  $("#f-save").onclick=function(){
+    if(!val("f-name")){showError("Informe o nome do irmão.");return}
+    p.name=val("f-name");p.phone=val("f-phone");p.notes=val("f-notes");
+    if(isNew){p.id=uid();state.publishers.push(p)}
+    save();closeModal();render();showNotice(p.name+" salvo.")};
+  var del=$("#f-del");if(del)del.onclick=function(){
+    var has=state.assignments.some(function(a){return a.publisherId===p.id});
+    if(has){showError("Este irmão tem designações no histórico do S-13, então não pode ser excluído. Você pode editar o nome e o WhatsApp.");return}
+    confirmModal("Excluir "+p.name+"?","O cadastro será apagado deste aparelho.",
+      "Excluir publicador",function(){
+        state.publishers=state.publishers.filter(function(x){return x.id!==p.id});
+        selPub=null;save();render();showNotice("Publicador excluído.")})};
+}
+/* ===== campanhas ===== */
+function viewCampaigns(v){
+  v.innerHTML='<h2 class="sec">Campanhas especiais</h2>'
+  +'<p class="dim">Nos meses de campanha especial da organização, acompanhe aqui quantos territórios já foram cobertos e quantos faltam.</p>'
+  +(state.campaigns.length?state.campaigns.map(campSummary).join("")
+    :'<div class="card">Nenhuma campanha criada ainda.</div>')
+  +'<div class="btnrow"><button type="button" class="btn primary" id="newcamp">+ Nova campanha</button></div>';
+  wireCampSummaries(v);
+  $("#newcamp").onclick=function(){campaignForm(null)};
+}
+function viewCampaign(v,c){
+  if(!c){selCamp=null;return render()}
+  var pr=campProgress(c);c.covered=c.covered||{};
+  v.innerHTML=backBtn("Voltar às campanhas")
+  +'<h2 class="sec">Campanha: '+esc(c.name)+'</h2>'
+  +'<section class="card"><p class="dim" style="margin:2px 0">'+fmt(c.start)
+  +(c.end?" a "+fmt(c.end):"")+(c.notes?" · "+esc(c.notes):"")+'</p>'
+  +'<div class="progress" role="progressbar" aria-valuenow="'+pr.pct+'" aria-valuemin="0" aria-valuemax="100"><i style="width:'+pr.pct+'%"></i></div>'
+  +'<p><b>'+pr.covered+' de '+pr.goal+'</b> territórios cobertos ('+pr.pct+'%)</p>'
+  +'<div class="btnrow"><button type="button" class="btn" id="editcamp">Editar campanha</button>'
+  +'<button type="button" class="btn danger" id="delcamp">Excluir campanha</button></div></section>'
+  +'<h3 class="sec">Territórios da campanha</h3>'
+  +'<p class="dim">Toque em “Marcar coberto” quando o território for trabalhado na campanha. Se designar o território escolhendo esta campanha e ele voltar completo, ele é marcado sozinho.</p>'
+  +'<section class="card">'+sortedTerr().map(function(t){
+      var done=c.covered[t.id];
+      return '<div class="listrow"><div><b>Território '+esc(t.number)+'</b> '+pill(t)
+      +'<br><span class="dim">'+esc(t.name)+(done?' · coberto em <b>'+fmt(done)+'</b>':"")+'</span></div>'
+      +(done?'<button type="button" class="btn" data-uncov="'+t.id+'">Desmarcar</button>'
+             :'<button type="button" class="btn primary" data-cov="'+t.id+'">Marcar coberto</button>')
+      +'</div>'}).join("")+'</section>';
+  wireBack();
+  $("#editcamp").onclick=function(){campaignForm(c)};
+  $("#delcamp").onclick=function(){
+    confirmModal("Excluir a campanha “"+c.name+"”?",
+      "O acompanhamento de cobertura será apagado. As designações dos territórios ficam.",
+      "Excluir campanha",function(){
+        state.campaigns=state.campaigns.filter(function(x){return x.id!==c.id});
+        selCamp=null;save();render();showNotice("Campanha excluída.")})};
+  Array.prototype.forEach.call(v.querySelectorAll("[data-cov]"),function(b){
+    b.onclick=function(){c.covered[b.getAttribute("data-cov")]=todayStr();
+      save();viewCampaign(v,c)}});
+  Array.prototype.forEach.call(v.querySelectorAll("[data-uncov]"),function(b){
+    b.onclick=function(){delete c.covered[b.getAttribute("data-uncov")];
+      save();viewCampaign(v,c)}});
+}
+function campaignForm(c){
+  var isNew=!c;c=c||{name:"",start:todayStr(),end:"",goal:"",notes:"",covered:{}};
+  openModal(isNew?"Nova campanha especial":"Editar campanha",
+    field("Nome da campanha",txt("f-name",c.name,"Ex.: Campanha de convites da Celebração"))
+    +field("Data de início",txt("f-start",c.start,"","date"))
+    +field("Data de término",txt("f-end",c.end,"","date"))
+    +field("Meta de territórios cobertos",txt("f-goal",c.goal||"","Ex.: 20","number"),
+      "Se deixar vazio, a meta é todos os territórios cadastrados.")
+    +field("Observações",area("f-notes",c.notes,2))
+    +'<button type="button" class="btn primary block" id="f-save">Salvar campanha</button>');
+  $("#f-save").onclick=function(){
+    if(!val("f-name")){showError("Informe o nome da campanha.");return}
+    c.name=val("f-name");c.start=val("f-start")||todayStr();c.end=val("f-end");
+    c.goal=parseInt(val("f-goal"),10)||null;c.notes=val("f-notes");
+    if(isNew){c.id=uid();c.covered={};state.campaigns.push(c);selCamp=c.id}
+    save();closeModal();render();showNotice("Campanha “"+c.name+"” salva.")};
+}
+/* ===== WhatsApp: imagem + mensagem juntas ===== */
+function fillTemplate(body,t,p,a){
+  var first=(p.name||"").trim().split(/\s+/)[0]||p.name;
+  return body.replace(/\{nome\}/g,first)
+    .replace(/\{territorio\}/g,t.number)
+    .replace(/\{localidade\}/g,t.locality||"—")
+    .replace(/\{prazo\}/g,fmt(a.dueDate))
+    .replace(/\{nao_visitar\}/g,t.doNotVisit||"nenhum endereço registrado");
+}
+function defaultMessage(t,p,a){
+  return fillTemplate(state.templates.length?state.templates[0].body:
+    "Olá, {nome}! Você recebeu o território nº {territorio} ({localidade}). Devolver até {prazo}. Não visitar: {nao_visitar}. Obrigado!",t,p,a);
+}
+function whatsModal(t,a,mode){
+  var p=pubById(a.publisherId)||{name:"",phone:""};
+  openModal(mode==="imagem"?"Enviar imagem + mensagem":"Enviar mensagem",
+    '<p>Território <b>'+esc(t.number)+'</b> para <b>'+esc(p.name)+'</b>, devolver até <b>'+fmt(a.dueDate)+'</b>.</p>'
+    +field("Modelo de mensagem",
+      '<select id="w-tpl">'+state.templates.map(function(x,i){
+        return '<option value="'+x.id+'"'+(i===0?" selected":"")+'>'+esc(x.name)+'</option>'}).join("")
+      +'</select>','Modelos editáveis em Ajustes. Variáveis: {nome} {territorio} {localidade} {prazo} {nao_visitar}')
+    +field("Mensagem",area("w-msg",defaultMessage(t,p,a),7))
+    +field("WhatsApp do irmão (com DDD)",txt("w-phone",p.phone,"Ex.: 19 99999-9999","tel"),
+      "Se ficar vazio, o WhatsApp abre para você escolher o contato.")
+    +(mode==="imagem"
+      ?'<button type="button" class="btn whats block" id="w-send">Enviar pelo WhatsApp (imagem + mensagem)</button>'
+       +'<p class="dim">A imagem do cartão (mapa + informações) e a mensagem vão juntas, num envio só: escolha o WhatsApp e o irmão na tela de compartilhamento do celular.</p>'
+      :'<button type="button" class="btn whats block" id="w-send">Abrir WhatsApp com a mensagem</button>')
+    +'<div class="btnrow"><button type="button" class="btn" id="w-dlimg">Baixar só a imagem do cartão</button></div>');
+  $("#w-tpl").onchange=function(e){
+    var tpl=state.templates.find(function(x){return x.id===e.target.value});
+    if(tpl)$("#w-msg").value=fillTemplate(tpl.body,t,p,a)};
+  $("#w-dlimg").onclick=function(){
+    composeCardImage(t,a).then(function(blob){
+      download("territorio-"+t.number+".png",blob);
+      showNotice("Imagem do cartão do território "+t.number+" baixada.")})
+    .catch(function(){showError("Não consegui gerar a imagem do cartão.")})};
+  $("#w-send").onclick=function(){
+    var msg=val("w-msg"),phone=val("w-phone");
+    if(p.id&&phone&&phone!==p.phone){p.phone=phone;save()}
+    if(mode!=="imagem"){window.open(whatsLink(phone,msg),"_blank");closeModal();return}
+    var btn=$("#w-send");btn.disabled=true;btn.textContent="Gerando a imagem…";
+    composeCardImage(t,a).then(function(blob){
+      var file=new File([blob],"territorio-"+t.number+".png",{type:"image/png"});
+      if(navigator.canShare&&navigator.canShare({files:[file]})&&navigator.share){
+        return navigator.share({files:[file],text:msg}).then(function(){
+          closeModal();showNotice("Imagem e mensagem enviadas juntas. Obrigado!")});
+      }
+      download("territorio-"+t.number+".png",blob);
+      window.open(whatsLink(phone,msg),"_blank");closeModal();
+      showNotice("Este aparelho não compartilha imagem e texto juntos: a imagem foi baixada e a conversa abriu com a mensagem pronta — anexe a imagem baixada e envie os dois.");
+    }).catch(function(err){
+      btn.disabled=false;btn.textContent="Enviar pelo WhatsApp (imagem + mensagem)";
+      if(err&&err.name==="AbortError")return;
+      showError("Não consegui compartilhar. Use “Baixar só a imagem do cartão” e anexe no WhatsApp.")});
+  };
+}
+function wrapText(ctx,text,maxW){
+  var words=String(text).split(/\s+/),lines=[],line="";
+  words.forEach(function(w){var test=line?line+" "+w:w;
+    if(ctx.measureText(test).width>maxW&&line){lines.push(line);line=w}else line=test});
+  if(line)lines.push(line);return lines;
+}
+function composeCardImage(t,a){
+  return new Promise(function(resolve,reject){
+    var img=new Image();
+    img.onload=function(){
+      try{
+        var p=a?pubById(a.publisherId):null;
+        var W=1200,pad=44,mapW=W-pad*2;
+        var mapH=Math.round(mapW*img.height/img.width);
+        var sans="system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif";
+        var meas=document.createElement("canvas").getContext("2d");
+        var band=[];
+        band.push({text:"Território nº "+t.number+(t.name?" — "+t.name:""),
+          font:"bold 46px "+sans,color:"#14532d"});
+        if(a&&p)band.push({text:"Designado para: "+p.name+(a.kind==="grupo"?" (grupo)":""),
+          font:"bold 40px "+sans,color:"#111"});
+        if(a)band.push({text:"Designado em "+fmt(a.assignedDate)+" · Devolver até "+fmt(a.dueDate),
+          font:"38px "+sans,color:"#111"});
+        band.push({text:"Última data concluída: "+fmt(lastCompleted(t.id)),
+          font:"36px "+sans,color:"#333"});
+        if(t.doNotVisit)band.push({text:"NÃO VISITAR: "+t.doNotVisit,
+          font:"bold 42px "+sans,color:"#b91c1c"});
+        if(t.doVisit)band.push({text:"Visitar: "+t.doVisit,font:"36px "+sans,color:"#111"});
+        var lines=[];
+        band.forEach(function(b){meas.font=b.font;
+          wrapText(meas,b.text,mapW).forEach(function(l){
+            lines.push({text:l,font:b.font,color:b.color})})});
+        var lineH=56,headH=150,bandH=lines.length*lineH+36;
+        var H=headH+mapH+bandH+pad;
+        var c=document.createElement("canvas");c.width=W;c.height=H;
+        var ctx=c.getContext("2d");
+        ctx.fillStyle="#ffffff";ctx.fillRect(0,0,W,H);
+        ctx.strokeStyle="#111";ctx.lineWidth=6;ctx.strokeRect(10,10,W-20,H-20);
+        ctx.fillStyle="#111";ctx.textAlign="center";
+        ctx.font="34px "+sans;
+        ctx.fillText("Mapa de Território",W/2,62);
+        ctx.font="bold italic 52px Georgia,serif";
+        ctx.fillText((t.locality||state.settings.congregation)+"  ·  Território N.º "+t.number,W/2,126);
+        ctx.drawImage(img,pad,headH,mapW,mapH);
+        ctx.strokeStyle="#999";ctx.lineWidth=2;ctx.strokeRect(pad,headH,mapW,mapH);
+        ctx.textAlign="left";var y=headH+mapH+58;
+        lines.forEach(function(l){ctx.font=l.font;ctx.fillStyle=l.color;
+          ctx.fillText(l.text,pad,y);y+=lineH});
+        c.toBlob(function(blob){blob?resolve(blob):reject(new Error("canvas"))},"image/png");
+      }catch(e){reject(e)}
+    };
+    img.onerror=function(){reject(new Error("imagem do mapa"))};
+    img.src=mapSrc(t);
+  });
+}
+/* ===== relatórios: S-13, S-12, Excel ===== */
+var reportYear=null;
+function s13Rows(yearStart){
+  var start=yearStart+"-09-01",end=(yearStart+1)+"-08-31";
+  return sortedTerr().map(function(t){
+    var slots=state.assignments.filter(function(a){
+      return a.territoryId===t.id&&a.assignedDate>=start&&a.assignedDate<=end})
+      .sort(function(a,b){return a.assignedDate<b.assignedDate?-1:1})
+      .map(function(a){var p=pubById(a.publisherId);
+        return {name:p?p.name:"—",assigned:a.assignedDate,returned:a.returnedDate}});
+    return {number:t.number,name:t.name,lastCompleted:lastCompleted(t.id),slots:slots}});
+}
+function s13TableHtml(yearStart){
+  var rows=s13Rows(yearStart);
+  var maxSlots=Math.max(4,Math.max.apply(null,rows.map(function(r){return r.slots.length}).concat([0])));
+  var head='<tr><th>N.º do território</th><th>Última data concluída</th>';
+  for(var i=0;i<maxSlots;i++)head+='<th>Designado a</th><th>Data designado</th><th>Data devolvido</th>';
+  head+='</tr>';
+  var body=rows.map(function(r){
+    var cells='<td><b>'+esc(r.number)+'</b></td><td>'+fmt(r.lastCompleted)+'</td>';
+    for(var i=0;i<maxSlots;i++){var s=r.slots[i];
+      cells+=s?'<td>'+esc(s.name)+'</td><td>'+fmt(s.assigned)+'</td><td>'+fmt(s.returned)+'</td>'
+              :'<td></td><td></td><td></td>'}
+    return '<tr>'+cells+'</tr>'}).join("");
+  return '<div class="tablewrap"><table class="s13"><thead>'+head+'</thead><tbody>'+body+'</tbody></table></div>';
+}
+function csvCell(s){return '"'+String(s==null?"":s).replace(/"/g,'""')+'"'}
+function viewReports(v){
+  if(reportYear===null)reportYear=serviceYear(todayStr());
+  var years=[];for(var y=serviceYear(todayStr())-2;y<=serviceYear(todayStr())+1;y++)years.push(y);
+  v.innerHTML='<h2 class="sec">Relatórios</h2>'
+  +'<section class="card"><h3 style="margin:0 0 6px;font-size:23px">Registro de Designação de Território (S-13)</h3>'
+  +'<p class="dim">Preenchido sozinho a partir das designações e devoluções registradas no aplicativo.</p>'
+  +field("Ano de serviço",'<select id="r-year">'+years.map(function(y){
+      return '<option value="'+y+'"'+(y===reportYear?" selected":"")+'>'+y+"/"+(y+1)+'</option>'}).join("")+'</select>')
+  +s13TableHtml(reportYear)
+  +'<div class="btnrow"><button type="button" class="btn primary" id="r-print">Imprimir S-13 (PDF)</button>'
+  +'<button type="button" class="btn" id="r-csv">Baixar S-13 em Excel (CSV)</button>'
+  +'<button type="button" class="btn" id="r-terrcsv">Baixar lista de territórios (CSV)</button></div></section>'
+  +'<section class="card"><h3 style="margin:0 0 6px;font-size:23px">Cartões de Mapa de Território (S-12)</h3>'
+  +'<p class="dim">Abra um território e toque em “Imprimir cartão S-12 (PDF)” — sai a moldura com o mapa, a localidade, o número e os “não visitar”.</p>'
+  +'<div class="btnrow"><button type="button" class="btn" id="r-goterr">Ir para os territórios</button></div></section>';
+  $("#r-year").onchange=function(e){reportYear=parseInt(e.target.value,10);viewReports(v)};
+  $("#r-print").onclick=function(){
+    printHtml("Registro de Designação de Território (S-13)",
+      state.settings.congregation+" — Ano de serviço "+reportYear+"/"+(reportYear+1),
+      s13TableHtml(reportYear))};
+  $("#r-csv").onclick=function(){
+    var rows=s13Rows(reportYear);
+    var maxSlots=Math.max(4,Math.max.apply(null,rows.map(function(r){return r.slots.length}).concat([0])));
+    var head=["Nº do território","Nome","Última data concluída"];
+    for(var i=0;i<maxSlots;i++)head.push("Designado a","Data designado","Data devolvido");
+    var lines=[head.map(csvCell).join(";")];
+    rows.forEach(function(r){var cells=[r.number,r.name,fmt(r.lastCompleted)];
+      for(var i=0;i<maxSlots;i++){var s=r.slots[i];
+        cells.push(s?s.name:"",s?fmt(s.assigned):"",s?fmt(s.returned):"")}
+      lines.push(cells.map(csvCell).join(";"))});
+    download("S-13-"+reportYear+"-"+(reportYear+1)+".csv","\ufeff"+lines.join("\r\n"),
+      "text/csv;charset=utf-8");
+    showNotice("S-13 em Excel (CSV) baixado.")};
+  $("#r-terrcsv").onclick=function(){
+    var head=["Nº","Nome","Localidade","Situação","Designado a","Data designado","Prazo",
+      "Última vez concluído","Não visitar","Visitar","Observações"];
+    var lines=[head.map(csvCell).join(";")];
+    sortedTerr().forEach(function(t){var a=openAssign(t.id),p=a?pubById(a.publisherId):null;
+      lines.push([t.number,t.name,t.locality,STATUS[statusOf(t)][0],p?p.name:"",
+        a?fmt(a.assignedDate):"",a?fmt(a.dueDate):"",fmt(lastCompleted(t.id)),
+        t.doNotVisit,t.doVisit,t.notes].map(csvCell).join(";"))});
+    download("territorios.csv","\ufeff"+lines.join("\r\n"),"text/csv;charset=utf-8");
+    showNotice("Lista de territórios em Excel (CSV) baixada.")};
+  $("#r-goterr").onclick=function(){tab="territorios";render()};
+}
+function printHtml(title,sub,inner){
+  $("#printarea").innerHTML='<h1>'+esc(title)+'</h1><h2>'+esc(sub)+'</h2>'+inner;
+  setTimeout(function(){window.print()},60);
+}
+/* ===== backup ===== */
+function backupObject(){
+  return {app:"territorios-da-congregacao",exportedAt:new Date().toISOString(),state:state};
+}
+function downloadBackup(){
+  download("backup-territorios-"+todayStr()+".json",
+    JSON.stringify(backupObject(),null,2),"application/json");
+}
+function sendBackupWhats(){
+  var name=state.settings.backupName||"Jamenson Lisboa";
+  var first=name.split(" ")[0],phone=state.settings.backupPhone;
+  var msg="Olá, "+first+"! Segue o backup dos territórios de hoje ("+fmt(todayStr())
+    +"): o registro completo do aplicativo (S-13 atualizado), para guardarmos as informações. Obrigado!";
+  var file=new File([JSON.stringify(backupObject(),null,2)],
+    "backup-territorios-"+todayStr()+".json",{type:"application/json"});
+  function mark(){state.settings.lastBackupAt=new Date().toISOString();save();render()}
+  if(navigator.canShare&&navigator.canShare({files:[file]})&&navigator.share){
+    navigator.share({files:[file],text:msg}).then(function(){mark();
+      showNotice("Backup enviado para "+name+". Próximo em 2 dias.")})
+    .catch(function(err){if(err&&err.name!=="AbortError")
+      showError("Não consegui compartilhar o backup. Use “Baixar arquivo de backup”.")});
+    return;
+  }
+  downloadBackup();
+  if(phone)window.open(whatsLink(phone,msg),"_blank");
+  mark();
+  showNotice("Backup baixado"+(phone?" e conversa aberta com "+name+" — anexe o arquivo baixado e envie.":". Envie o arquivo para "+name+" pelo WhatsApp.")
+    +" O WhatsApp não permite envio 100% automático por outros aplicativos.");
+}
+var pendingImport=null;
+function onImportFile(file){
+  if(!file)return;
+  var reader=new FileReader();
+  reader.onload=function(){
+    try{
+      var data=JSON.parse(String(reader.result));
+      var s=data&&data.state?data.state:data;
+      if(!s||!Array.isArray(s.territories)||!Array.isArray(s.publishers)
+        ||!Array.isArray(s.assignments))throw new Error("formato");
+      pendingImport=s;
+      openModal("Importar backup — confira antes",
+        '<p>Este arquivo tem:</p><ul>'
+        +'<li><b>'+s.territories.length+'</b> territórios</li>'
+        +'<li><b>'+s.publishers.length+'</b> publicadores</li>'
+        +'<li><b>'+s.assignments.length+'</b> designações/devoluções (S-13)</li>'
+        +'<li><b>'+(s.campaigns?s.campaigns.length:0)+'</b> campanhas</li></ul>'
+        +(data.exportedAt?'<p class="dim">Backup gerado em '+fmt(String(data.exportedAt).slice(0,10))+'.</p>':"")
+        +'<p><b>Atenção:</b> importar substitui todos os dados deste aparelho pelos do arquivo.</p>'
+        +'<button type="button" class="btn primary block" id="imp-ok">Substituir pelos dados do backup</button>');
+      $("#imp-ok").onclick=function(){
+        state=pendingImport;pendingImport=null;
+        if(!state.settings)state.settings=seedState().settings;
+        if(!state.templates)state.templates=seedState().templates;
+        if(!state.ideas)state.ideas=[];
+        if(!state.campaigns)state.campaigns=[];
+        save();closeModal();tab="painel";selTerr=selPub=selCamp=null;render();
+        showNotice("Backup importado. Dados atualizados neste aparelho.")};
+    }catch(e){showError("Esse arquivo não é um backup válido do aplicativo de territórios.")}};
+  reader.readAsText(file);
+}
+/* ===== ajustes ===== */
+function viewSettings(v){
+  var s=state.settings;
+  v.innerHTML='<h2 class="sec">Ajustes</h2>'
+  +backupCardHtml()
+  +'<section class="card"><h3 style="margin:0 0 10px;font-size:23px">Congregação</h3>'
+  +field("Nome da congregação",txt("s-cong",s.congregation))
+  +field("Localidade",txt("s-loc",s.locality))
+  +field("Prazo padrão de designação (meses)",txt("s-months",s.defaultMonths,"4","number"))
+  +'<button type="button" class="btn primary block" id="s-save">Salvar ajustes</button></section>'
+  +'<section class="card"><h3 style="margin:0 0 6px;font-size:23px">Responsável pelo backup</h3>'
+  +'<p class="dim">Quem recebe o backup do S-13 a cada 2 dias pelo WhatsApp.</p>'
+  +field("Nome",txt("s-bname",s.backupName,"Jamenson Lisboa"))
+  +field("WhatsApp (com DDD)",txt("s-bphone",s.backupPhone,"Ex.: 19 99999-9999","tel"))
+  +'<button type="button" class="btn primary block" id="s-bsave">Salvar responsável</button></section>'
+  +'<section class="card"><h3 style="margin:0 0 6px;font-size:23px">Backup completo (passar para outro aparelho)</h3>'
+  +'<p class="dim">Exporte o arquivo aqui e importe no outro aparelho — territórios, mapas trocados, publicadores, S-13, campanhas e modelos vão juntos.</p>'
+  +'<div class="btnrow"><button type="button" class="btn primary" id="bk-export">Exportar backup (JSON)</button>'
+  +'<button type="button" class="btn" id="bk-import">Importar backup…</button></div></section>'
+  +'<section class="card"><h3 style="margin:0 0 6px;font-size:23px">Modelos de mensagem do WhatsApp</h3>'
+  +'<p class="dim">Variáveis que o aplicativo preenche sozinho: {nome} {territorio} {localidade} {prazo} {nao_visitar}</p>'
+  +state.templates.map(function(t){
+      return '<div class="listrow"><div><b>'+esc(t.name)+'</b>'
+      +'<br><span class="dim">'+esc(t.body.slice(0,90))+(t.body.length>90?"…":"")+'</span></div>'
+      +'<button type="button" class="btn" data-tpl="'+t.id+'">Editar</button></div>'}).join("")
+  +'<div class="btnrow"><button type="button" class="btn" id="tpl-new">+ Novo modelo</button></div></section>'
+  +'<section class="card"><h3 style="margin:0 0 6px;font-size:23px">Cantinho de ideias</h3>'
+  +'<p class="dim">Anote aqui as ideias de melhoria (suas e do Jamenson) para não esquecer.</p>'
+  +(state.ideas.length?'<ul class="hist">'+state.ideas.slice().reverse().map(function(i){
+      return '<li>'+esc(i.text)+'<br><span class="dim">'+fmt(i.date)+'</span> '
+      +'<button type="button" class="btn" style="min-height:44px;padding:6px 14px" data-idea-del="'+i.id+'">Apagar</button></li>'}).join("")+'</ul>'
+    :'<p class="dim">Nenhuma ideia anotada ainda.</p>')
+  +field("Nova ideia",area("idea-text","",2))
+  +'<button type="button" class="btn primary block" id="idea-add">Anotar ideia</button></section>'
+  +'<section class="card"><h3 style="margin:0 0 6px;font-size:23px">Recomeçar</h3>'
+  +'<p class="dim">Volta aos 20 territórios e 11 publicadores originais, apagando as alterações deste aparelho. Faça um backup antes.</p>'
+  +'<button type="button" class="btn danger block" id="s-reset">Restaurar dados originais</button></section>';
+  wireBackup();
+  $("#s-save").onclick=function(){
+    s.congregation=val("s-cong");s.locality=val("s-loc");
+    s.defaultMonths=Math.max(1,parseInt(val("s-months"),10)||4);
+    save();render();showNotice("Ajustes salvos.")};
+  $("#s-bsave").onclick=function(){
+    s.backupName=val("s-bname")||"Jamenson Lisboa";s.backupPhone=val("s-bphone");
+    save();render();showNotice("Responsável pelo backup salvo.")};
+  $("#bk-export").onclick=function(){downloadBackup();
+    showNotice("Backup completo baixado. Importe esse arquivo no outro aparelho.")};
+  $("#bk-import").onclick=function(){var f=$("#hiddenjson");f.value="";f.click()};
+  Array.prototype.forEach.call(v.querySelectorAll("[data-tpl]"),function(b){
+    b.onclick=function(){templateForm(state.templates.find(function(x){
+      return x.id===b.getAttribute("data-tpl")}))}});
+  $("#tpl-new").onclick=function(){templateForm(null)};
+  $("#idea-add").onclick=function(){
+    var t=val("idea-text");if(!t){showError("Escreva a ideia primeiro.");return}
+    state.ideas.push({id:uid(),text:t,date:todayStr()});save();render();
+    showNotice("Ideia anotada no cantinho.")};
+  Array.prototype.forEach.call(v.querySelectorAll("[data-idea-del]"),function(b){
+    b.onclick=function(){state.ideas=state.ideas.filter(function(i){
+      return i.id!==b.getAttribute("data-idea-del")});save();render()}});
+  $("#s-reset").onclick=function(){
+    confirmModal("Restaurar dados originais?",
+      "Todas as alterações deste aparelho serão apagadas e voltam os 20 territórios e 11 publicadores originais. Faça um backup antes, se tiver dúvida.",
+      "Restaurar originais",function(){
+        state=seedState();save();tab="painel";render();
+        showNotice("Dados originais restaurados.")})};
+}
+function templateForm(t){
+  var isNew=!t;t=t||{name:"",body:""};
+  openModal(isNew?"Novo modelo de mensagem":"Editar modelo",
+    field("Nome do modelo",txt("f-name",t.name,"Ex.: Mensagem carinhosa"))
+    +field("Texto da mensagem",area("f-body",t.body,8),
+      "Variáveis: {nome} {territorio} {localidade} {prazo} {nao_visitar}")
+    +'<button type="button" class="btn primary block" id="f-save">Salvar modelo</button>'
+    +(!isNew&&state.templates.length>1
+      ?'<div class="btnrow"><button type="button" class="btn danger" id="f-del">Excluir modelo</button></div>':""));
+  $("#f-save").onclick=function(){
+    if(!val("f-name")||!val("f-body")){showError("Informe o nome e o texto do modelo.");return}
+    t.name=val("f-name");t.body=val("f-body");
+    if(isNew){t.id=uid();state.templates.push(t)}
+    save();closeModal();render();showNotice("Modelo “"+t.name+"” salvo.")};
+  var del=$("#f-del");if(del)del.onclick=function(){
+    state.templates=state.templates.filter(function(x){return x.id!==t.id});
+    save();closeModal();render();showNotice("Modelo excluído.")};
+}
+/* ===== início ===== */
+load();
+$("#hiddenfile").addEventListener("change",function(e){onMapFile(e.target.files[0])});
+$("#hiddenjson").addEventListener("change",function(e){onImportFile(e.target.files[0])});
+render();
+</script>
+</body>
+</html>
