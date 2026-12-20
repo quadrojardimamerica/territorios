@@ -1554,39 +1554,77 @@ function wireQuadras(t){
     function(b){b.onclick=function(){
       openMapZoom(b.getAttribute("data-zoom-src"),b.getAttribute("data-zoom-title"))}});
   var sb=$("#send-quadras");
-  if(sb)sb.onclick=function(){sendQuadras(t,sb)}}
-function sendQuadras(t,btn){
-  var qs=quadrasOf(t);if(!qs.length)return;
-  var label=btn.textContent;btn.disabled=true;btn.textContent="Preparando as imagens…";
+  if(sb)sb.onclick=function(){sendQuadras(t,sb)};
+  /* pré-carrega as imagens já na abertura da tela: no toque do
+     botão, o compartilhamento precisa acontecer na hora, colado
+     no toque — se o aplicativo for buscar as imagens só depois
+     do toque, o Android recusa o compartilhamento. */
+  preloadQuadraFiles(t)}
+/* Pré-carregamento das imagens das quadras (correção de
+   19/12/2026): os arquivos ficam prontos na memória assim que a
+   tela do território (ou a janela de envio) abre. No toque do
+   botão, navigator.share é chamado na hora, sem nenhuma espera
+   antes — buscar as imagens depois do toque faz o Android
+   recusar o compartilhamento. */
+var quadraFilesCache={};
+function quadraFilesKey(t,qs){
+  return String(t.id)+"|"+qs.map(function(q){return q.imagem}).join("|")}
+function preloadQuadraFiles(t){
+  var qs=quadrasOf(t);if(!qs.length)return null;
+  var key=quadraFilesKey(t,qs),entry=quadraFilesCache[key];
+  if(entry)return entry;
+  entry={ready:false,files:null,byNumero:{},quadraFiles:[],promise:null};
+  quadraFilesCache[key]=entry;
   var cartao=cartaoUrlFor(t);
-  /* o mapa total tenta o caminho guardado e, se falhar, o cartão
-     do território (a mesma imagem) antes de desistir */
   var jobs=[fetchImageFile(mapaTotalUrl(t,qs),
     "territorio-"+t.number+"-mapa-total.jpg",cartao)];
   qs.forEach(function(q){jobs.push(fetchImageFile(q.imagem,
     "territorio-"+t.number+"-quadra-"+q.numero+".jpg"))});
-  Promise.all(jobs).then(function(files){
-    btn.disabled=false;btn.textContent=label;
-    function baixar(){
-      downloadFilesSequential(files,function(){
-        showNotice("Imagens baixadas. Abra o WhatsApp, na conversa do dirigente "
-          +"toque no clipe de anexar e escolha as imagens do território "+t.number+".")})}
-    var shareData={files:files},podeCompartilhar=false;
-    try{podeCompartilhar=!!(navigator.share&&navigator.canShare
-      &&navigator.canShare(shareData))}catch(e){podeCompartilhar=false}
-    if(podeCompartilhar){
-      navigator.share(shareData).then(function(){
-        showNotice("Mapa total e quadras do território "+t.number
-          +" enviados ✓ Escolha o WhatsApp e o dirigente.")})
-      .catch(function(err){
-        /* a pessoa cancelou: não faz nada. Qualquer outra falha
-           (limite de arquivos do aparelho, por exemplo) cai no
-           plano B: baixar as imagens uma a uma. */
-        if(err&&err.name==="AbortError")return;
-        baixar()});
-    }else baixar()})
-  .catch(function(){btn.disabled=false;btn.textContent=label;
-    showError("Não consegui preparar as imagens das quadras. Tente de novo.")})}
+  entry.promise=Promise.all(jobs).then(function(files){
+    entry.files=files;
+    entry.quadraFiles=files.slice(1);
+    qs.forEach(function(q,i){entry.byNumero[q.numero]=files[i+1]});
+    entry.ready=true;
+    return files}).catch(function(err){
+    /* falhou: limpa a entrada para a próxima tentativa buscar de novo */
+    delete quadraFilesCache[key];
+    throw err});
+  return entry}
+function sendQuadras(t,btn){
+  var qs=quadrasOf(t);if(!qs.length)return;
+  var entry=preloadQuadraFiles(t);
+  if(!entry||!entry.ready){
+    /* imagens ainda não prontas: prepara e pede um novo toque.
+       Compartilhar depois da espera não funciona no Android —
+       o toque seguinte compartilha na hora. */
+    var label0=btn.textContent;btn.disabled=true;
+    btn.textContent="Preparando as imagens…";
+    entry.promise.then(function(){
+      btn.disabled=false;btn.textContent=label0;
+      showNotice("Imagens prontas ✓ Toque de novo em “Enviar mapa total "
+        +"e quadras para o dirigente” para enviar.")})
+    .catch(function(){btn.disabled=false;btn.textContent=label0;
+      showError("Não consegui preparar as imagens das quadras. Tente de novo.")});
+    return}
+  /* arquivos prontos: compartilha AGORA, colado no toque */
+  var files=entry.files;
+  function baixar(){
+    downloadFilesSequential(files,function(){
+      showNotice("Imagens baixadas. Abra o WhatsApp, na conversa do dirigente "
+        +"toque no clipe de anexar e escolha as imagens do território "+t.number+".")})}
+  var shareData={files:files},podeCompartilhar=false;
+  try{podeCompartilhar=!!(navigator.share&&navigator.canShare
+    &&navigator.canShare(shareData))}catch(e){podeCompartilhar=false}
+  if(podeCompartilhar){
+    navigator.share(shareData).then(function(){
+      showNotice("Mapa total e quadras do território "+t.number
+        +" enviados ✓ Escolha o WhatsApp e o dirigente.")})
+    .catch(function(err){
+      /* a pessoa cancelou: não faz nada. Qualquer outra falha
+         cai no plano B: baixar as imagens uma a uma. */
+      if(err&&err.name==="AbortError")return;
+      baixar()});
+  }else baixar()}
 /* Envio das quadras UMA A UMA (pedido de Camargo, 19/12/2026):
    a imagem única continua exatamente como está; logo abaixo do
    envio, cada quadra pode ser enviada separada, para depois
@@ -1615,48 +1653,62 @@ function wireQuadrasSend(t){
     function(b){b.onclick=function(){
       sendOneQuadra(t,parseInt(b.getAttribute("data-qsend"),10),b,setQStatus)}});
   var dl=$("#w-dl-quadras");
-  if(dl)dl.onclick=function(){downloadAllQuadras(t,dl,setQStatus)}}
+  if(dl)dl.onclick=function(){downloadAllQuadras(t,dl,setQStatus)};
+  /* pré-carrega as imagens ao abrir a janela de envio, para o
+     compartilhamento acontecer colado no toque */
+  preloadQuadraFiles(t)}
 function fetchQuadraFile(t,q){
   return fetchImageFile(q.imagem,
     "territorio-"+t.number+"-quadra-"+q.numero+".jpg")}
 function sendOneQuadra(t,numero,btn,setQStatus){
   var q=quadrasOf(t).filter(function(x){return x.numero===numero})[0];
   if(!q)return;
-  var label=btn.textContent;btn.disabled=true;btn.textContent="Preparando…";
-  fetchQuadraFile(t,q).then(function(f){
-    btn.disabled=false;btn.textContent=label;
-    if(navigator.canShare&&navigator.canShare({files:[f]})&&navigator.share){
-      navigator.share({files:[f]}).then(function(){
-        setQStatus("Quadra "+numero+" enviada ✓ Escolha o WhatsApp e o irmão. "
-          +"Se quiser, envie outra quadra aqui embaixo.","ok")})
-      .catch(function(err){
-        /* cancelou: não faz nada. Outra falha: plano B, baixa a imagem */
-        if(err&&err.name==="AbortError")return;
-        download(f.name,f);
-        setQStatus("Não consegui compartilhar direto, então baixei a imagem da Quadra "
-          +numero+" ✓ Abra o WhatsApp, na conversa do irmão toque no clipe de "
-          +"anexar e escolha a imagem da Quadra "+numero+".","ok")});
-    }else{
-      download(f.name,f);
-      setQStatus("Imagem da Quadra "+numero+" baixada ✓ Abra o WhatsApp, na conversa "
-        +"do irmão toque no clipe de anexar e escolha a imagem da Quadra "+numero+".","ok")}})
-  .catch(function(){btn.disabled=false;btn.textContent=label;
-    setQStatus("Não consegui preparar a imagem da Quadra "+numero+". Tente de novo.","err")})}
+  var entry=preloadQuadraFiles(t);
+  var f=entry&&entry.ready?entry.byNumero[numero]:null;
+  if(!f){
+    /* imagem ainda não pronta: prepara e pede um novo toque */
+    var label0=btn.textContent;btn.disabled=true;btn.textContent="Preparando…";
+    entry.promise.then(function(){
+      btn.disabled=false;btn.textContent=label0;
+      setQStatus("Imagem da Quadra "+numero+" pronta ✓ Toque de novo em "
+        +"“Enviar esta quadra” para enviar.","ok")})
+    .catch(function(){btn.disabled=false;btn.textContent=label0;
+      setQStatus("Não consegui preparar a imagem da Quadra "+numero+". Tente de novo.","err")});
+    return}
+  /* arquivo pronto: compartilha AGORA, colado no toque */
+  function baixar(){
+    download(f.name,f);
+    setQStatus("Imagem da Quadra "+numero+" baixada ✓ Abra o WhatsApp, na conversa "
+      +"do irmão toque no clipe de anexar e escolha a imagem da Quadra "+numero+".","ok")}
+  var podeCompartilhar=false;
+  try{podeCompartilhar=!!(navigator.share&&navigator.canShare
+    &&navigator.canShare({files:[f]}))}catch(e){podeCompartilhar=false}
+  if(podeCompartilhar){
+    navigator.share({files:[f]}).then(function(){
+      setQStatus("Quadra "+numero+" enviada ✓ Escolha o WhatsApp e o irmão. "
+        +"Se quiser, envie outra quadra aqui embaixo.","ok")})
+    .catch(function(err){
+      /* cancelou: não faz nada. Outra falha: plano B, baixa a imagem */
+      if(err&&err.name==="AbortError")return;
+      baixar()});
+  }else baixar()}
 function downloadAllQuadras(t,btn,setQStatus){
   var qs=quadrasOf(t);if(!qs.length)return;
-  var label=btn.textContent;btn.disabled=true;
-  var i=0;
-  function next(){
-    if(i>=qs.length){btn.disabled=false;btn.textContent=label;
+  var entry=preloadQuadraFiles(t);
+  var label=btn.textContent;
+  function baixarTodas(){
+    btn.disabled=true;btn.textContent="Baixando as quadras…";
+    downloadFilesSequential(entry.quadraFiles,function(){
+      btn.disabled=false;btn.textContent=label;
       setQStatus("Todas as quadras baixadas ✓ Abra o WhatsApp e anexe as imagens "
-        +"uma a uma, para cada dupla.","ok");return}
-    var q=qs[i];i++;
-    btn.textContent="Baixando a Quadra "+q.numero+"…";
-    fetchQuadraFile(t,q).then(function(f){download(f.name,f);
-      setTimeout(next,350)})
-    .catch(function(){btn.disabled=false;btn.textContent=label;
-      setQStatus("Não consegui baixar a Quadra "+q.numero+". Tente de novo.","err")})}
-  next()}
+        +"uma a uma, para cada dupla.","ok")})}
+  if(entry&&entry.ready){baixarTodas();return}
+  /* usa as imagens pré-carregadas; se ainda não estiverem prontas,
+     espera a preparação e baixa em seguida */
+  btn.disabled=true;btn.textContent="Preparando as imagens…";
+  entry.promise.then(function(){baixarTodas()})
+  .catch(function(){btn.disabled=false;btn.textContent=label;
+    setQStatus("Não consegui preparar as imagens das quadras. Tente de novo.","err")})}
 /* Últimas coberturas (Melhoria 5): quem trabalhou, quando devolveu
    e se foi completo ou parcial — direto no cartão do território. */
 function ultimasCoberturasHtml(t){
