@@ -1815,7 +1815,7 @@ function openMapZoom(src,title){
     else zoomTo(mzState.fit*2.5,e.clientX-r.left,e.clientY-r.top)})}
 function closeMapZoom(){
   var root=$("#mapzoom");if(root){root.classList.remove("on");root.innerHTML=""}
-  mzState=null}
+  mzState=null;swTryReload()}
 document.addEventListener("keydown",function(e){
   if(e.key==="Escape"&&mzState)closeMapZoom()});
 /* Envio em um toque (Melhoria 3): do cartão do território, um toque
@@ -2225,7 +2225,7 @@ function openModal(title,bodyHtml){
   var first=$("#modalbody input,#modalbody select,#modalbody textarea");
   if(first)first.focus();
 }
-function closeModal(){$("#modalroot").innerHTML="";maybeApplyQueuedRemote()}
+function closeModal(){$("#modalroot").innerHTML="";maybeApplyQueuedRemote();swTryReload()}
 function confirmModal(title,body,okLabel,onOk){
   openModal(title,'<p>'+esc(body)+'</p><div class="btnrow">'
   +'<button type="button" class="btn danger" id="cfok">'+esc(okLabel)+'</button></div>');
@@ -4689,10 +4689,57 @@ window.addEventListener("hashchange",function(){
   if(/^#territorio-/i.test(location.hash||""))applyHash();
   else if(selTerr){selTerr=null;render()}});
 /* Aplicativo instalável e sem internet: guarda o aplicativo e os
-   cartões neste aparelho; os dados sincronizam quando o sinal volta. */
+   cartões neste aparelho; os dados sincronizam quando o sinal volta.
+   Quando sai uma versão nova, o aplicativo percebe na hora (ao abrir
+   e ao voltar para a janela) e recarrega sozinho uma única vez —
+   sem interromper quem está no meio de um formulário: se houver
+   janela aberta ou campo alterado, a recarga espera terminar. */
+var swReloadPending=false,swReloadDone=false,swReloadTimer=null,swNoticeShown=false;
+function swFieldDirty(root){
+  var els=root.querySelectorAll("input,textarea,select");
+  for(var i=0;i<els.length;i++){var e=els[i];
+    if(e.type==="checkbox"||e.type==="radio"){
+      if(e.checked!==e.defaultChecked)return true}
+    else if(e.tagName==="SELECT"){
+      for(var j=0;j<e.options.length;j++)
+        if(e.options[j].selected!==e.options[j].defaultSelected)return true}
+    else if(e.type!=="search"&&e.value!==e.defaultValue)return true}
+  return false}
+function swBusyEditing(){
+  if($("#modalroot").innerHTML)return true;
+  if($("#printarea").classList.contains("show"))return true;
+  var mz=$("#mapzoom");if(mz&&mz.classList.contains("on"))return true;
+  var a=document.activeElement;
+  if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName||""))return true;
+  var view=$("#view");if(view&&swFieldDirty(view))return true;
+  return false}
+function swTryReload(){
+  if(!swReloadPending||swReloadDone)return;
+  if(swBusyEditing()){
+    if(!swNoticeShown){swNoticeShown=true;
+      showNotice("Uma versão nova do aplicativo chegou. Ela entra "
+        +"sozinha assim que você fechar esta janela ou salvar o que "
+        +"está escrevendo — nada do seu trabalho se perde.",true)}
+    return}
+  swReloadDone=true;location.reload()}
+function swArmReload(){
+  swReloadPending=true;swTryReload();
+  if(!swReloadTimer)swReloadTimer=setInterval(swTryReload,3000)}
 if("serviceWorker" in navigator&&location.protocol.indexOf("http")===0){
+  var swHadController=!!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener("controllerchange",function(){
+    /* na primeira instalação não recarrega: a página já é a nova */
+    if(!swHadController){swHadController=true;return}
+    swArmReload()});
   window.addEventListener("load",function(){
-    navigator.serviceWorker.register("sw.js").catch(function(){})})}
+    navigator.serviceWorker.register("sw.js",{updateViaCache:"none"})
+    .then(function(reg){
+      var check=function(){reg.update().catch(function(){});swTryReload()};
+      check();
+      window.addEventListener("focus",check);
+      document.addEventListener("visibilitychange",function(){
+        if(document.visibilityState==="visible")check()});
+    }).catch(function(){})})}
 startSyncLoops();
 (function startApp(){
   var authHash=parseAuthHash(location.hash);
