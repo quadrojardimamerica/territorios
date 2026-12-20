@@ -4,7 +4,7 @@
    continuam guardados pelo próprio aplicativo e sincronizam com o
    servidor quando a internet volta — este arquivo nunca guarda nem
    intercepta as chamadas ao servidor de sincronização. */
-var CACHE = "territorios-app-v31";
+var CACHE = "territorios-app-v33";
 /* O manifesto (manifest.webmanifest) NÃO entra no precache: a cor da
    barra de navegação do aplicativo instalado vem do theme_color do
    manifesto gravado na instalação. Se o manifesto velho ficasse no
@@ -50,6 +50,55 @@ self.addEventListener("activate", function (e) {
         return k === CACHE ? null : caches.delete(k);
       }));
     }).then(function () { return self.clients.claim(); })
+  );
+});
+/* Lembretes automáticos: o servidor manda o aviso (push) e ele
+   aparece na tela do celular mesmo com o aplicativo fechado.
+   Tocando no aviso, abre o território (ou o Painel, no resumo). */
+self.addEventListener("push", function (e) {
+  var dados = {};
+  try { dados = e.data ? e.data.json() : {}; } catch (err) { dados = {}; }
+  var titulo = dados.title || "Territórios da Congregação";
+  var opcoes = {
+    body: dados.body || "",
+    icon: "./assets/pwa/icone-192.png",
+    badge: "./assets/pwa/icone-192.png",
+    tag: dados.tag || "lembrete-territorios",
+    renotify: true,
+    data: { url: dados.url || "./" }
+  };
+  e.waitUntil(self.registration.showNotification(titulo, opcoes));
+});
+self.addEventListener("notificationclick", function (e) {
+  e.notification.close();
+  var destino = new URL(
+    (e.notification.data && e.notification.data.url) || "./",
+    self.registration.scope).href;
+  e.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true })
+      .then(function (janelas) {
+        for (var i = 0; i < janelas.length; i++) {
+          var j = janelas[i];
+          if (j.url.indexOf(self.registration.scope) === 0) {
+            if ("navigate" in j) j.navigate(destino).catch(function () {});
+            return j.focus();
+          }
+        }
+        return self.clients.openWindow(destino);
+      })
+  );
+});
+/* Se o navegador trocar o endereço de entrega, refaz a assinatura
+   com a mesma chave; o aplicativo renova o registro no servidor
+   na próxima abertura (syncPushSubscription). */
+self.addEventListener("pushsubscriptionchange", function (e) {
+  var chave = e.oldSubscription && e.oldSubscription.options
+    ? e.oldSubscription.options.applicationServerKey : null;
+  e.waitUntil(
+    self.registration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: chave
+    }).catch(function () { return null; })
   );
 });
 self.addEventListener("fetch", function (e) {

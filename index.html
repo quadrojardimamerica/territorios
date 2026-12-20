@@ -476,6 +476,30 @@ button.mapagrande{display:block;width:100%;padding:0;border:0;background:none}
 .maisrow .nome{display:block;font-weight:900;font-size:20px;line-height:1.25}
 .maisrow .desc{display:block;color:var(--dim);font-size:16px;font-weight:600;line-height:1.3;margin-top:2px}
 .maisrow .seta{color:var(--dim);font-size:26px;font-weight:900;flex:0 0 auto}
+/* ===== fluxo de pedido de território (dirigente pede, Jamenson aprova) ===== */
+.pill.pendente{background:var(--amberbg);color:var(--amber)}
+.pill.aprovado{background:var(--greenbg);color:var(--accent2)}
+.pill.recusado{background:var(--redbg);color:var(--red)}
+.pill.cancelado{background:var(--surface2);color:var(--dim)}
+.reqcard{background:var(--surface);border:2px solid var(--border);border-radius:18px;
+  box-shadow:var(--shadow);padding:16px;margin:0 0 12px}
+.reqcard h3{margin:0 0 4px;font-size:21px}
+.reqcard .reqmeta{color:var(--dim);font-weight:700;font-size:16px;margin:2px 0}
+.reqcard .reqobs{background:var(--surface2);border-radius:12px;padding:10px 12px;margin:8px 0;font-size:17px}
+.leaderterr{display:block;width:100%;text-align:left;color:var(--text);background:var(--surface);
+  border:1px solid var(--border);border-radius:18px;box-shadow:var(--shadow);
+  padding:14px;margin:0 0 12px}
+.leaderterr .ltop{display:flex;gap:14px;align-items:center}
+.leaderterr img.ltmap{width:110px;height:82px;object-fit:cover;border-radius:12px;flex:0 0 auto;background:var(--surface2)}
+.leaderterr .ltnum{font-size:24px;font-weight:900}
+.leaderterr .ltinfo{flex:1;min-width:0}
+.leaderterr .ltinfo .det{display:block;color:var(--dim);font-size:16px;font-weight:600;margin-top:2px}
+.leaderterr .ltinfo .quem{display:block;font-size:17px;font-weight:700;margin-top:4px}
+.leaderterr .ltbtns{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.leaderterr .ltbtns .btn{flex:1 1 180px}
+.reqcount{display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:34px;
+  padding:0 10px;border-radius:999px;background:var(--amberbg);color:var(--amber);
+  border:2px solid currentColor;font-weight:900;font-size:17px;margin-left:8px;vertical-align:middle}
 /* ===== entrada (login) e sincronização ===== */
 #app[hidden],#authroot[hidden]{display:none!important}
 .aviso.sync-ok{background:var(--greenbg);color:var(--accent2)}
@@ -924,6 +948,18 @@ function ensureThemeSetting(){
    sincroniza para o outro celular (save). */
 function setThemePref(pref){
   pref=validThemePref(pref);
+  if(isLeaderUser()){
+    /* dirigente: a escolha de tema fica só neste aparelho
+       (applyTheme já espelha em localStorage) — nada é gravado
+       nos dados sincronizados, que são dos administradores */
+    applyTheme();
+    try{localStorage.setItem(THEME_KEY,pref)}catch(e){}
+    showNotice(pref==="dark"
+      ?"Modo escuro ativado neste aparelho."
+      :pref==="light"
+      ?"Modo claro ativado neste aparelho."
+      :"Modo automático ativado neste aparelho: segue o modo do celular.",true);
+    return}
   if(!state.settings)state.settings={};
   state.settings.theme=pref;
   applyTheme();save();
@@ -1223,7 +1259,7 @@ function seedState(){
     doNotVisit:(t.number==="13"?"Não bater na casa nº 800":""),
     fixedObservations:"",savedMessage:"",savedMessageMeta:null,doVisit:"",
     mapAsset:"assets/cartao-"+t.number+".jpg"};});
-  var pubs = SEED_PUBLISHERS.map(function(n,i){return {id:"p"+(i+1),name:n,phone:"",privilege:"",privileges:[],
+  var pubs = SEED_PUBLISHERS.map(function(n,i){return {id:"p"+(i+1),name:n,phone:"",email:"",privilege:"",privileges:[],
     group:supervisorGroupForName(n)||"",notes:""}});
   return {version:1,
     settings:{congregation:"Jardim América",locality:"Jardim América — Rio Claro, SP",
@@ -1234,6 +1270,8 @@ function seedState(){
       territorio13NaoVisitarV1:true},
     territories:terr, publishers:pubs,
     assignments:[],
+    requests:[],
+    returnRequests:[],
     campaigns:[],
     templates:defaultTemplates(),
     history:[],
@@ -1257,6 +1295,7 @@ function normalizeTerritoryData(){
     if(!Array.isArray(a.quadrasFeitas)){a.quadrasFeitas=[];changed=true}});
   if(!Array.isArray(state.quadras)){state.quadras=[];changed=true}
   if(!Array.isArray(state.history)){state.history=[];changed=true}
+  if(normalizeRequests())changed=true;
   /* Quadras recortadas por Camargo (espaço Recortar Quadras): as
      11 quadras do território 01, com as ruas exatamente como ele
      salvou. O mapa total é o mapa ORIGINAL, limpo, sem marcações
@@ -1434,6 +1473,102 @@ function historySorted(){
       var c=String(b.h.at||"").localeCompare(String(a.h.at||""));
       return c||b.i-a.i})
     .map(function(x){return x.h})}
+/* ===== papéis: administradores e dirigentes =====
+   Administradores (Camargo e Jamenson) veem e fazem tudo, como
+   sempre. Dirigente é qualquer outro login convidado: ele só vê
+   os territórios livres e o(s) dele, pede território e solicita
+   devolução — quem aprova, designa, confirma devolução e manda
+   no S-13 continua sendo o servo de territórios (Jamenson) e o
+   Camargo. A ligação login↔publicador é o campo "E-mail de
+   acesso" do cadastro do publicador, editado pelos
+   administradores. Sem e-mail ligado, o dirigente não vê
+   território nenhum. A proteção de escrita no servidor é feita
+   por gatilho no banco (ver fluxo-pedido/sql-fluxo-pedido.sql):
+   login de dirigente só consegue gravar pedidos e solicitações
+   de devolução próprios — o resto dos dados ele não altera. */
+var ADMIN_EMAILS=["apctccjdr@gmail.com","jamenson.lisboa14@gmail.com"];
+function sessionEmail(){
+  return (typeof session!=="undefined"&&session&&session.email)
+    ?String(session.email).trim().toLowerCase():""}
+function isAdminUser(){
+  var e=sessionEmail();
+  return !!e&&ADMIN_EMAILS.indexOf(e)>=0}
+function currentPublisher(){
+  var e=sessionEmail();if(!e)return null;
+  return (state.publishers||[]).find(function(p){
+    return String(p.email||"").trim().toLowerCase()===e})||null}
+function isLeaderUser(){return !!sessionEmail()&&!isAdminUser()}
+function leaderPublisher(){return isLeaderUser()?currentPublisher():null}
+function requireAdmin(){
+  if(isAdminUser())return true;
+  showError("Esta parte é só do servo de territórios e do Camargo. "
+    +"O seu acesso é para pedir território e ver o seu território.");
+  return false}
+function leaderCanSeeTerritory(t){
+  if(!t)return false;
+  if(isAdminUser())return true;
+  var p=leaderPublisher();if(!p)return false;
+  var a=openAssign(t.id);
+  return !a||a.publisherId===p.id}
+function normalizeRequests(){
+  var changed=false;
+  if(!Array.isArray(state.requests)){state.requests=[];changed=true}
+  if(!Array.isArray(state.returnRequests)){state.returnRequests=[];changed=true}
+  (state.requests||[]).forEach(function(r){
+    if(!r||typeof r!=="object")return;
+    if(!r.status){r.status="pendente";changed=true}
+    if(r.reason==null){r.reason="";changed=true}
+    if(r.decidedAt===undefined){r.decidedAt=null;changed=true}
+    if(r.decidedBy==null){r.decidedBy="";changed=true}
+    if(r.dueDate===undefined){r.dueDate=null;changed=true}
+    if(r.assignmentId===undefined){r.assignmentId=null;changed=true}
+    if(r.acknowledgedAt===undefined){r.acknowledgedAt=null;changed=true}});
+  (state.returnRequests||[]).forEach(function(r){
+    if(!r||typeof r!=="object")return;
+    if(!r.status){r.status="pendente";changed=true}
+    if(r.reason==null){r.reason="";changed=true}
+    if(r.returnNotes==null){r.returnNotes="";changed=true}
+    if(!Array.isArray(r.quadrasFeitas)){r.quadrasFeitas=[];changed=true}
+    if(r.decidedAt===undefined){r.decidedAt=null;changed=true}
+    if(r.decidedBy==null){r.decidedBy="";changed=true}});
+  return changed}
+function requestById(id){
+  return (state.requests||[]).find(function(r){return r.id===id})||null}
+function returnRequestById(id){
+  return (state.returnRequests||[]).find(function(r){return r.id===id})||null}
+function pendingTerritoryRequests(){
+  return (state.requests||[]).filter(function(r){return r.status==="pendente"})
+    .sort(function(a,b){return String(a.requestedAt||"").localeCompare(String(b.requestedAt||""))})}
+function pendingReturnRequests(){
+  return (state.returnRequests||[]).filter(function(r){return r.status==="pendente"})
+    .sort(function(a,b){return String(a.requestedAt||"").localeCompare(String(b.requestedAt||""))})}
+function pendingRequestsCount(){
+  return pendingTerritoryRequests().length+pendingReturnRequests().length}
+function myRequests(){
+  var p=leaderPublisher();if(!p)return [];
+  return (state.requests||[]).filter(function(r){return r.publisherId===p.id})
+    .sort(function(a,b){return String(b.requestedAt||"").localeCompare(String(a.requestedAt||""))})}
+function myReturnRequests(){
+  var p=leaderPublisher();if(!p)return [];
+  return (state.returnRequests||[]).filter(function(r){return r.publisherId===p.id})
+    .sort(function(a,b){return String(b.requestedAt||"").localeCompare(String(a.requestedAt||""))})}
+function pendingRequestFor(publisherId,territoryId){
+  return (state.requests||[]).find(function(r){
+    return r.publisherId===publisherId&&r.territoryId===territoryId
+      &&r.status==="pendente"})||null}
+function pendingReturnForAssignment(assignmentId){
+  return (state.returnRequests||[]).find(function(r){
+    return r.assignmentId===assignmentId&&r.status==="pendente"})||null}
+function requestStatusPill(r){
+  var map={pendente:["Aguardando","pendente"],aprovado:["Aprovado ✓","aprovado"],
+    recusado:["Recusado","recusado"],cancelado:["Cancelado","cancelado"],
+    confirmada:["Confirmada ✓","aprovado"],recusada:["Recusada","recusado"],
+    cancelada:["Cancelada","cancelado"]};
+  var m=map[r.status]||[r.status||"—","use"];
+  return '<span class="pill '+m[1]+'">'+esc(m[0])+'</span>'}
+function requestPublisherName(r){
+  var p=r?pubById(r.publisherId):null;
+  return p?p.name:((r&&r.publisherName)||"—")}
 /* ===== utilidades ===== */
 function $(s,r){return (r||document).querySelector(s)}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){
@@ -1515,6 +1650,9 @@ function normalizePubs(){
   state.publishers.forEach(function(p){
     if(p.group==null){p.group="";changed=true}
     if(p.phone==null){p.phone="";changed=true}
+    if(p.email==null){p.email="";changed=true}
+    var em=String(p.email||"").trim().toLowerCase();
+    if(em!==p.email){p.email=em;changed=true}
     if(p.notes==null){p.notes="";changed=true}
     if(normalizePrivileges(p))changed=true;
     /* grupo antigo digitado à mão ("1", "grupo 2") vira o pré-definido */
@@ -1826,12 +1964,13 @@ var terrFilter="todos", terrBairroFilter="todos", terrSearch="", pubSearch="", p
    O resto (Publicadores, Grupos, Campanhas, Relatórios, Ajustes e
    Aparência) mora dentro do Mais — nada some, só sai da frente. */
 var TABS=[["painel","Painel"],["territorios","Territórios"],["mais","Mais"]];
-var MAIS_TABS=["mais","publicadores","grupos","campanhas","relatorios","ajustes","aparencia"];
+var MAIS_TABS=["mais","pedidos","publicadores","grupos","campanhas","relatorios","ajustes","aparencia","conta"];
 /* Ícones 3D aprovados por Camargo. Caminho relativo: funciona no
    GitHub Pages e no espaço. Se a imagem não carregar, ela se
    esconde sem quebrar o layout — fica só o nome escrito. */
 var TAB_ICONS={painel:"icone-painel.png",territorios:"icone-territorios.png",
-  mais:"icone-ajustes.png",publicadores:"icone-publicadores.png",
+  mais:"icone-ajustes.png",pedidos:"icone-campo.png",conta:"icone-publicadores.png",
+  publicadores:"icone-publicadores.png",
   grupos:"icone-grupos.png",campanhas:"icone-campo.png",
   relatorios:"icone-relatorios.png",ajustes:"icone-ajustes.png",
   aparencia:"icone-sol.png"};
@@ -1866,10 +2005,27 @@ function render(){
   var mudouTela=viewKey!==lastViewKey;lastViewKey=viewKey;
   v.classList.remove("entra");
   if(mudouTela){void v.offsetWidth;v.classList.add("entra")}
+  if(isLeaderUser()){
+    /* visão limitada do dirigente: só Painel dele, territórios
+       (livres e o dele), Aparência e Conta. Nada de S-13,
+       relatórios, histórico, outros dirigentes ou Ajustes. */
+    selPub=selCamp=null;
+    if(selTerr){
+      var lt=terrById(selTerr);
+      if(lt&&leaderCanSeeTerritory(lt))return viewLeaderTerritory(v,lt);
+      selTerr=null;clearTerritoryHash();
+      showError("Este território não está disponível para você. "
+        +"Você vê os territórios livres e o seu próprio território.");
+      return viewLeaderTerritories(v)}
+    ({painel:viewLeaderPainel,territorios:viewLeaderTerritories,mais:viewLeaderMais,
+      aparencia:viewAppearance,conta:viewLeaderAccount}[tab]
+      ||viewLeaderPainel)(v);
+    return}
   if(selTerr)return viewTerritory(v,terrById(selTerr));
   if(selPub)return viewPublisher(v,pubById(selPub));
   if(selCamp)return viewCampaign(v,campById(selCamp));
   ({painel:viewPainel,territorios:viewTerritories,mais:viewMais,
+    pedidos:viewRequests,
     publicadores:viewPublishers,grupos:viewGroups,campanhas:viewCampaigns,
     relatorios:viewReports,ajustes:viewSettings,aparencia:viewAppearance}[tab]
     ||viewPainel)(v);
@@ -1900,6 +2056,10 @@ function wireTerrCards(root){
   Array.prototype.forEach.call(root.querySelectorAll("[data-open-terr]"),function(b){
     b.onclick=function(){openTerritory(b.getAttribute("data-open-terr"))}})}
 function openTerritory(id){
+  if(isLeaderUser()&&!leaderCanSeeTerritory(terrById(id))){
+    showError("Este território não está disponível para você. "
+      +"Você vê os territórios livres e o seu próprio território.");
+    return}
   tab="territorios";selTerr=id;selPub=selCamp=null;render();window.scrollTo(0,0);
   var t=terrById(id);
   if(t)try{history.replaceState(null,"","#territorio-"+encodeURIComponent(t.number))}catch(e){}
@@ -1968,7 +2128,7 @@ function downloadFilesSequential(files,done){
     if(i>=files.length){if(done)done();return}
     download(files[i].name,files[i]);i++;setTimeout(next,350)}
   next()}
-function quadrasSectionHtml(t){
+function quadrasSectionHtml(t,readOnly){
   var qs=quadrasOf(t);if(!qs.length)return "";
   var pr=quadraProgress(t);
   var total=mapaTotalUrl(t,qs);
@@ -1977,7 +2137,9 @@ function quadrasSectionHtml(t){
   +pr.total+'</b> quadra'+(pr.total===1?"":"s")+' trabalhada'+(pr.total===1?"":"s")
   +(pr.faltam.length?'. Falta'+(pr.faltam.length===1?"":"m")+': <b>'
     +esc(pr.faltam.join(", "))+'</b>.':'. Todas trabalhadas ✓')
-  +' O progresso se atualiza na devolução (completa ou parcial).</p>'
+  +(readOnly
+    ?' Toque numa quadra para ampliar. O progresso se atualiza quando o servo de territórios confirmar a devolução.</p>'
+    :' O progresso se atualiza na devolução (completa ou parcial).</p>')
   +(total?'<button type="button" class="mapatotalbtn" data-zoom-src="'+esc(total)
     +'" data-zoom-title="Mapa total do território '+esc(t.number)
     +'" aria-label="Ampliar o mapa total do território '
@@ -2000,7 +2162,8 @@ function quadrasSectionHtml(t){
       +(feita?"Trabalhada ✓":"Falta trabalhar")+'</span>'
       +(ruas?'<span class="qruas">'+esc(ruas)+'</span>':"")
       +'</span></button>'}).join("")+'</div>'
-  +(qs.length>10
+  +(readOnly?""
+  :qs.length>10
     ?'<p class="dim">Neste envio vão <b>só as quadras</b> — o mapa '
       +'completo já vai na imagem única. O celular aceita no máximo '
       +'<b>10 imagens por envio</b>, por isso as quadras vão em '
@@ -2014,22 +2177,25 @@ function quadrasSectionHtml(t){
       +'<b>todas as quadras de uma vez</b> e escolha o WhatsApp e o '
       +'dirigente. O dirigente repassa a cada dupla só as quadras '
       +'dela.</p>')
-  +'<button type="button" class="btn whats block" id="qsend-main">'
-  +(qs.length>10
-    ?'Enviar as quadras para o dirigente'
-    :'Enviar as '+qs.length+' quadras para o dirigente')
-  +'</button>'
-  +'<details class="qparts-resend"><summary>Reenviar uma parte</summary>'
-  +'<div id="qparts" style="display:grid;gap:8px;margin-top:8px">'
-  +quadraParts(t).map(function(parte){
-      return '<button type="button" class="btn whats block" data-qpart="'+parte.idx+'">'
-      +esc(quadraPartLabel(parte,quadraParts(t).length,t))+'</button>'}).join("")
-  +'</div></details>'
-  +'<p class="dim" id="qparts-status" role="status"></p></section>'}
-function wireQuadras(t){
+  +(readOnly?""
+    :'<button type="button" class="btn whats block" id="qsend-main">'
+    +(qs.length>10
+      ?'Enviar as quadras para o dirigente'
+      :'Enviar as '+qs.length+' quadras para o dirigente')
+    +'</button>'
+    +'<details class="qparts-resend"><summary>Reenviar uma parte</summary>'
+    +'<div id="qparts" style="display:grid;gap:8px;margin-top:8px">'
+    +quadraParts(t).map(function(parte){
+        return '<button type="button" class="btn whats block" data-qpart="'+parte.idx+'">'
+        +esc(quadraPartLabel(parte,quadraParts(t).length,t))+'</button>'}).join("")
+    +'</div></details>')
+  +(readOnly?"":'<p class="dim" id="qparts-status" role="status"></p>')
+  +'</section>'}
+function wireQuadras(t,readOnly){
   Array.prototype.forEach.call(document.querySelectorAll("[data-zoom-src]"),
     function(b){b.onclick=function(){
       openMapZoom(b.getAttribute("data-zoom-src"),b.getAttribute("data-zoom-title"))}});
+  if(readOnly)return; /* dirigente: só ampliar as quadras, sem envio */
   Array.prototype.forEach.call(document.querySelectorAll("[data-qpart]"),
     function(b){b.onclick=function(){
       sendQuadraPart(t,parseInt(b.getAttribute("data-qpart"),10),b)}});
@@ -2683,12 +2849,375 @@ function wireInstall(){
       if(r&&r.outcome==="accepted")deferredInstall=null;
       render()})}}
 
+
+/* ===== visão do dirigente (fluxo de pedido) =====
+   O dirigente só pede e só vê os territórios livres e o dele.
+   Quem aprova, designa, confirma devolução e manda no S-13 é o
+   Jamenson (servo de territórios) e o Camargo — nada muda no
+   comando. As ações do dirigente gravam apenas pedidos e
+   solicitações de devolução próprios (o servidor confere). */
+function leaderNoLinkHtml(){
+  return '<section class="card"><h2 class="cardtitle" style="margin:0 0 6px;font-size:24px">'
+  +'Seu acesso ainda não foi ligado</h2>'
+  +'<p style="font-size:19px">Você entrou como <b>'+esc(sessionEmail())+'</b>, '
+  +'mas este e-mail ainda não está ligado ao seu nome na lista de dirigentes.</p>'
+  +'<p style="font-size:19px">Fale com o <b>servo de territórios</b> (Jamenson) '
+  +'para ele ligar o seu e-mail ao seu cadastro. Assim que ele ligar, os '
+  +'territórios livres e o seu território aparecem aqui sozinhos.</p></section>'}
+function leaderTerrCardHtml(t,p){
+  var a=openAssign(t.id),own=a&&p&&a.publisherId===p.id;
+  var pend=p?pendingRequestFor(p.id,t.id):null;
+  var pendRet=a?pendingReturnForAssignment(a.id):null;
+  var det=String(t.name||"").replace(/^[^—]*—\s*/,"");
+  var src=mapSrc(t);
+  return '<div class="leaderterr">'
+  +'<div class="ltop">'
+  +(src?'<img class="ltmap" src="'+esc(src)+'" alt="Mapa do território '+esc(t.number)+'" loading="lazy" decoding="async" onerror="this.style.display=\'none\'">':"")
+  +'<div class="ltinfo"><span class="ltnum">Território '+esc(t.number)+'</span> '
+  +bairroPill(t)+' '
+  +(own?'<span class="pill aprovado">Com você</span>':pill(t))
+  +(pendRet?' <span class="pill pendente">Devolução aguardando</span>':"")
+  +(det?'<span class="det">'+esc(det)+'</span>':"")
+  +(own?'<span class="quem">Devolver até '+fmt(a.dueDate)+'</span>':"")
+  +(pend?'<span class="quem">Pedido enviado em '+fmtDateTime(pend.requestedAt)+' — aguardando o servo de territórios.</span>':"")
+  +'</div></div>'
+  +'<div class="ltbtns">'
+  +'<button type="button" class="btn" data-open-terr="'+t.id+'">Ver o mapa</button>'
+  +(own
+    ?(pendRet
+      ?'<button type="button" class="btn" data-cancel-return="'+pendRet.id+'">Cancelar a devolução</button>'
+      :'<button type="button" class="btn devolvermain" data-leader-return="'+t.id+'">Devolver o território</button>')
+    :(pend
+      ?'<button type="button" class="btn" data-cancel-request="'+pend.id+'">Cancelar o pedido</button>'
+      :'<button type="button" class="btn primary" data-request-terr="'+t.id+'">Pedir este território</button>'))
+  +'</div></div>'}
+function wireLeaderTerrCards(root){
+  wireTerrCards(root);
+  Array.prototype.forEach.call(root.querySelectorAll("[data-request-terr]"),function(b){
+    b.onclick=function(){createTerritoryRequest(terrById(b.getAttribute("data-request-terr")))}});
+  Array.prototype.forEach.call(root.querySelectorAll("[data-cancel-request]"),function(b){
+    b.onclick=function(){cancelTerritoryRequest(b.getAttribute("data-cancel-request"))}});
+  Array.prototype.forEach.call(root.querySelectorAll("[data-leader-return]"),function(b){
+    b.onclick=function(){var t=terrById(b.getAttribute("data-leader-return"));
+      if(t)leaderReturnForm(t,openAssign(t.id))}});
+  Array.prototype.forEach.call(root.querySelectorAll("[data-cancel-return]"),function(b){
+    b.onclick=function(){cancelReturnRequest(b.getAttribute("data-cancel-return"))}})}
+function leaderRequestRowHtml(r){
+  var t=terrById(r.territoryId);
+  return '<div class="reqcard"><h3>Território '+esc(t?t.number:"?")+' '
+  +requestStatusPill(r)+'</h3>'
+  +'<p class="reqmeta">'+esc(t?(t.locality||""):"")+' · pedido em '+fmtDateTime(r.requestedAt)+'</p>'
+  +(r.status==="aprovado"
+    ?'<p style="font-size:18px">Aprovado pelo servo de territórios. Devolver até <b>'+fmt(r.dueDate)+'</b>.</p>'
+      +(t?'<div class="btnrow"><button type="button" class="btn primary" data-open-terr="'+t.id+'">Ver meu território</button></div>':"")
+    :r.status==="recusado"
+    ?'<p style="font-size:18px">O servo de territórios não aprovou desta vez.'
+      +(r.reason?' Motivo: <b>'+esc(r.reason)+'</b>':"")+'</p>'
+    :r.status==="pendente"
+    ?'<p style="font-size:18px">Aguardando a decisão do servo de territórios.</p>'
+      +'<div class="btnrow"><button type="button" class="btn" data-cancel-request="'+r.id+'">Cancelar o pedido</button></div>'
+    :'<p style="font-size:18px">Pedido cancelado.</p>')
+  +'</div>'}
+function leaderReturnRowHtml(r){
+  var t=terrById(r.territoryId);
+  return '<div class="reqcard"><h3>Devolução do Território '+esc(t?t.number:"?")+' '
+  +requestStatusPill(r)+'</h3>'
+  +'<p class="reqmeta">Solicitada em '+fmtDateTime(r.requestedAt)
+  +' · '+(r.returnKind==="completo"?"completa":"parcial")+'</p>'
+  +(r.returnNotes?'<div class="reqobs">'+esc(r.returnNotes)+'</div>':"")
+  +(r.status==="pendente"
+    ?'<p style="font-size:18px">Aguardando o servo de territórios confirmar. '
+      +'O território continua com você até a confirmação.</p>'
+      +'<div class="btnrow"><button type="button" class="btn" data-cancel-return="'+r.id+'">Cancelar a devolução</button></div>'
+    :r.status==="recusada"
+    ?'<p style="font-size:18px">O servo de territórios não confirmou esta devolução.'
+      +(r.reason?' Motivo: <b>'+esc(r.reason)+'</b>':"")
+      +' O território continua com você.</p>'
+    :r.status==="confirmada"
+    ?'<p style="font-size:18px">Devolução confirmada pelo servo de territórios. Obrigado pelo serviço!</p>'
+    :'<p style="font-size:18px">Solicitação cancelada.</p>')
+  +'</div>'}
+function viewLeaderPainel(v){
+  var p=leaderPublisher();
+  if(!p){v.innerHTML='<h2 class="tela">Territórios</h2>'+leaderNoLinkHtml();return}
+  var own=sortedTerr().filter(function(t){
+    var a=openAssign(t.id);return a&&a.publisherId===p.id});
+  var livres=sortedTerr().filter(function(t){return !openAssign(t.id)});
+  var aprovados=myRequests().filter(function(r){
+    return r.status==="aprovado"&&!r.acknowledgedAt});
+  var reqs=myRequests(),rets=myReturnRequests();
+  v.innerHTML='<div class="hero"><img src="assets/pwa/icone-512.png" alt="" '
+  +'onerror="this.style.display=\'none\'">'
+  +'<div><h2>Olá, '+esc(firstName(p.name))+'!</h2>'
+  +'<p>'+livres.length+' território'+(livres.length===1?"":"s")+' livre'+(livres.length===1?"":"s")
+  +' para pedir · '+own.length+' com você'
+  +(syncStatusKind==="ok"?" · sincronizado ✓":"")+'</p></div></div>'
+  +aprovados.map(function(r){
+      var t=terrById(r.territoryId);
+      return '<section class="card"><h2 class="cardtitle" style="margin:0 0 6px;font-size:24px">'
+      +'Seu pedido foi aprovado ✓</h2>'
+      +'<p style="font-size:19px">O servo de territórios aprovou o <b>Território '
+      +esc(t?t.number:"?")+'</b>'+(t?" ("+esc(t.locality||"")+")":"")
+      +' para você. Devolver até <b>'+fmt(r.dueDate)+'</b>. Bom serviço!</p>'
+      +(t?'<button type="button" class="btn primary bigmain" data-ack-request="'+r.id+'">Ver meu território</button>':"")
+      +'</section>'}).join("")
+  +'<h3 class="sec">Seu território</h3>'
+  +(own.length?own.map(function(t){return leaderTerrCardHtml(t,p)}).join("")
+    :'<div class="card"><p style="font-size:19px;margin:0">Você não está com nenhum território no momento. '
+      +'Toque em <b>Territórios</b> aqui embaixo para ver os livres e pedir um.</p></div>')
+  +'<button type="button" class="btn primary bigmain" id="leader-goto-free">'
+  +iconHtml("territorios","small")+'Ver territórios livres para pedir</button>'
+  +(reqs.length?'<h3 class="sec">Seus pedidos</h3>'
+    +reqs.slice(0,10).map(leaderRequestRowHtml).join(""):"")
+  +(rets.length?'<h3 class="sec">Suas devoluções</h3>'
+    +rets.slice(0,10).map(leaderReturnRowHtml).join(""):"")
+  +installCardHtml();
+  wireLeaderTerrCards(v);wireInstall();
+  var gf=$("#leader-goto-free");
+  if(gf)gf.onclick=function(){tab="territorios";render();window.scrollTo(0,0)};
+  Array.prototype.forEach.call(v.querySelectorAll("[data-ack-request]"),function(b){
+    b.onclick=function(){
+      var r=requestById(b.getAttribute("data-ack-request"));
+      if(r&&!r.acknowledgedAt){r.acknowledgedAt=new Date().toISOString();save()}
+      if(r)openTerritory(r.territoryId)}});
+}
+function viewLeaderTerritories(v){
+  var p=leaderPublisher();
+  if(!p){v.innerHTML='<h2 class="tela">Territórios</h2>'+leaderNoLinkHtml();return}
+  var q=terrSearch.trim().toLowerCase();
+  function matches(t){
+    if(terrBairroFilter!=="todos"
+      &&String(t.locality||"").trim()!==terrBairroFilter)return false;
+    if(!q)return true;
+    return (t.number+" "+t.name+" "+t.locality).toLowerCase().indexOf(q)>=0}
+  var own=sortedTerr().filter(function(t){
+    var a=openAssign(t.id);return a&&a.publisherId===p.id&&matches(t)});
+  var livres=sortedTerr().filter(function(t){return !openAssign(t.id)&&matches(t)});
+  v.innerHTML='<h2 class="tela">Pedir um território</h2>'
+  +'<p class="subtela">Você vê os territórios livres e o seu. Toque em '
+  +'<b>Pedir este território</b> — quem aprova é o servo de territórios.</p>'
+  +'<input type="search" class="search" id="tsearch" placeholder="Buscar por número ou localidade…" value="'+esc(terrSearch)+'" aria-label="Buscar território">'
+  +'<div class="chips" role="group" aria-label="Filtrar por bairro">'
+  +'<button type="button" data-bairro-filter="todos" class="'
+  +(terrBairroFilter==="todos"?"on":"")+'">Todos os bairros</button>'
+  +localityList().map(function(l){
+      return '<button type="button" data-bairro-filter="'+esc(l)+'" class="'
+      +(terrBairroFilter===l?"on":"")+' '+bairroClass(l)+'">'
+      +'<span class="bdot" aria-hidden="true"></span>'+esc(l)+'</button>'}).join("")
+  +'</div>'
+  +(own.length?'<h3 class="sec">Seu território</h3>'
+    +own.map(function(t){return leaderTerrCardHtml(t,p)}).join(""):"")
+  +'<h3 class="sec">Territórios livres</h3>'
+  +(livres.length?livres.map(function(t){return leaderTerrCardHtml(t,p)}).join("")
+    :'<div class="card">Nenhum território livre encontrado.<br>Apague a busca ou troque o bairro.</div>');
+  $("#tsearch").oninput=function(e){terrSearch=e.target.value;
+    var pos=e.target.selectionStart;viewLeaderTerritories(v);
+    var el=$("#tsearch");el.focus();el.setSelectionRange(pos,pos)};
+  Array.prototype.forEach.call(v.querySelectorAll("[data-bairro-filter]"),function(b){
+    b.onclick=function(){terrBairroFilter=b.getAttribute("data-bairro-filter");
+      viewLeaderTerritories(v)}});
+  wireLeaderTerrCards(v);
+}
+function viewLeaderTerritory(v,t){
+  var p=leaderPublisher();if(!p){return viewLeaderPainel(v)}
+  var a=openAssign(t.id),own=a&&a.publisherId===p.id;
+  var pend=pendingRequestFor(p.id,t.id);
+  var pendRet=a?pendingReturnForAssignment(a.id):null;
+  var det=String(t.name||"");
+  v.innerHTML=backBtn("Voltar")
+  +'<h2 class="tela">Território '+esc(t.number)+'</h2>'
+  +'<p class="subtela">'+esc(det)+'</p>'
+  +'<button type="button" class="mapagrande" id="mapbtn" '
+  +'aria-label="Mapa do território '+esc(t.number)+' — toque para ampliar em tela cheia">'
+  +'<img src="'+esc(mapSrc(t))+'" alt="Mapa do cartão do território '+esc(t.number)
+  +' ('+esc(t.locality||"")+')"></button>'
+  +'<p class="mapzoomhint">Toque no mapa para ampliar em tela cheia, com todas as ruas</p>'
+  +'<div class="situacao">'
+  +'<div class="linha"><span class="rot">Situação</span><span class="val">'
+  +(own?"Com você":"Livre")+'</span></div>'
+  +(own?'<div class="linha"><span class="rot">Devolver até</span><span class="val">'
+      +fmt(a.dueDate)+'</span></div>'
+      +'<div class="linha"><span class="rot">Designado em</span><span class="val">'
+      +fmt(a.assignedDate)+'</span></div>'
+    :'<div class="linha"><span class="rot">Localidade</span><span class="val">'
+      +esc(t.locality||"—")+'</span></div>')
+  +'</div>'
+  +(own
+    ?((territoryDoNotVisit(t)
+        ?'<div class="naovisitarbox"><b>Não visitar</b>'
+          +esc(territoryDoNotVisit(t))+'</div>':"")
+      +(territoryFixedObs(t)
+        ?'<section class="card"><h3 style="margin:0 0 6px">Observações deste território</h3>'
+          +'<p style="font-size:19px;margin:0">'+esc(territoryFixedObs(t))+'</p></section>':"")
+      +lastReturnObsHtml(t,"detalhe")
+      +designationObsHtml(a)
+      +(pendRet
+        ?'<section class="card"><h3 style="margin:0 0 6px">Devolução aguardando confirmação</h3>'
+          +'<p style="font-size:19px">Você solicitou a devolução em '
+          +fmtDateTime(pendRet.requestedAt)+' ('+(pendRet.returnKind==="completo"?"completa":"parcial")+'). '
+          +'O servo de territórios confirma e registra no S-13. '
+          +'Até lá, o território continua com você.</p>'
+          +'<button type="button" class="btn block" id="leader-cancel-return">Cancelar a devolução</button></section>'
+        :'<button type="button" class="btn devolvermain bigmain" id="leader-returnbtn">Devolver o território</button>'
+          +'<p class="dim" style="margin:8px 0 0">Ao tocar em Devolver, você conta se trabalhou '
+          +'o território todo ou só uma parte. O servo de territórios confirma a devolução '
+          +'e registra no S-13.</p>')
+      +quadrasSectionHtml(t,true))
+    :(pend
+      ?'<section class="card"><h3 style="margin:0 0 6px">Pedido aguardando</h3>'
+        +'<p style="font-size:19px">Você pediu este território em '
+        +fmtDateTime(pend.requestedAt)+'. Aguarde a decisão do servo de territórios — '
+        +'o aviso aparece aqui no aplicativo.</p>'
+        +'<button type="button" class="btn block" id="leader-cancel-request">Cancelar o pedido</button></section>'
+      :'<button type="button" class="btn primary bigmain" id="leader-requestbtn">Pedir este território</button>'
+        +'<p class="dim" style="margin:8px 0 0">Pedir não é pegar: o servo de territórios '
+        +'aprova ou recusa, e você recebe o aviso aqui.</p>'));
+  wireBack();
+  $("#mapbtn").onclick=function(){openMapZoom(mapSrc(t),"Território "+t.number+" — "+(t.locality||""))};
+  var rq=$("#leader-requestbtn");
+  if(rq)rq.onclick=function(){createTerritoryRequest(t)};
+  var cr=$("#leader-cancel-request");
+  if(cr)cr.onclick=function(){cancelTerritoryRequest(pend.id)};
+  var rb=$("#leader-returnbtn");
+  if(rb)rb.onclick=function(){leaderReturnForm(t,a)};
+  var crt=$("#leader-cancel-return");
+  if(crt)crt.onclick=function(){cancelReturnRequest(pendRet.id)};
+  if(own)wireQuadras(t,true);
+  /* abrir o próprio território conta como "vi o aviso de aprovado" */
+  if(own){
+    var ap=myRequests().find(function(r){
+      return r.territoryId===t.id&&r.status==="aprovado"&&!r.acknowledgedAt});
+    if(ap){ap.acknowledgedAt=new Date().toISOString();save()}}
+}
+function createTerritoryRequest(t){
+  var p=leaderPublisher();
+  if(!p){showError("Seu acesso ainda não foi ligado ao seu cadastro. Fale com o servo de territórios.");return}
+  if(!t)return;
+  if(openAssign(t.id)){
+    showError("Este território já está em uso. Escolha um território livre.");return}
+  if(pendingRequestFor(p.id,t.id)){
+    showError("Você já pediu o território "+t.number+". Aguarde a decisão do servo de territórios.");return}
+  if(!Array.isArray(state.requests))state.requests=[];
+  state.requests.push({id:uid(),territoryId:t.id,publisherId:p.id,
+    publisherName:p.name,requestedAt:new Date().toISOString(),
+    status:"pendente",decidedAt:null,decidedBy:"",reason:"",
+    dueDate:null,assignmentId:null,acknowledgedAt:null});
+  save();render();
+  showNotice("Pedido do território "+t.number+" enviado ✓ "
+    +"Aguarde a aprovação do servo de territórios. Assim que ele decidir, "
+    +"o aviso aparece aqui no aplicativo.")}
+function cancelTerritoryRequest(id){
+  var r=requestById(id);if(!r||r.status!=="pendente")return;
+  var t=terrById(r.territoryId);
+  confirmModal("Cancelar o pedido?",
+    "O pedido do território "+(t?t.number:"")+" será cancelado. "
+    +"Você pode pedir de novo quando quiser.",
+    "Cancelar o pedido",function(){
+      r.status="cancelado";r.decidedAt=new Date().toISOString();
+      r.decidedBy=sessionEmail();
+      save();render();showNotice("Pedido cancelado.")})}
+function leaderReturnForm(t,a){
+  var p=leaderPublisher();
+  if(!p||!a||a.publisherId!==p.id){
+    showError("Este território não está com você.");return}
+  if(pendingReturnForAssignment(a.id)){
+    showError("Você já solicitou a devolução deste território. Aguarde a confirmação do servo de territórios.");return}
+  function choice(value,label,checked){
+    return '<label><input type="radio" name="lr-kind" value="'+value+'"'
+      +' aria-label="'+esc(label)+'"'+(checked?" checked":"")+'>'+esc(label)+'</label>'}
+  openModal("Devolver território "+t.number,
+    '<p style="font-size:19px">Você está com este território desde '
+    +fmt(a.assignedDate)+', com prazo até <b>'+fmt(a.dueDate)+'</b>.</p>'
+    +'<p style="font-size:19px">Conte como foi o trabalho e toque em '
+    +'<b>Enviar devolução</b>. O servo de territórios confirma e registra no S-13 — '
+    +'até a confirmação, o território continua com você.</p>'
+    +'<div class="privfield"><span class="privtitle">O território foi trabalhado por completo?</span>'
+    +'<div class="privchecks">'
+    +choice("completo","Completo — trabalhei o território todo",true)
+    +choice("parcial","Parcial — trabalhei só uma parte",false)
+    +'</div>'
+    +'<div style="height:12px"></div>'
+    +field("Observação (opcional)",area("lr-notes","",3),
+      "Ex.: no parcial, o que ficou faltando; quadra que faltou, endereço novo para não visitar…")
+    +'</div>'
+    +(quadrasOf(t).length
+      ?'<div class="privfield"><span class="privtitle">Quais quadras foram trabalhadas?</span>'
+        +'<small>Marque as quadras concluídas. Na devolução completa, todas entram sozinhas.</small>'
+        +quadrasOf(t).map(function(q){
+            var pr=quadraProgress(t);
+            var on=pr.feitas.indexOf(q.numero)>=0;
+            return '<label class="qcheck"><input type="checkbox" name="lr-quadra" value="'
+            +q.numero+'"'+(on?" checked":"")+'>Quadra '+q.numero
+            +(on?' <span class="dim">(já estava feita)</span>':"")+'</label>'}).join("")
+        +'</div>':"")
+    +'<button type="button" class="btn returnbtn block" id="lr-save">Enviar devolução</button>');
+  $("#lr-save").onclick=function(){
+    var kindEl=document.querySelector('input[name="lr-kind"]:checked');
+    var kind=kindEl?kindEl.value:"completo";
+    if(!Array.isArray(state.returnRequests))state.returnRequests=[];
+    state.returnRequests.push({id:uid(),territoryId:t.id,assignmentId:a.id,
+      publisherId:p.id,publisherName:p.name,
+      requestedAt:new Date().toISOString(),status:"pendente",
+      returnKind:kind,returnNotes:val("lr-notes"),
+      quadrasFeitas:kind==="completo"
+        ?quadrasOf(t).map(function(q){return q.numero})
+        :Array.prototype.map.call(
+            document.querySelectorAll('input[name="lr-quadra"]:checked'),
+            function(el){return Number(el.value)}),
+      decidedAt:null,decidedBy:"",reason:""});
+    save();closeModal();render();
+    showNotice("Devolução do território "+t.number+" enviada ✓ "
+      +"O servo de territórios vai confirmar e registrar no S-13. "
+      +"Obrigado pelo serviço!")};
+}
+function cancelReturnRequest(id){
+  var r=returnRequestById(id);if(!r||r.status!=="pendente")return;
+  var t=terrById(r.territoryId);
+  confirmModal("Cancelar a devolução?",
+    "A solicitação de devolução do território "+(t?t.number:"")
+    +" será cancelada e o território continua com você.",
+    "Cancelar a devolução",function(){
+      r.status="cancelada";r.decidedAt=new Date().toISOString();
+      r.decidedBy=sessionEmail();
+      save();render();showNotice("Solicitação de devolução cancelada.")})}
+function viewLeaderMais(v){
+  v.innerHTML='<h2 class="tela">Mais</h2>'
+  +'<p class="subtela">Aparência, lembretes e a sua conta.</p>'
+  +'<button type="button" class="maisrow" data-leader-tab="aparencia">'
+  +iconHtml("aparencia","big")
+  +'<span class="info"><span class="nome">Aparência</span>'
+  +'<span class="desc">Cor do aplicativo e modo claro ou escuro</span></span>'
+  +'<span class="seta" aria-hidden="true">›</span></button>'
+  +'<button type="button" class="maisrow" data-leader-tab="conta">'
+  +iconHtml("conta","big")
+  +'<span class="info"><span class="nome">Conta e lembretes</span>'
+  +'<span class="desc">Sua conta, avisos de vencimento e sair</span></span>'
+  +'<span class="seta" aria-hidden="true">›</span></button>'
+  +'<section class="card"><h3 style="margin:0 0 6px;font-size:23px">Como funciona o pedido</h3>'
+  +'<p style="font-size:19px;margin:0"><b>1.</b> Você pede um território livre.<br>'
+  +'<b>2.</b> O servo de territórios aprova (com o prazo) ou recusa.<br>'
+  +'<b>3.</b> Você recebe o aviso aqui e trabalha o território.<br>'
+  +'<b>4.</b> Ao devolver, o servo de territórios confirma e registra no S-13.</p></section>';
+  Array.prototype.forEach.call(v.querySelectorAll("[data-leader-tab]"),function(b){
+    b.onclick=function(){tab=b.getAttribute("data-leader-tab");
+      selTerr=selPub=selCamp=null;render();window.scrollTo(0,0)}});
+}
+function viewLeaderAccount(v){
+  v.innerHTML=backMaisBtn()
+  +'<h2 class="tela">Conta e lembretes</h2>'
+  +'<p class="subtela">Sua conta neste aplicativo.</p>'
+  +accountCardHtml()
+  +remindersCardHtml();
+  wireBackMais();wireAccount();wireReminders();
+}
+
 /* ===== painel ===== */
 function userFirstName(){
-  var e=(typeof session!=="undefined"&&session&&session.email)||"";
+  var e=sessionEmail();
   if(e==="apctccjdr@gmail.com")return "Camargo";
   if(e==="jamenson.lisboa14@gmail.com")return "Jamenson";
-  return ""}
+  var p=currentPublisher();
+  return p?firstName(p.name):""}
 function heroHtml(ts){
   var locs=localityList(),nome=userFirstName();
   return '<div class="hero"><img src="assets/pwa/icone-512.png" alt="" '
@@ -2744,6 +3273,7 @@ function viewPainel(v){
       +iconHtml("relatorios","small")+'Avisos de vencimento</h2>'
       +dueList().filter(function(x){return x.days<=14}).map(dueRowHtml).join("")
       +'</section>':"")
+  +requestsCardHtml()
   +'<button type="button" class="btn primary bigmain" data-goto-filter="todos">'
   +iconHtml("territorios","small")+'Ver territórios</button>'
   /* Lembrete do backup do S-13 a cada 2 dias, com o botão pronto. */
@@ -2756,7 +3286,7 @@ function viewPainel(v){
       tab="territorios";selTerr=selPub=selCamp=null;render();window.scrollTo(0,0)}});
   Array.prototype.forEach.call(v.querySelectorAll("[data-open-terr]"),function(b){
     b.onclick=function(){openTerritory(b.getAttribute("data-open-terr"))}});
-  wireBackup();wireWeekly();wireInstall();
+  wireBackup();wireWeekly();wireInstall();wireRequestsCard();
 }
 function campProgress(c){var covered=Object.keys(c.covered||{}).length;
   var goal=c.goal||state.territories.length;
@@ -2835,6 +3365,21 @@ function s12Html(t,forPrint){
     +'Aponte a câmera para abrir o território '+esc(t.number)
     +' no aplicativo.</span></div>':"")
   +'</div></div>'}
+function adminTerritoryRequestsHtml(t){
+  var pr=(state.requests||[]).filter(function(r){
+    return r.territoryId===t.id&&r.status==="pendente"});
+  var prr=(state.returnRequests||[]).filter(function(r){
+    return r.territoryId===t.id&&r.status==="pendente"});
+  if(!pr.length&&!prr.length)return "";
+  return '<section class="card"><h3 style="margin:0 0 6px">Pedidos deste território</h3>'
+  +pr.map(function(r){
+      return '<p style="font-size:19px;margin:6px 0"><b>'+esc(requestPublisherName(r))
+      +'</b> pediu este território em '+fmtDateTime(r.requestedAt)+'.</p>'}).join("")
+  +prr.map(function(r){
+      return '<p style="font-size:19px;margin:6px 0"><b>'+esc(requestPublisherName(r))
+      +'</b> solicitou a devolução ('+(r.returnKind==="completo"?"completa":"parcial")
+      +') em '+fmtDateTime(r.requestedAt)+'.</p>'}).join("")
+  +'<button type="button" class="btn primary block" id="terr-open-requests">Abrir pedidos e decidir</button></section>'}
 function viewTerritory(v,t){
   if(!t){selTerr=null;return render()}
   var a=openAssign(t.id),p=a?pubById(a.publisherId):null;
@@ -2861,6 +3406,7 @@ function viewTerritory(v,t){
       +'<span class="val">'+fmt(lastCompleted(t.id))+'</span></div>')
   +'</div>'
   +ultimasCoberturasHtml(t)
+  +adminTerritoryRequestsHtml(t)
   +(territoryDoNotVisit(t)
     ?'<div class="naovisitarbox"><b>Não visitar</b>'
       +esc(territoryDoNotVisit(t))+'</div>':"")
@@ -3000,6 +3546,8 @@ function viewTerritory(v,t){
   var ab=$("#assignbtn");if(ab)ab.onclick=function(){assignForm(t)};
   var rb=$("#returnbtn");if(rb)rb.onclick=function(){returnForm(t,a)};
   var wi=$("#waimg");if(wi)wi.onclick=function(){sendOneTouch(t,a)};
+  var tor=$("#terr-open-requests");
+  if(tor)tor.onclick=function(){tab="pedidos";selTerr=selPub=selCamp=null;render();window.scrollTo(0,0)};
   /* pré-gera a imagem única já na abertura da tela: no toque,
      o compartilhamento precisa acontecer na hora */
   if(a)preloadOneTouch(t,a);
@@ -3013,7 +3561,7 @@ function viewTerritory(v,t){
       showNotice("Mapa original do território "+t.number+" restaurado.")})};
 }
 var mapTarget=null;
-function pickMapImage(t){mapTarget=t;var f=$("#hiddenfile");f.value="";f.click()}
+function pickMapImage(t){if(!requireAdmin())return;mapTarget=t;var f=$("#hiddenfile");f.value="";f.click()}
 function onMapFile(file){
   if(!file||!mapTarget)return;
   var img=new Image(),url=URL.createObjectURL(file);
@@ -3061,8 +3609,211 @@ function txt(id,val,ph,type){return '<input type="'+(type||"text")+'" id="'+id+'
   +esc(val||"")+'" placeholder="'+esc(ph||"")+'">'}
 function area(id,val,rows){return '<textarea id="'+id+'" rows="'+(rows||3)+'">'+esc(val||"")+'</textarea>'}
 function val(id){var e=document.getElementById(id);return e?e.value.trim():""}
+
+/* ===== fila de pedidos (administradores) =====
+   Jamenson comanda: o dirigente só pede; aprovar cria a
+   designação normal (pessoal, com o prazo escolhido aqui) e
+   recusar guarda o motivo. A devolução solicitada pelo
+   dirigente só entra no S-13 depois da confirmação aqui. */
+function requestsCardHtml(){
+  var pr=pendingTerritoryRequests(),prr=pendingReturnRequests();
+  if(!pr.length&&!prr.length)return "";
+  return '<section class="card"><h2 class="cardtitle" style="margin:0 0 6px;font-size:24px">'
+  +iconHtml("pedidos","small")+'Pedidos aguardando'
+  +'<span class="reqcount">'+(pr.length+prr.length)+'</span></h2>'
+  +pr.map(function(r){
+      var t=terrById(r.territoryId);
+      return '<p style="font-size:19px;margin:6px 0"><b>'+esc(requestPublisherName(r))
+      +'</b> pediu o <b>Território '+esc(t?t.number:"?")+'</b>'
+      +(t?" ("+esc(t.locality||"")+")":"")+' em '+fmtDateTime(r.requestedAt)+'.</p>'}).join("")
+  +prr.map(function(r){
+      var t=terrById(r.territoryId);
+      return '<p style="font-size:19px;margin:6px 0"><b>'+esc(requestPublisherName(r))
+      +'</b> solicitou a devolução do <b>Território '+esc(t?t.number:"?")+'</b>'
+      +' ('+(r.returnKind==="completo"?"completa":"parcial")+') em '
+      +fmtDateTime(r.requestedAt)+'.</p>'}).join("")
+  +'<button type="button" class="btn primary bigmain" id="open-requests">Abrir pedidos e decidir</button></section>'}
+function wireRequestsCard(){
+  var b=$("#open-requests");
+  if(b)b.onclick=function(){tab="pedidos";selTerr=selPub=selCamp=null;render();window.scrollTo(0,0)}}
+function territoryRequestCardHtml(r){
+  var t=terrById(r.territoryId),p=pubById(r.publisherId);
+  var a=t?openAssign(t.id):null;
+  var busy=a&&a.publisherId!==r.publisherId;
+  return '<div class="reqcard"><h3>'+esc(requestPublisherName(r))
+  +' pediu o Território '+esc(t?t.number:"?")+' '+requestStatusPill(r)+'</h3>'
+  +'<p class="reqmeta">'+esc(t?(t.locality||""):"")+' · pedido em '+fmtDateTime(r.requestedAt)+'</p>'
+  +(busy?'<p style="font-size:18px">Este território foi designado para <b>'
+      +esc(pubNameOf(a))+'</b> depois do pedido. Para aprovar, ele precisa estar livre — '
+      +'recuse o pedido ou aguarde a devolução.</p>':"")
+  +(!p?'<p style="font-size:18px">O publicador deste pedido não está mais na lista. Recuse o pedido.</p>':"")
+  +(r.status==="pendente"
+    ?'<div class="btnrow"><button type="button" class="btn primary" data-approve-request="'+r.id+'"'
+      +(busy||!p?" disabled":"")+'>Aprovar e designar</button>'
+      +'<button type="button" class="btn danger" data-reject-request="'+r.id+'">Recusar</button></div>'
+    :r.status==="aprovado"
+    ?'<p style="font-size:18px">Aprovado em '+fmtDateTime(r.decidedAt)
+      +' · devolver até <b>'+fmt(r.dueDate)+'</b>.</p>'
+    :r.status==="recusado"
+    ?'<p style="font-size:18px">Recusado em '+fmtDateTime(r.decidedAt)+'.'
+      +(r.reason?' Motivo: <b>'+esc(r.reason)+'</b>':"")+'</p>'
+    :'<p style="font-size:18px">Cancelado pelo dirigente em '+fmtDateTime(r.decidedAt)+'.</p>')
+  +'</div>'}
+function returnRequestCardHtml(r){
+  var t=terrById(r.territoryId);
+  var a=(state.assignments||[]).find(function(x){return x.id===r.assignmentId});
+  var stillOpen=a&&!a.returnedDate;
+  return '<div class="reqcard"><h3>'+esc(requestPublisherName(r))
+  +' — devolução do Território '+esc(t?t.number:"?")+' '+requestStatusPill(r)+'</h3>'
+  +'<p class="reqmeta">Solicitada em '+fmtDateTime(r.requestedAt)
+  +' · '+(r.returnKind==="completo"?"completa":"parcial")
+  +(a?' · designado em '+fmt(a.assignedDate)+', prazo '+fmt(a.dueDate):"")+'</p>'
+  +(r.returnNotes?'<div class="reqobs"><b>Observação do dirigente:</b> '+esc(r.returnNotes)+'</div>':"")
+  +(Array.isArray(r.quadrasFeitas)&&r.quadrasFeitas.length
+    ?'<p style="font-size:18px">Quadras trabalhadas: <b>'
+      +esc(r.quadrasFeitas.slice().sort(function(m,n){return m-n}).join(", "))+'</b></p>':"")
+  +(r.status==="pendente"
+    ?(stillOpen
+      ?'<p style="font-size:18px">Nada muda no S-13 até você confirmar. Ao confirmar, '
+        +'você escolhe a data e o destino, como numa devolução comum.</p>'
+        +'<div class="btnrow"><button type="button" class="btn primary" data-confirm-return="'+r.id+'">Confirmar devolução</button>'
+        +'<button type="button" class="btn danger" data-reject-return="'+r.id+'">Não confirmar</button></div>'
+      :'<p style="font-size:18px">Esta designação já foi devolvida por outro caminho. '
+        +'Recuse a solicitação para fechar a fila.</p>'
+        +'<div class="btnrow"><button type="button" class="btn danger" data-reject-return="'+r.id+'">Fechar solicitação</button></div>')
+    :r.status==="confirmada"
+    ?'<p style="font-size:18px">Confirmada em '+fmtDateTime(r.decidedAt)+' e registrada no S-13.</p>'
+    :r.status==="recusada"
+    ?'<p style="font-size:18px">Não confirmada em '+fmtDateTime(r.decidedAt)+'.'
+      +(r.reason?' Motivo: <b>'+esc(r.reason)+'</b>':"")+'</p>'
+    :'<p style="font-size:18px">Cancelada pelo dirigente em '+fmtDateTime(r.decidedAt)+'.</p>')
+  +'</div>'}
+function viewRequests(v){
+  if(!requireAdmin()){tab="painel";return render()}
+  var pr=pendingTerritoryRequests(),prr=pendingReturnRequests();
+  var decided=(state.requests||[]).filter(function(r){return r.status!=="pendente"})
+    .map(function(r){return {kind:"pedido",r:r,at:r.decidedAt||r.requestedAt}})
+    .concat((state.returnRequests||[]).filter(function(r){return r.status!=="pendente"})
+      .map(function(r){return {kind:"devolucao",r:r,at:r.decidedAt||r.requestedAt}}))
+    .sort(function(a,b){return String(b.at||"").localeCompare(String(a.at||""))})
+    .slice(0,20);
+  v.innerHTML=backMaisBtn()
+  +'<h2 class="sec">'+iconHtml("pedidos","title")+'Pedidos</h2>'
+  +'<p class="dim">Os dirigentes pedem; <b>você decide</b>. Aprovar cria a designação '
+  +'normal e registra no S-13. A devolução solicitada pelo dirigente só entra no '
+  +'S-13 depois da sua confirmação.</p>'
+  +'<h3 class="sec">Pedidos de território aguardando ('+pr.length+')</h3>'
+  +(pr.length?pr.map(territoryRequestCardHtml).join("")
+    :'<div class="card">Nenhum pedido de território aguardando.</div>')
+  +'<h3 class="sec">Devoluções aguardando confirmação ('+prr.length+')</h3>'
+  +(prr.length?prr.map(returnRequestCardHtml).join("")
+    :'<div class="card">Nenhuma devolução aguardando confirmação.</div>')
+  +(decided.length?'<h3 class="sec">Decisões recentes</h3>'
+    +decided.map(function(d){
+        return d.kind==="pedido"?territoryRequestCardHtml(d.r):returnRequestCardHtml(d.r)}).join(""):"");
+  wireBackMais();
+  Array.prototype.forEach.call(v.querySelectorAll("[data-approve-request]"),function(b){
+    b.onclick=function(){approveRequestForm(requestById(b.getAttribute("data-approve-request")))}});
+  Array.prototype.forEach.call(v.querySelectorAll("[data-reject-request]"),function(b){
+    b.onclick=function(){rejectRequestForm(requestById(b.getAttribute("data-reject-request")))}});
+  Array.prototype.forEach.call(v.querySelectorAll("[data-confirm-return]"),function(b){
+    b.onclick=function(){
+      var r=returnRequestById(b.getAttribute("data-confirm-return"));
+      if(!r)return;
+      var t=terrById(r.territoryId);
+      var a=(state.assignments||[]).find(function(x){return x.id===r.assignmentId});
+      if(t&&a&&!a.returnedDate)returnForm(t,a,{returnRequest:r});
+      else showError("Esta designação já foi devolvida. Feche a solicitação recusando.")}});
+  Array.prototype.forEach.call(v.querySelectorAll("[data-reject-return]"),function(b){
+    b.onclick=function(){rejectReturnRequestForm(returnRequestById(b.getAttribute("data-reject-return")))}});
+}
+function approveRequestForm(r){
+  if(!requireAdmin()||!r)return;
+  var t=terrById(r.territoryId),p=pubById(r.publisherId);
+  if(!t||!p){showError("Território ou publicador não encontrado.");return}
+  if(openAssign(t.id)){showError("Este território já está em uso. Recuse o pedido ou aguarde a devolução.");return}
+  var td=todayStr(),months=state.settings.defaultMonths||4;
+  openModal("Aprovar pedido — Território "+t.number,
+    '<p style="font-size:19px"><b>'+esc(p.name)+'</b> pediu o <b>Território '
+    +esc(t.number)+'</b> ('+esc(t.locality||"")+') em '+fmtDateTime(r.requestedAt)+'.</p>'
+    +lastReturnObsHtml(t,"designar")
+    +territoryFieldsHtml(t)
+    +field("Data da designação",txt("rq-date",td,"","date"))
+    +field("Devolver até",txt("rq-due",addMonths(td,months),"","date"),
+      "Prazo padrão: "+months+" meses. Pode mudar.")
+    +'<button type="button" class="btn primary block" id="rq-approve">Aprovar e designar</button>');
+  $("#rq-date").onchange=function(e){$("#rq-due").value=addMonths(e.target.value,months)};
+  $("#rq-approve").onclick=function(){
+    if(r.status!=="pendente"){closeModal();render();return}
+    if(openAssign(t.id)){
+      showError("Este território acabou de ser designado. Feche e recuse o pedido ou aguarde.");return}
+    var a={id:uid(),territoryId:t.id,publisherId:p.id,publisherName:p.name,
+      kind:"pessoal",assignedDate:val("rq-date")||td,
+      dueDate:val("rq-due")||addMonths(td,months),
+      returnedDate:null,returnKind:null,returnNotes:"",keepNotes:"",
+      campaignId:null,notes:"Pedido aprovado pelo servo de territórios.",
+      sendObservation:"",requestId:r.id};
+    state.assignments.push(a);
+    r.status="aprovado";r.decidedAt=new Date().toISOString();
+    r.decidedBy=sessionEmail();r.dueDate=a.dueDate;r.assignmentId=a.id;
+    logHistory("pedido","Pedido de "+p.name+" para o território "+t.number
+      +" aprovado — designado até "+fmt(a.dueDate));
+    save();closeModal();render();
+    showNotice("Pedido aprovado ✓ Território "+t.number+" designado para "
+      +p.name+" até "+fmt(a.dueDate)+". O aviso aparece no aplicativo dele"
+      +" (e por notificação, se os lembretes estiverem ativados).")};
+}
+function rejectRequestForm(r){
+  if(!requireAdmin()||!r)return;
+  var t=terrById(r.territoryId);
+  openModal("Recusar pedido — Território "+(t?t.number:""),
+    '<p style="font-size:19px"><b>'+esc(requestPublisherName(r))+'</b> pediu o '
+    +'Território '+esc(t?t.number:"")+'. Se recusar, o dirigente recebe o aviso '
+    +'e o território continua livre.</p>'
+    +field("Motivo (opcional)",area("rq-reason","",3),
+      "Ex.: este território já está prometido para outro grupo. O motivo aparece para o dirigente.")
+    +'<button type="button" class="btn danger block" id="rq-reject">Recusar o pedido</button>');
+  $("#rq-reject").onclick=function(){
+    if(r.status!=="pendente"){closeModal();render();return}
+    r.status="recusado";r.decidedAt=new Date().toISOString();
+    r.decidedBy=sessionEmail();r.reason=val("rq-reason");
+    logHistory("pedido","Pedido de "+requestPublisherName(r)+" para o território "
+      +(t?t.number:"")+" recusado"+(r.reason?" — "+r.reason:""));
+    save();closeModal();render();
+    showNotice("Pedido recusado. O dirigente recebe o aviso no aplicativo.")};
+}
+function rejectReturnRequestForm(r){
+  if(!requireAdmin()||!r)return;
+  var t=terrById(r.territoryId);
+  openModal("Não confirmar a devolução — Território "+(t?t.number:""),
+    '<p style="font-size:19px">O território continua com <b>'
+    +esc(requestPublisherName(r))+'</b> e nada muda no S-13.</p>'
+    +field("Motivo (opcional)",area("rr-reason","",3),
+      "Ex.: faltou terminar a Quadra 4. O motivo aparece para o dirigente.")
+    +'<button type="button" class="btn danger block" id="rr-reject">Não confirmar</button>');
+  $("#rr-reject").onclick=function(){
+    if(r.status!=="pendente"){closeModal();render();return}
+    r.status="recusada";r.decidedAt=new Date().toISOString();
+    r.decidedBy=sessionEmail();r.reason=val("rr-reason");
+    logHistory("devolucao-pedido","Devolução do território "+(t?t.number:"")
+      +" solicitada por "+requestPublisherName(r)+" não confirmada"
+      +(r.reason?" — "+r.reason:""));
+    save();closeModal();render();
+    showNotice("Devolução não confirmada. O território continua com "
+      +requestPublisherName(r)+".")};
+}
+/* Fecha as solicitações de devolução pendentes de uma designação
+   quando a devolução é registrada (pela fila ou direto na tela do
+   território): a solicitação vira "confirmada", sem duplicar. */
+function closePendingReturnRequests(assignmentId){
+  (state.returnRequests||[]).forEach(function(r){
+    if(r.assignmentId===assignmentId&&r.status==="pendente"){
+      r.status="confirmada";r.decidedAt=new Date().toISOString();
+      r.decidedBy=sessionEmail()}})}
+
 /* ===== designar / devolver ===== */
 function assignForm(t){
+  if(!requireAdmin())return;
   if(openAssign(t.id)){showError("Este território já está em uso e bloqueado.");return}
   if(!state.publishers.length){showError("Cadastre um publicador primeiro, na aba Publicadores.");return}
   var td=todayStr(),months=state.settings.defaultMonths||4;
@@ -3105,15 +3856,23 @@ function assignForm(t){
         ?" — a observação da última cobertura vai incluída na mensagem e na imagem."
         :"."))};
 }
-function returnForm(t,a){
+function returnForm(t,a,opts){
+  if(!requireAdmin())return;
+  opts=opts||{};
+  var rr=opts.returnRequest||null;
   var td=todayStr(),months=state.settings.defaultMonths||4;
   var nome=pubNameOf(a);
   function choice(name,value,label,checked){
     return '<label><input type="radio" name="'+name+'" value="'+value+'"'
       +' aria-label="'+esc(label)+'"'
       +(checked?" checked":"")+'>'+esc(label)+'</label>'}
-  openModal("Devolver território "+t.number,
+  openModal(rr?"Confirmar devolução — Território "+t.number:"Devolver território "+t.number,
     '<div id="f-err"></div>'
+    +(rr?'<p style="font-size:19px"><b>'+esc(requestPublisherName(rr))
+      +'</b> solicitou esta devolução em '+fmtDateTime(rr.requestedAt)
+      +' ('+(rr.returnKind==="completo"?"completa":"parcial")+'). '
+      +'Confira abaixo, escolha a data e o destino, e confirme — '
+      +'só então o S-13 é atualizado.</p>':"")
     +'<p style="font-size:19px">Este território está com <b>'+esc(nome)+'</b> desde '
     +fmt(a.assignedDate)+', com prazo até <b>'+fmt(a.dueDate)+'</b>.</p>'
     +'<p style="font-size:19px">Responda abaixo e toque em <b>Confirmar devolução</b> — '
@@ -3124,11 +3883,11 @@ function returnForm(t,a){
     +'<div class="privfield"><span class="privtitle">1. O território foi trabalhado por completo?</span>'
     +'<small>“Completo” entra como última data concluída no S-13.</small>'
     +'<div class="privchecks">'
-    +choice("f-rkind","completo","Completo — trabalhou o território todo",true)
-    +choice("f-rkind","parcial","Parcial — trabalhou só uma parte",false)
+    +choice("f-rkind","completo","Completo — trabalhou o território todo",!(rr&&rr.returnKind==="parcial"))
+    +choice("f-rkind","parcial","Parcial — trabalhou só uma parte",!!(rr&&rr.returnKind==="parcial"))
     +'</div>'
     +'<div style="height:12px"></div>'
-    +field("Observação (opcional)",area("f-rnotes","",3),
+    +field("Observação (opcional)",area("f-rnotes",rr?rr.returnNotes:"",3),
       "Sobre o trabalho feito. Ex.: no parcial, o que ficou faltando; quadra que faltou, endereço novo para não visitar… Esta observação fica visível ao designar e ao enviar o território para o próximo irmão — vai incluída na mensagem e na imagem do cartão.")
     +'</div>'
     /* Quadras trabalhadas: o progresso quadra por quadra acompanha
@@ -3138,7 +3897,8 @@ function returnForm(t,a){
         +'<small>Marque as quadras concluídas nesta cobertura. Na devolução completa, todas entram sozinhas.</small>'
         +quadrasOf(t).map(function(q){
             var pr=quadraProgress(t);
-            var on=pr.feitas.indexOf(q.numero)>=0;
+            var on=rr?(rr.quadrasFeitas||[]).indexOf(q.numero)>=0
+              :pr.feitas.indexOf(q.numero)>=0;
             return '<label class="qcheck"><input type="checkbox" name="f-quadra" value="'
             +q.numero+'"'+(on?" checked":"")+'>Quadra '+q.numero
             +(on?' <span class="dim">(já estava feita)</span>':"")+'</label>'}).join("")
@@ -3193,9 +3953,11 @@ function returnForm(t,a){
       returnKind:null,returnNotes:"",keepNotes:"",
       campaignId:a.campaignId,notes:"Nova cobertura",sendObservation:"",
       quadrasFeitas:(a.quadrasFeitas||[]).slice()})}
+    closePendingReturnRequests(a.id);
     logHistory("devolver","Território "+t.number+" devolvido por "+nome
       +" em "+fmt(rdate)+" ("+(a.returnKind==="completo"?"completo":"parcial")+")"
-      +(fica?" — continua com "+nome+" para nova cobertura":""));
+      +(fica?" — continua com "+nome+" para nova cobertura":"")
+      +(rr?" — devolução solicitada pelo dirigente e confirmada":""));
     save();closeModal();render();
     showNotice("Território "+t.number+" devolvido por "+nome+" em "+fmt(rdate)
       +" ("+(a.returnKind==="completo"?"completo":"parcial")+"), registrado no S-13. "
@@ -3211,6 +3973,7 @@ function returnForm(t,a){
           :"")))};
 }
 function territoryForm(t){
+  if(!requireAdmin())return;
   var isNew=!t;t=t||{number:"",name:"",locality:"",type:"residencial",notes:"",doNotVisit:"",
     fixedObservations:"",savedMessage:"",savedMessageMeta:null,doVisit:""};
   openModal(isNew?"Novo território":"Editar território "+t.number,
@@ -3255,6 +4018,8 @@ function territoryForm(t){
       "Excluir território",function(){
         state.territories=state.territories.filter(function(x){return x.id!==t.id});
         state.assignments=state.assignments.filter(function(x){return x.territoryId!==t.id});
+        state.requests=(state.requests||[]).filter(function(x){return x.territoryId!==t.id});
+        state.returnRequests=(state.returnRequests||[]).filter(function(x){return x.territoryId!==t.id});
         state.campaigns.forEach(function(c){if(c.covered)delete c.covered[t.id]});
         deleteCustomMap(t.id);
         logHistory("territorio","Território "+t.number+" excluído");
@@ -3266,7 +4031,11 @@ function backMaisBtn(){
 function wireBackMais(){var b=$("#backmais");if(b)b.onclick=function(){
   tab="mais";selTerr=selPub=selCamp=null;render();window.scrollTo(0,0)}}
 function viewMais(v){
+  var pend=pendingRequestsCount();
   var itens=[
+    ["pedidos","Pedidos",pend
+      ?pend+" aguardando a sua decisão"
+      :"Pedidos de território e devoluções dos dirigentes"],
     ["publicadores","Publicadores","Irmãos que podem receber território"],
     ["grupos","Grupos","Os 5 grupos e seus superintendentes"],
     ["campanhas","Campanhas","Designações de campanha"],
@@ -3350,6 +4119,7 @@ function viewPublishers(v){
       return '<div class="listrow" style="display:block"><div><b style="font-size:20px">'+esc(p.name)+'</b>'
       +pubBadges(p)
       +'<span class="dim">'+(p.phone?"WhatsApp: "+esc(p.phone):"WhatsApp ainda não cadastrado")
+      +(p.email?" · Acesso: "+esc(p.email):"")
       +' · '+held.length+' território(s) em mãos'
       +(late.length?' · <span class="donot">'+late.length+' vencido(s)</span>':"")+'</span></div>'
       +'<div class="btnrow tight" style="margin-bottom:0">'
@@ -3391,6 +4161,9 @@ function viewPublisher(v,p){
   +'<dt>Grupo de serviço</dt><dd>'+esc(p.group?groupLabel(p.group):"ainda não informado — toque em Editar para escolher")+'</dd>'
   +(isGroupSupervisor(p)?'<dt>Função no grupo</dt><dd><b>'+esc(supervisorTitle(p))+'</b></dd>':"")
   +'<dt>WhatsApp</dt><dd>'+esc(p.phone||"não cadastrado")+'</dd>'
+  +'<dt>E-mail de acesso</dt><dd>'+(p.email
+      ?esc(p.email)+' <span class="pill aprovado">login de dirigente ligado</span>'
+      :"não ligado — o irmão não entra no aplicativo")+'</dd>'
   +(p.notes?'<dt>Obs.</dt><dd>'+esc(p.notes)+'</dd>':"")+'</dl>'
   +'<div class="btnrow tight" style="margin-bottom:0">'
   +'<button type="button" class="btn primary" id="editpub">Editar</button>'
@@ -3410,7 +4183,8 @@ function viewPublisher(v,p){
   $("#delpub").onclick=function(){deletePublisher(p)};
 }
 function publisherForm(p){
-  var isNew=!p;p=p||{name:"",phone:"",privilege:"",privileges:[],group:"",notes:""};
+  if(!requireAdmin())return;
+  var isNew=!p;p=p||{name:"",phone:"",email:"",privilege:"",privileges:[],group:"",notes:""};
   var currentPrivs=pubPrivileges(p);
   var privOptions=PRIVILEGES.concat(currentPrivs.filter(function(o){return PRIVILEGES.indexOf(o)<0}));
   openModal(isNew?"Adicionar novo publicador":"Editar publicador",
@@ -3418,6 +4192,11 @@ function publisherForm(p){
     +field("Nome do publicador",txt("f-name",p.name,"Nome do irmão"))
     +field("WhatsApp (com DDD)",txt("f-phone",p.phone,"Ex.: 19 99999-9999","tel"),
       "Com o número cadastrado, o envio abre direto na conversa do irmão.")
+    +field("E-mail de acesso (login do dirigente)",txt("f-email",p.email,"Ex.: nome@gmail.com","email"),
+      "É o e-mail do convite de entrada no aplicativo. Com este e-mail ligado, "
+      +"o irmão entra como dirigente: vê os territórios livres e o dele, pede "
+      +"território e solicita devolução — quem aprova e manda no S-13 continua "
+      +"sendo o servo de territórios. Deixe vazio se o irmão não vai entrar no aplicativo.")
     +'<div class="privfield"><span class="privtitle">Privilégios</span>'
     +'<small>Marque todos os que o irmão tem — pode ser mais de um ao mesmo tempo. '
     +'Exemplo: servo ministerial, pioneiro regular e publicador juntos. '
@@ -3447,7 +4226,14 @@ function publisherForm(p){
     var dup=state.publishers.find(function(x){return x!==p&&norm(x.name)===norm(name)});
     if(dup){formError("Já existe um publicador chamado "+dup.name+" na lista. "
       +"Se for a mesma pessoa, feche esta janela e toque em Editar no nome dele para arrumar.");return}
-    p.name=name;p.phone=val("f-phone");
+    var email=val("f-email").toLowerCase();
+    if(email&&email.indexOf("@")<0){
+      formError("Confira o e-mail de acesso: ele precisa ter @, igual ao convite.");return}
+    var dupEmail=email?state.publishers.find(function(x){
+      return x!==p&&String(x.email||"").trim().toLowerCase()===email}):null;
+    if(dupEmail){formError("Este e-mail já está ligado a "+dupEmail.name
+      +". Cada login pertence a um irmão só — confira o e-mail.");return}
+    p.name=name;p.phone=val("f-phone");p.email=email;
     p.privileges=sortPrivileges(Array.prototype.map.call(
       document.querySelectorAll('input[name="f-privilege"]:checked'),
       function(el){return el.value}));
@@ -3464,6 +4250,7 @@ function publisherForm(p){
   var del=$("#f-del");if(del)del.onclick=function(){deletePublisher(p)};
 }
 function deletePublisher(p){
+  if(!requireAdmin())return;
   if(!p)return;
   var held=state.assignments.filter(function(a){return a.publisherId===p.id&&!a.returnedDate});
   if(held.length){
@@ -3496,6 +4283,14 @@ function deletePublisher(p){
     /* Guarda o nome nas designações antigas: o S-13 não perde o histórico. */
     state.assignments.forEach(function(a){
       if(a.publisherId===p.id)a.publisherName=p.name});
+    (state.requests||[]).forEach(function(r){
+      if(r.publisherId===p.id&&r.status==="pendente"){
+        r.status="cancelado";r.decidedAt=new Date().toISOString();
+        r.decidedBy=sessionEmail();r.reason="Publicador excluído da lista."}});
+    (state.returnRequests||[]).forEach(function(r){
+      if(r.publisherId===p.id&&r.status==="pendente"){
+        r.status="cancelada";r.decidedAt=new Date().toISOString();
+        r.decidedBy=sessionEmail();r.reason="Publicador excluído da lista."}});
     state.publishers=state.publishers.filter(function(x){return x.id!==p.id});
     logHistory("publicador","Publicador "+p.name+" excluído");
     selPub=null;tab="publicadores";save();closeModal();render();
@@ -3549,6 +4344,7 @@ function viewCampaign(v,c){
       save();viewCampaign(v,c)}});
 }
 function campaignForm(c){
+  if(!requireAdmin())return;
   var isNew=!c;c=c||{name:"",start:todayStr(),end:"",goal:"",notes:"",covered:{}};
   openModal(isNew?"Nova campanha especial":"Editar campanha",
     field("Nome da campanha",txt("f-name",c.name,"Ex.: Campanha de convites da Celebração"))
@@ -3717,6 +4513,7 @@ function copyText(text,onOk,onErr,silent){
   }else fallback();
 }
 function whatsModal(t,a,mode){
+  if(!requireAdmin())return;
   var p=pubById(a.publisherId)||{name:a.publisherName||"",phone:""};
   if(!state.templates.length)state.templates=defaultTemplates();
   var first=state.templates[0];
@@ -4457,6 +5254,7 @@ function wirePrintCards(){
         return '<div class="s12print">'+s12Html(t,true)+'</div>'}).join("")+'</div>')}}
 
 function viewReports(v){
+  if(!requireAdmin()){tab="painel";return render()}
   if(reportYear===null)reportYear=serviceYear(todayStr());
   var years=[];for(var y=serviceYear(todayStr())-2;y<=serviceYear(todayStr())+1;y++)years.push(y);
   v.innerHTML=backMaisBtn()
@@ -4504,6 +5302,7 @@ function viewReports(v){
    e as observações de última cobertura somem. Territórios, mapas,
    publicadores e modelos de mensagem NÃO são apagados. */
 function clearS13Modal(){
+  if(!requireAdmin())return;
   var covered=0;
   (state.campaigns||[]).forEach(function(c){
     covered+=Object.keys(c.covered||{}).length});
@@ -4531,6 +5330,7 @@ function clearS13Modal(){
 }
 function doClearS13(withBackup){
   state.assignments=[];
+  state.requests=[];state.returnRequests=[];
   (state.campaigns||[]).forEach(function(c){c.covered={}});
   logHistory("s13","S-13 limpa (designações e devoluções apagadas)"
     +(withBackup?" — com backup baixado antes":""));
@@ -4901,6 +5701,14 @@ function validateBackupData(data){
     problems.push("O histórico de alterações do arquivo está danificado.");
   else if(Array.isArray(s.history))
     checks.push("Histórico de alterações: "+s.history.length+" registro(s)");
+  if(s.requests!=null&&!Array.isArray(s.requests))
+    problems.push("A lista de pedidos do arquivo está danificada.");
+  else if(Array.isArray(s.requests))
+    checks.push("Pedidos de território: "+s.requests.length+" registro(s)");
+  if(s.returnRequests!=null&&!Array.isArray(s.returnRequests))
+    problems.push("A lista de devoluções solicitadas do arquivo está danificada.");
+  else if(Array.isArray(s.returnRequests))
+    checks.push("Devoluções solicitadas: "+s.returnRequests.length+" registro(s)");
   var counts={territories:s.territories.length,publishers:s.publishers.length,
     assignments:s.assignments.length,abertas:abertas,
     campaigns:Array.isArray(s.campaigns)?s.campaigns.length:0};
@@ -4977,11 +5785,13 @@ function pickBackupTestFile(){
 
 /* ===== ajustes ===== */
 function viewSettings(v){
+  if(!requireAdmin()){tab="mais";return render()}
   var s=state.settings;
   var greetCtx=previewContext();
   v.innerHTML=backMaisBtn()
   +'<h2 class="sec">'+iconHtml("ajustes","title")+'Ajustes</h2>'
   +accountCardHtml()
+  +remindersCardHtml()
   +appearanceCardHtml()
   +backupCardHtml()
   +'<section class="card"><h3 style="margin:0 0 10px;font-size:23px">Congregação</h3>'
@@ -5049,7 +5859,7 @@ function viewSettings(v){
   +'<section class="card"><h3 style="margin:0 0 6px;font-size:23px">Recomeçar</h3>'
   +'<p class="dim">Volta aos 20 territórios e 11 publicadores originais, apagando as alterações — nos dois aparelhos, pela sincronização. Faça um backup antes.</p>'
   +'<button type="button" class="btn danger block" id="s-reset">Restaurar dados originais</button></section>';
-  wireBackMais();wireBackup();wireAccount();wireAppearance(v);
+  wireBackMais();wireBackup();wireAccount();wireReminders();wireAppearance(v);
   $("#s-save").onclick=function(){
     s.congregation=val("s-cong");s.locality=val("s-loc");
     s.defaultMonths=Math.max(1,parseInt(val("s-months"),10)||4);
@@ -5195,17 +6005,23 @@ function territoryFromHash(){
     ||null;
 }
 function applyHash(){
+  if(/^#pedidos$/i.test(location.hash||"")){
+    if(isAdminUser()){tab="pedidos";selTerr=selPub=selCamp=null;render();
+      window.scrollTo(0,0);return true}
+    render();return false}
   if(!/^#territorio-/i.test(location.hash||""))return false;
   var t=territoryFromHash();
-  if(t){tab="territorios";selTerr=t.id;selPub=selCamp=null;render();
+  if(t&&leaderCanSeeTerritory(t)){tab="territorios";selTerr=t.id;selPub=selCamp=null;render();
     window.scrollTo(0,0);return true}
   render();
-  showError("Não encontrei esse território neste aparelho. Confira o número do link ou abra pela lista de territórios.");
+  showError(t
+    ?"Este território não está disponível para você. Você vê os territórios livres e o seu próprio território."
+    :"Não encontrei esse território neste aparelho. Confira o número do link ou abra pela lista de territórios.");
   return false;
 }
 /* ===== entrada (login) e sincronização automática (Supabase) =====
-   Só dois usuários existem (Camargo e Jamenson, convidados por
-   e-mail); não há cadastro público. Os dados ficam numa linha única
+   Usuários convidados por e-mail (administradores e dirigentes);
+   não há cadastro público. Os dados ficam numa linha única
    da tabela app_state (id='territorios'), protegida por RLS: só
    usuário autenticado lê e grava. A chave anon abaixo é pública por
    desenho — quem protege os dados é o login + RLS. O aparelho guarda
@@ -5371,6 +6187,15 @@ function mergeStates(base,local,remote){
       openByTerr[a.territoryId]=(openByTerr[a.territoryId]||0)+1}});
   Object.keys(openByTerr).forEach(function(tid){
     if(openByTerr[tid]>1)conflicts.push("designações abertas do mesmo território")});
+  /* pedidos e devoluções solicitadas: id próprio, junção sem
+     duplicar — aqui só garante a unicidade por id */
+  ["requests","returnRequests"].forEach(function(k){
+    if(Array.isArray(merged[k])){
+      var seen={},dedup=[];
+      merged[k].forEach(function(r){
+        if(r&&r.id&&!seen[r.id]){seen[r.id]=true;dedup.push(r)}
+        else if(r&&!r.id)dedup.push(r)});
+      merged[k]=dedup}});
   /* histórico: os registros têm id e já foram juntados sem duplicar;
      aqui só ordena por data e mantém as últimas 200 ações */
   if(Array.isArray(merged.history)){
@@ -5585,7 +6410,7 @@ function applyServerState(row){
   applyTheme();
   var m=syncMeta();
   m.lastUpdatedAt=row.updated_at||m.lastUpdatedAt;
-  if(changed){m.pending=true;m.localModifiedAt=new Date().toISOString()}
+  if(changed&&isAdminUser()){m.pending=true;m.localModifiedAt=new Date().toISOString()}
   else m.pending=false;
   saveSyncMeta(m);
   if(selTerr&&!terrById(selTerr))selTerr=null;
@@ -5634,6 +6459,8 @@ function pushAttempt(attempt,versionAtStart){
     var meta=syncMeta();
     function gravar(expected){
       var snapshot=cleanStateClone(state);
+      if(!expected&&isLeaderUser())
+        return Promise.reject({syncConflict:true});
       var grava=expected?conditionalPush(expected,snapshot)
         :insertPush(snapshot);
       return grava.then(function(row){
@@ -5674,6 +6501,13 @@ function initialSync(){
   return fetchServerRow().then(function(row){
     var meta=syncMeta();
     var decision=decideInitialSync(row,meta,hadLocalData);
+    if(isLeaderUser()&&(!row||isEmptyServerData(row.data))){
+      /* dirigente nunca cria os dados iniciais: espera o
+         administrador entrar no aparelho com os dados */
+      setSyncStatus("warn","Ainda não há dados no servidor. "
+        +"O servo de territórios precisa entrar primeiro; depois os "
+        +"territórios aparecem aqui sozinhos.");
+      return false}
     if(decision==="wait-empty"){
       syncReady=true;needsInitialSync=false;
       setSyncStatus("warn","Ainda não há dados no servidor. "
@@ -5841,9 +6675,9 @@ function showLogin(message,kind){
     +'<button type="submit" class="btn primary block" id="login-btn">Entrar</button>'
     +'<button type="button" class="btn block" id="forgot-btn" style="margin-top:10px">Esqueci minha senha</button>'
     +'</form>'
-    +'<p class="dim">O acesso é só para o Camargo e o Jamenson, convidados por e-mail. '
-    +'Se o convite chegou no seu e-mail, abra o link dele para criar a sua senha — '
-    +'depois é só entrar aqui.</p>');
+    +'<p class="dim">O acesso é por convite, enviado por e-mail pelo servo de '
+    +'territórios. Se o convite chegou no seu e-mail, abra o link dele para '
+    +'criar a sua senha — depois é só entrar aqui.</p>');
   wireShowPassword("login-show",["login-password"]);
   $("#login-form").addEventListener("submit",function(e){
     e.preventDefault();doLogin()});
@@ -5948,6 +6782,9 @@ function maybeDueNotice(){
     if(localStorage.getItem(DUE_NOTICE_KEY)===todayStr())return;
   }catch(e){}
   var list=dueList().filter(function(x){return x.days<=7});
+  if(isLeaderUser()){
+    var lp=leaderPublisher();
+    list=lp?list.filter(function(x){return x.a.publisherId===lp.id}):[]}
   if(!list.length)return;
   try{localStorage.setItem(DUE_NOTICE_KEY,todayStr())}catch(e){}
   var vencidos=list.filter(function(x){return x.days<0}).length;
@@ -5974,6 +6811,7 @@ function enterApp(justLoggedIn){
   if(justLoggedIn&&syncStatusKind==="ok")
     showNotice("Você entrou ✓ "+syncedText(),true);
   setTimeout(maybeDueNotice,700);
+  syncPushSubscription();
 }
 function doLogout(){
   var pending=syncMeta().pending;
@@ -5991,6 +6829,121 @@ function doLogout(){
       showLogin("Você saiu. Para ver os dados, entre de novo com seu e-mail e senha.","ok");
     });
 }
+/* ===== lembretes automáticos (notificações push) =====
+   O servidor confere os vencimentos 1x/dia (08h00) e manda o aviso
+   para os celulares que ativaram aqui. A chave pública VAPID abaixo
+   é pública por desenho; a privada fica só no servidor. */
+var VAPID_PUBLIC_KEY="BGo69ob7mMdq6l9tfQkpvQm3JDcfdCMR1T814hk4wDLym-LUUHxd-VreuXTgU9AvngtAiNiZOJMaLowL0z4Esxw";
+function pushSupported(){
+  return "serviceWorker" in navigator&&"PushManager" in window
+    &&"Notification" in window&&location.protocol.indexOf("http")===0}
+function vapidKeyBytes(){
+  var pad="=".repeat((4-VAPID_PUBLIC_KEY.length%4)%4);
+  var b64=(VAPID_PUBLIC_KEY+pad).replace(/-/g,"+").replace(/_/g,"/");
+  var raw=atob(b64);var out=new Uint8Array(raw.length);
+  for(var i=0;i<raw.length;i++)out[i]=raw.charCodeAt(i);
+  return out}
+function pushRegistration(){
+  if(!pushSupported())return Promise.resolve(null);
+  return navigator.serviceWorker.ready.catch(function(){return null})}
+function currentPushSubscription(){
+  return pushRegistration().then(function(reg){
+    if(!reg||!reg.pushManager)return null;
+    return reg.pushManager.getSubscription().catch(function(){return null})})}
+function savePushSubscription(sub){
+  if(!sub||!session)return Promise.resolve(false);
+  var json=sub.toJSON();
+  return sbAuthed("/rest/v1/push_subscriptions?on_conflict=endpoint",
+    {method:"POST",prefer:"resolution=merge-duplicates,return=minimal",
+     body:{user_email:session.email,endpoint:json.endpoint,
+       subscription:json,
+       user_agent:String(navigator.userAgent||"").slice(0,200),
+       updated_at:new Date().toISOString()}})
+    .then(function(){return true})}
+function deletePushSubscription(endpoint){
+  return sbAuthed("/rest/v1/push_subscriptions?endpoint=eq."
+    +encodeURIComponent(endpoint),{method:"DELETE",prefer:"return=minimal"})
+    .then(function(){return true}).catch(function(){return false})}
+/* Ao abrir o aplicativo já logado: se este celular já tinha os
+   lembretes ativados, renova o registro no servidor (o endereço
+   de entrega pode mudar com o tempo). Silencioso. */
+function syncPushSubscription(){
+  if(!session||!pushSupported())return;
+  if(Notification.permission!=="granted")return;
+  currentPushSubscription().then(function(sub){
+    if(sub)savePushSubscription(sub).catch(function(){})})}
+function remindersStatusText(){
+  if(!pushSupported())
+    return "Este aparelho ou navegador não aceita lembretes. "
+      +"Use o aplicativo instalado no celular Android.";
+  if(Notification.permission==="denied")
+    return "Os lembretes estão bloqueados neste celular. Para liberar: "
+      +"Configurações do celular → Aplicativos → Territórios → Notificações → Permitir.";
+  return null}
+function remindersCardHtml(){
+  return '<section class="card"><h3 style="margin:0 0 6px;font-size:23px">Lembretes automáticos</h3>'
+  +'<p style="font-size:19px">O aplicativo avisa sozinho neste celular, mesmo fechado: '
+  +'<b>7 dias antes</b> de um território vencer, <b>no dia</b> do vencimento, '
+  +'toda semana enquanto estiver <b>vencido</b>, e um <b>resumo toda segunda-feira</b>. '
+  +'Tocando no aviso, o território abre direto.</p>'
+  +'<p style="margin:4px 0;font-size:19px" id="push-status" role="status">Conferindo…</p>'
+  +'<div class="btnrow"><button type="button" class="btn primary" id="push-on">Ativar lembretes neste celular</button>'
+  +'<button type="button" class="btn" id="push-test" hidden>Enviar aviso de teste</button>'
+  +'<button type="button" class="btn danger" id="push-off" hidden>Desativar</button></div></section>'}
+function refreshRemindersCard(){
+  var st=$("#push-status");if(!st)return;
+  var on=$("#push-on"),off=$("#push-off"),test=$("#push-test");
+  if(on){on.disabled=false;on.textContent="Ativar lembretes neste celular"}
+  currentPushSubscription().then(function(sub){
+    if(!document.body.contains(st))return;
+    /* assinatura existente = lembretes ativados (a permissão já foi
+       concedida para ela nascer) */
+    if(sub){st.innerHTML="Lembretes <b>ativados</b> neste celular ✓ "
+        +"Os avisos chegam sozinhos, todo dia às 8h da manhã.";
+      if(on)on.hidden=true;if(off)off.hidden=false;if(test)test.hidden=false;return}
+    var blocked=remindersStatusText();
+    if(blocked){st.textContent=blocked;
+      if(on)on.hidden=true;if(off)off.hidden=true;if(test)test.hidden=true;return}
+    st.textContent="Lembretes desativados neste celular. "
+      +"Toque em Ativar e permita as notificações.";
+    if(on)on.hidden=false;if(off)off.hidden=true;if(test)test.hidden=true})}
+function wireReminders(){
+  refreshRemindersCard();
+  var on=$("#push-on"),off=$("#push-off"),test=$("#push-test");
+  if(on)on.onclick=function(){
+    on.disabled=true;on.textContent="Ativando…";
+    Notification.requestPermission().then(function(perm){
+      if(perm!=="granted"){refreshRemindersCard();
+        showError("Sem a permissão de notificações, os lembretes não chegam. "
+          +"Se bloqueou sem querer: Configurações do celular → Aplicativos → Territórios → Notificações → Permitir.");
+        on.disabled=false;on.textContent="Ativar lembretes neste celular";return}
+      return pushRegistration().then(function(reg){
+        return reg.pushManager.subscribe({userVisibleOnly:true,
+          applicationServerKey:vapidKeyBytes()})})
+        .then(function(sub){return savePushSubscription(sub)})
+        .then(function(){refreshRemindersCard();
+          showNotice("Lembretes ativados ✓ Este celular vai receber os avisos de vencimento.",true)})
+        .catch(function(){on.disabled=false;
+          on.textContent="Ativar lembretes neste celular";
+          showError("Não consegui ativar os lembretes agora. Confira a internet e tente de novo.")})})};
+  if(off)off.onclick=function(){
+    currentPushSubscription().then(function(sub){
+      if(!sub){refreshRemindersCard();return}
+      var endpoint=sub.endpoint;
+      return sub.unsubscribe().then(function(){
+        return deletePushSubscription(endpoint)})})
+      .then(function(){refreshRemindersCard();
+        showNotice("Lembretes desativados neste celular.",true)})};
+  if(test)test.onclick=function(){
+    pushRegistration().then(function(reg){
+      if(!reg)return;
+      return reg.showNotification("Território 05 vence em 7 dias",{
+        body:"Jardim América. Designado para Jamenson Lisboa. Devolver até "
+          +fmt(addMonths(todayStr(),0))+" (aviso de teste).",
+        icon:"assets/pwa/icone-192.png",badge:"assets/pwa/icone-192.png",
+        tag:"teste-lembrete",data:{url:"./#territorio-05"}})})
+      .then(function(){showNotice("Aviso de teste enviado — olhe a tela do celular.",true)})
+      .catch(function(){showError("Não consegui mostrar o aviso de teste.")})};}
 /* Cartão da conta em Ajustes: quem entrou, estado da sincronização,
    sincronizar agora e Sair. */
 function accountCardHtml(){
@@ -5999,8 +6952,11 @@ function accountCardHtml(){
   +esc(session&&session.email?session.email:"—")+'</b>.</p>'
   +'<p style="margin:4px 0" id="account-sync-status" role="status">'
   +esc(syncStatusText)+'</p>'
-  +'<p class="dim">Tudo o que você designar, devolver ou limpar aqui aparece '
-  +'automaticamente no outro aparelho — e o contrário também.</p>'
+  +(isLeaderUser()
+    ?'<p class="dim">Seus pedidos e solicitações de devolução chegam ao servo de '
+      +'territórios automaticamente. Você vê os territórios livres e o seu.</p>'
+    :'<p class="dim">Tudo o que você designar, devolver ou limpar aqui aparece '
+      +'automaticamente no outro aparelho — e o contrário também.</p>')
   +'<div class="btnrow"><button type="button" class="btn primary" id="sync-now">Sincronizar agora</button>'
   +'<button type="button" class="btn danger" id="logout-btn">Sair</button></div></section>'}
 function wireAccount(){
@@ -6030,7 +6986,8 @@ $("#theme-toggle").onclick=function(){
   else if(mq.addListener)mq.addListener(onChange);
 })();
 $("#hiddenfile").addEventListener("change",function(e){onMapFile(e.target.files[0])});
-$("#hiddenjson").addEventListener("change",function(e){onImportFile(e.target.files[0])});
+$("#hiddenjson").addEventListener("change",function(e){
+  if(!requireAdmin())return;onImportFile(e.target.files[0])});
 window.addEventListener("hashchange",function(){
   var authHash=parseAuthHash(location.hash);
   if(authHash&&authHash.accessToken){
