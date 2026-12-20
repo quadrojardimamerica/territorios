@@ -322,7 +322,7 @@ table.s13 tbody tr.sub2 td,table.s13 td.terrno,table.s13 td.lastdone{
   body{background:#fff}
   #app{display:none!important}
   .printbar{display:none!important}
-  #printarea{display:block!important;position:static;overflow:visible;padding:0;
+  #printarea{display:block;position:static;overflow:visible;padding:0;
     color:#000;font-family:Georgia,"Times New Roman",serif}
   /* S-13 oficial: A4 retrato, margens laterais de 12mm, tabela de 186mm */
   #printarea .s13wrap{width:186mm;margin:0 auto}
@@ -796,6 +796,91 @@ summary,.sendalt summary,.msgdetails summary,.qparts-resend summary{color:var(--
 /* Cobertura impressa acompanha a cor (a S-13 oficial não muda) */
 #printarea .covbar-fill{background:linear-gradient(90deg,var(--g1),var(--g2))}
 @media print{.card{box-shadow:none}}
+
+/* ===== Programação de Campo (gerador da planilha semanal) =====
+   Cores por tipo iguais às da prévia aprovada por Camargo.
+   A folha A4 é sempre UMA página paisagem, bem visível. */
+.fsweeknav{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0}
+.fsweeknav .fsweeklabel{flex:1 1 220px;text-align:center;font-size:22px;font-weight:900}
+.fsactions{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
+.fsactions .btn{flex:1 1 200px;min-height:62px;font-size:20px}
+.fswarn{background:var(--amberbg);border:2px solid var(--amber);color:var(--amber);
+  border-radius:14px;padding:12px 16px;font-weight:800;font-size:18px;margin:10px 0}
+.fsday{margin:22px 0 0}
+.fsday.drop-ok{outline:4px dashed var(--accent);outline-offset:6px;border-radius:18px}
+.fsdayhead{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.fsdayhead h3{margin:0;font-size:27px}
+.fsdayhead .cnt{font-weight:800;color:var(--dim);font-size:17px}
+.fscards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;margin-top:12px}
+@media (max-width:400px){.fscards{grid-template-columns:1fr}}
+.fscard{background:var(--surface);border:2px solid var(--border);border-radius:20px;
+  padding:15px 17px 13px;box-shadow:var(--shadowf);position:relative;overflow:hidden}
+.fscard::before{content:"";position:absolute;left:0;top:0;bottom:0;width:9px;background:var(--tc,#999)}
+.fscard .fstop{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.fscard .fstime{font-size:25px;font-weight:900}
+.fstag{margin-left:auto;color:#fff;font-weight:900;font-size:14.5px;border-radius:999px;
+  padding:4px 13px;background:var(--tc,#999);text-align:center}
+.fscard .fswho{font-size:20px;font-weight:900;margin-top:6px;line-height:1.3}
+.fscard .fswhere{font-size:17.5px;font-weight:800;color:var(--dim);margin-top:2px}
+.fscard .fsnote{font-size:16.5px;color:var(--dim);margin-top:4px}
+.fscheck{display:inline-block;margin-top:9px;background:var(--amberbg);color:var(--amber);
+  border:2px solid var(--amber);border-radius:10px;padding:4px 11px;font-weight:900;font-size:15px}
+.fsops{display:flex;gap:8px;margin-top:13px;flex-wrap:wrap}
+.fsop{flex:1 1 30%;border:2.5px solid var(--border);background:transparent;color:var(--text);
+  border-radius:13px;font-weight:900;font-size:15.5px;padding:9px 4px;min-height:50px;cursor:pointer}
+.fsop:active{background:var(--surface2)}
+.fsop.danger{color:var(--red);border-color:var(--red)}
+.fsempty{background:var(--surface);border:2.5px dashed var(--border);border-radius:20px;
+  padding:18px;font-weight:800;color:var(--dim);margin-top:12px;text-align:center;font-size:18px}
+.fsconferir{background:var(--amberbg);border:2.5px solid var(--amber);border-radius:20px;
+  padding:16px 18px;margin:20px 0;color:var(--text)}
+.fsconferir h3{margin:0 0 8px;font-size:22px;color:var(--amber)}
+.fsconferir ul{margin:0;padding-left:22px;font-weight:700;font-size:17px}
+.fsconferir li{margin:7px 0}
+.fsconferir .btn{min-height:46px;font-size:16px;margin-left:8px}
+.fspick{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 4px}
+.fspick button{border:2.5px solid var(--border);background:transparent;color:var(--text);
+  border-radius:999px;padding:8px 15px;font-weight:900;font-size:16px;min-height:48px;cursor:pointer}
+.fspick button[aria-pressed="true"]{background:var(--grad);border-color:var(--accent);color:var(--onaccent)}
+.fspartrow{display:flex;gap:8px;align-items:center;margin:8px 0}
+.fspartrow input{flex:1}
+.fspartrow .btn{flex:0 0 auto;min-height:50px}
+/* Folha única A4 paisagem (prévia na tela e impressão) */
+#printarea .fssheet{font-family:Arial,Helvetica,sans-serif;background:#fff;color:#1c1033;
+  width:100%;max-width:1100px;margin:0 auto;padding:18px;display:flex;flex-direction:column}
+.fssheet .fshead{display:flex;align-items:baseline;gap:1em;flex-wrap:wrap;
+  border-bottom:.28em solid #4c1d95;padding-bottom:.4em}
+.fssheet .fst{font-size:1.9em;font-weight:900;color:#3b1470;line-height:1.05}
+.fssheet .fss{font-size:1.1em;font-weight:800;color:#5d4a86}
+.fssheet .fsone{margin-left:auto;font-size:1em;font-weight:900;color:#fff;background:#15803d;
+  border-radius:999px;padding:.22em .9em;white-space:nowrap}
+.fssheet .fslegend{display:flex;flex-wrap:wrap;gap:.35em 1em;margin:.5em 0 .6em;font-size:.95em;font-weight:900}
+.fssheet .fslegend span{display:inline-flex;align-items:center;gap:.4em}
+.fssheet .fslegend i{width:1em;height:1em;border-radius:.28em;display:inline-block}
+.fssheet .fsgrid{flex:1;display:grid;grid-template-columns:repeat(7,1fr);gap:.5em;min-height:0}
+.fssheet .fscol{display:flex;flex-direction:column;gap:.32em;min-width:0;min-height:0}
+.fssheet .fscol>h3{margin:0;text-align:center;background:linear-gradient(135deg,#4c1d95,#7c3aed);
+  color:#fff;border-radius:.5em;padding:.3em .1em;font-size:1.15em;font-weight:900;line-height:1.15}
+.fssheet .fscol .cnt{display:block;font-size:.68em;font-weight:800;opacity:.85}
+.fssheet .fsentry{border-radius:.5em;padding:.32em .48em .38em;line-height:1.18;
+  border-left:.42em solid var(--tc);background:var(--tbg)}
+.fssheet .fsentry .h{font-weight:900;font-size:1.02em;color:#3b1470}
+.fssheet .fsentry .h .l{font-weight:800;color:#5d4a86;font-size:.92em}
+.fssheet .fsentry .w{font-weight:900;font-size:1.03em;overflow-wrap:break-word}
+.fssheet .fsentry .conf{color:#92400e;font-weight:900;font-size:.9em}
+.fssheet .fsfoot{margin-top:.65em;border-top:.18em solid #ddd0ff;padding-top:.45em;
+  font-size:.95em;font-weight:700;color:#5d4a86;display:flex;gap:1.3em;flex-wrap:wrap}
+.fssheet .fsfoot b{color:#92400e}
+@page fsfolha{size:A4 landscape;margin:7mm}
+@media print{
+  body.fsprint{padding:0!important;margin:0!important;height:auto!important}
+  body.fsprint #printarea{height:195mm;overflow:hidden;margin:0;padding:0}
+  body.fsprint>*:not(#printarea){display:none!important}
+  body.fsprint #printarea.show{position:static;overflow:visible}
+  #printarea .fssheet{page:fsfolha;box-shadow:none;border-radius:0;max-width:none;
+    width:100%;height:190mm;overflow:hidden;padding:0;
+    -webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
 
 </style>
 </head>
@@ -1273,6 +1358,7 @@ function seedState(){
     requests:[],
     returnRequests:[],
     campaigns:[],
+    fieldSchedule:{weeks:{},checkNotes:[]},
     templates:defaultTemplates(),
     history:[],
     ideas:[]};
@@ -1296,6 +1382,7 @@ function normalizeTerritoryData(){
   if(!Array.isArray(state.quadras)){state.quadras=[];changed=true}
   if(!Array.isArray(state.history)){state.history=[];changed=true}
   if(normalizeRequests())changed=true;
+  if(normalizeFieldSchedule())changed=true;
   /* Quadras recortadas por Camargo (espaço Recortar Quadras): as
      11 quadras do território 01, com as ruas exatamente como ele
      salvou. O mapa total é o mapa ORIGINAL, limpo, sem marcações
@@ -1964,14 +2051,14 @@ var terrFilter="todos", terrBairroFilter="todos", terrSearch="", pubSearch="", p
    O resto (Publicadores, Grupos, Campanhas, Relatórios, Ajustes e
    Aparência) mora dentro do Mais — nada some, só sai da frente. */
 var TABS=[["painel","Painel"],["territorios","Territórios"],["mais","Mais"]];
-var MAIS_TABS=["mais","pedidos","publicadores","grupos","campanhas","relatorios","ajustes","aparencia","conta"];
+var MAIS_TABS=["mais","pedidos","publicadores","grupos","campanhas","programacao","relatorios","ajustes","aparencia","conta"];
 /* Ícones 3D aprovados por Camargo. Caminho relativo: funciona no
    GitHub Pages e no espaço. Se a imagem não carregar, ela se
    esconde sem quebrar o layout — fica só o nome escrito. */
 var TAB_ICONS={painel:"icone-painel.png",territorios:"icone-territorios.png",
   mais:"icone-ajustes.png",pedidos:"icone-campo.png",conta:"icone-publicadores.png",
   publicadores:"icone-publicadores.png",
-  grupos:"icone-grupos.png",campanhas:"icone-campo.png",
+  grupos:"icone-grupos.png",campanhas:"icone-campo.png",programacao:"icone-campo.png",
   relatorios:"icone-relatorios.png",ajustes:"icone-ajustes.png",
   aparencia:"icone-sol.png"};
 function iconHtml(key,cls){
@@ -2026,7 +2113,7 @@ function render(){
   if(selCamp)return viewCampaign(v,campById(selCamp));
   ({painel:viewPainel,territorios:viewTerritories,mais:viewMais,
     pedidos:viewRequests,
-    publicadores:viewPublishers,grupos:viewGroups,campanhas:viewCampaigns,
+    publicadores:viewPublishers,grupos:viewGroups,campanhas:viewCampaigns,programacao:viewProgramacao,
     relatorios:viewReports,ajustes:viewSettings,aparencia:viewAppearance}[tab]
     ||viewPainel)(v);
 }
@@ -3580,6 +3667,496 @@ function onMapFile(file){
   img.onerror=function(){showError("Não consegui ler essa imagem. Tente outra.")};
   img.src=url;
 }
+
+/* ===== Programação de Campo (gerador da planilha semanal) =====
+   Aprovado por Camargo em 20/12/2026. Cada designação é um
+   cartão que pode mudar de lugar (dia, horário, participante).
+   A folha da semana cabe SEMPRE numa folha A4 paisagem.
+   A modalidade chama-se "Carrinho e Display" (nome exato).
+   Dados em state.fieldSchedule.weeks["AAAA-MM-DD" da segunda]:
+   lista de registros com id (merge por id, como os pedidos).
+   Administradores editam; o dirigente não vê esta seção (a
+   proteção do servidor já cobre: o trigger protege tudo fora
+   requests/returnRequests, inclusive esta coleção). */
+var FS_TYPES=[
+  {id:"carrinho-display",label:"Carrinho e Display",cor:"#0b7285",fundo:"#e0f2f5"},
+  {id:"saida-campo",label:"Saída de campo",cor:"#e8590c",fundo:"#ffe8d6"},
+  {id:"testemunho-publico",label:"Testemunho público",cor:"#7048e8",fundo:"#e9e2ff"},
+  {id:"presidio",label:"Presídio",cor:"#8a6d1f",fundo:"#f3ecd4"},
+  {id:"cartas-zoom",label:"Cartas/Zoom",cor:"#c2255c",fundo:"#ffe0ec"},
+  {id:"vila-industria",label:"Congregação Vila Indústria",cor:"#2b8a3e",fundo:"#dcf2e1"}];
+var FS_DAYS=["","Segunda","Terça","Quarta","Quinta","Sexta","Sábado","Domingo"];
+var FS_MAX_BOM=45;
+function fsType(id){
+  for(var i=0;i<FS_TYPES.length;i++)if(FS_TYPES[i].id===id)return FS_TYPES[i];
+  return FS_TYPES[0]}
+function fsTypeByLabel(label){
+  var l=String(label||"").trim().toLowerCase();
+  for(var i=0;i<FS_TYPES.length;i++)
+    if(FS_TYPES[i].label.toLowerCase()===l)return FS_TYPES[i].id;
+  if(l==="carrinho")return "carrinho-display";
+  return "carrinho-display"}
+function fsMondayOf(iso){
+  var d=new Date(iso+"T12:00:00");var dow=d.getDay()||7;
+  d.setDate(d.getDate()-(dow-1));
+  var l=new Date(d.getTime()-d.getTimezoneOffset()*60000);
+  return l.toISOString().slice(0,10)}
+function fsAddDays(iso,n){
+  var d=new Date(iso+"T12:00:00");d.setDate(d.getDate()+n);
+  var l=new Date(d.getTime()-d.getTimezoneOffset()*60000);
+  return l.toISOString().slice(0,10)}
+function fsWeekLabel(monday){
+  return "Semana de "+fmt(monday)+" a "+fmt(fsAddDays(monday,6))}
+function fsTimeKey(t){
+  var m=String(t||"").match(/(\d{1,2}):(\d{2})/);
+  if(!m)return 9999;
+  return parseInt(m[1],10)*60+parseInt(m[2],10)}
+function fsSortItems(list){
+  return (list||[]).slice().sort(function(a,b){
+    var d=(a.day||0)-(b.day||0);if(d)return d;
+    var t=fsTimeKey(a.time)-fsTimeKey(b.time);if(t)return t;
+    return String(a.place||"").localeCompare(String(b.place||""),"pt-BR")})}
+function fsWeekItems(week){
+  var fs=state.fieldSchedule||{};
+  var weeks=fs.weeks||{};
+  return fsSortItems(weeks[week]||[])}
+function fsItemById(week,id){
+  var list=((state.fieldSchedule||{}).weeks||{})[week]||[];
+  for(var i=0;i<list.length;i++)if(list[i].id===id)return list[i];
+  return null}
+function fsAllNames(){
+  var seen={},out=[];
+  (state.publishers||[]).forEach(function(p){
+    if(p&&p.name&&!seen[p.name]){seen[p.name]=true;out.push(p.name)}});
+  var weeks=((state.fieldSchedule||{}).weeks)||{};
+  Object.keys(weeks).forEach(function(w){
+    (weeks[w]||[]).forEach(function(it){
+      (it.participants||[]).forEach(function(n){
+        if(n&&!seen[n]){seen[n]=true;out.push(n)}})})});
+  ["Toda a congregação","Congregação Vila Indústria","Testemunho público",
+   "Masculino / Feminino"].forEach(function(n){
+    if(!seen[n]){seen[n]=true;out.push(n)}});
+  return out.sort(function(a,b){return a.localeCompare(b,"pt-BR")})}
+function fsAllPlaces(){
+  var seen={},out=[];
+  var weeks=((state.fieldSchedule||{}).weeks)||{};
+  Object.keys(weeks).forEach(function(w){
+    (weeks[w]||[]).forEach(function(it){
+      if(it.place&&!seen[it.place]){seen[it.place]=true;out.push(it.place)}})});
+  return out.sort(function(a,b){return a.localeCompare(b,"pt-BR")})}
+function fsItemLabel(it){
+  return FS_DAYS[it.day||0]+" "+(it.time||"")+" — "
+    +(it.participants||[]).join(" / ")+" ("+(it.place||"")+")"}
+/* Semente: as 41 designações do PDF do Jamenson (extração
+   conferida em 20/12/2026). Brendha/Maria Clara 19:00 fica na
+   lista "Conferir" (dia 0) porque o dia não está no PDF. */
+function fsSeedItems(){
+  var raw=[
+  [1,"07:00","Savengnago","Adalberto / Marcelo","carrinho-display",""],
+  [1,"07:00","Furkin","Catia / Maria José","carrinho-display",""],
+  [1,"07:00","Posto de Saúde","Regilane / Maria Pereira","carrinho-display",""],
+  [1,"08:00","Matteco","Djalma / Deosvaldo","carrinho-display",""],
+  [1,"14:00","Lago Azul","Estela / Elineia","carrinho-display",""],
+  [1,"14:00","Lago Azul","Marcel / Marcela","carrinho-display",""],
+  [2,"07:00","Posto de Saúde","Regilane / Rosangela","carrinho-display",""],
+  [2,"07:00","Princesa Vitória","Josefina / Luzia","carrinho-display",""],
+  [2,"08:30","Salão do Reino","Toda a congregação","saida-campo",""],
+  [2,"14:00","Savengnago (Praça)","Alice / Branca","carrinho-display",""],
+  [2,"14:00","Lago Azul","Rosangela / Vera","carrinho-display",""],
+  [2,"14:00","Lago Azul","René / José Orlando","carrinho-display",""],
+  [2,"19:00","Cartas / Zoom","Toda a congregação","cartas-zoom",""],
+  [3,"07:00","Posto de Saúde","Josefina / Luzia","carrinho-display","Conferir: Josefina/Luzia em vários horários no mesmo dia — parecem turnos seguidos."],
+  [3,"09:00","Princesa Vitória","Josefina / Luzia","carrinho-display","Conferir: Josefina/Luzia em vários horários no mesmo dia — parecem turnos seguidos."],
+  [3,"08:30","Salão do Reino","Toda a congregação","saida-campo",""],
+  [3,"09:00–11:00","Savengnago","Congregação Vila Indústria","vila-industria",""],
+  [3,"15:00","Savengnago","Rosangela / Vera / Maria José","carrinho-display",""],
+  [3,"14:00","Lago Azul","Ana Clara / Lucas","carrinho-display",""],
+  [3,"14:00","Lago Azul","Jorge / Manuela","carrinho-display",""],
+  [3,"17:30","Casa Luzia","Toda a congregação","saida-campo",""],
+  [0,"19:00","Savengnago","Brendha / Maria Clara","carrinho-display","Conferir o dia: no PDF esta designação caiu na 2ª página sem o nome do dia. Toque em Mover para colocar no dia certo."],
+  [4,"07:00","Posto de Saúde","Josefina / Luzia","carrinho-display","Conferir: Josefina/Luzia em vários horários no mesmo dia — parecem turnos seguidos."],
+  [4,"09:00","Princesa Vitória","Josefina / Luzia","carrinho-display","Conferir: Josefina/Luzia em vários horários no mesmo dia — parecem turnos seguidos."],
+  [4,"08:30","Salão do Reino","Toda a congregação","saida-campo",""],
+  [4,"14:00","Savengnago (Praça)","Josefina / Luzia","carrinho-display","Conferir: Josefina/Luzia em vários horários no mesmo dia — parecem turnos seguidos."],
+  [4,"14:00","Furkin","Maria José / Geane","carrinho-display",""],
+  [4,"14:00","Lago Azul","Ana Vaz / Maria Prisco / Aninha","carrinho-display",""],
+  [4,"19:00","Praça Jardim Portugal","Testemunho público","testemunho-publico",""],
+  [5,"17:30","Savengnago","Vanilde","carrinho-display",""],
+  [5,"19:00","Praça da Boa Morte","Testemunho público","testemunho-publico",""],
+  [6,"07:00","Savengnago","Adalberto / Juliana","carrinho-display",""],
+  [6,"07:00","Matteco","Gesaias / Elineia","carrinho-display",""],
+  [6,"07:00","Savengnago","Brendha / Maria Clara","carrinho-display",""],
+  [6,"08:30","Salão do Reino","Toda a congregação","saida-campo",""],
+  [6,"08:30–10:30","Savengnago","Congregação Vila Indústria","vila-industria",""],
+  [6,"conforme designação","Presídio","Masculino / Feminino","presidio",""],
+  [6,"09:00–11:00","Savengnago","Congregação Vila Indústria","vila-industria",""],
+  [6,"14:00","Matteco","Djalma / Maria Pereira","carrinho-display",""],
+  [7,"08:45","conferir","Toda a congregação (grupo)","saida-campo","Conferir: o PDF diz só “GRUPO”, sem local nem qual grupo."],
+  [7,"conforme designação","Presídio","Masculino / Feminino","presidio",""]];
+  return raw.map(function(r,i){
+    return {id:"fs-"+(i+1<10?"0":"")+(i+1),day:r[0],time:r[1],place:r[2],
+      participants:String(r[3]).split(" / "),type:r[4],note:"",
+      checkNote:r[5]||""}})}
+function normalizeFieldSchedule(){
+  var changed=false;
+  if(!state.fieldSchedule||typeof state.fieldSchedule!=="object"){
+    state.fieldSchedule={weeks:{},checkNotes:[]};changed=true}
+  var fs=state.fieldSchedule;
+  if(!fs.weeks||typeof fs.weeks!=="object"||Array.isArray(fs.weeks)){
+    fs.weeks={};changed=true}
+  if(!Array.isArray(fs.checkNotes)){fs.checkNotes=[];changed=true}
+  Object.keys(fs.weeks).forEach(function(w){
+    if(!Array.isArray(fs.weeks[w])){fs.weeks[w]=[];changed=true}
+    fs.weeks[w].forEach(function(it){
+      if(!it)return;
+      if(it.type==="Carrinho"||it.type==="carrinho"){it.type="carrinho-display";changed=true}
+      else if(it.type&&!FS_TYPES.some(function(t){return t.id===it.type})){
+        it.type=fsTypeByLabel(it.type);changed=true}
+      if(!Array.isArray(it.participants)){
+        it.participants=String(it.participants||"").split(" / ").filter(Boolean);
+        changed=true}
+      if(it.day==null){it.day=0;changed=true}
+      if(it.note==null){it.note="";changed=true}
+      if(it.checkNote==null){it.checkNote="";changed=true}})});
+  if(!state.settings.fieldScheduleV1){
+    var week=fsMondayOf(todayStr());
+    if(!fs.weeks[week]||!fs.weeks[week].length)fs.weeks[week]=fsSeedItems();
+    fs.checkNotes=[
+      {id:"fsn-1",text:"Conferir a grafia “Savengnago” (no PDF está assim; pode ser Savegnago)."},
+      {id:"fsn-2",text:"Conferir o dia de Brendha / Maria Clara 19:00 (caiu na 2ª página do PDF sem o dia)."}];
+    state.settings.fieldScheduleV1=true;changed=true}
+  return changed}
+/* ----- tela da Programação ----- */
+var fsWeek=null,fsFilterType="",fsFilterPlace="",fsSearch="";
+function fsCurrentWeek(){
+  if(!fsWeek)fsWeek=fsMondayOf(todayStr());
+  return fsWeek}
+function fsCardHtml(it,week){
+  var t=fsType(it.type);
+  return '<article class="fscard" style="--tc:'+t.cor+';--tbg:'+t.fundo+'" '
+  +'draggable="true" data-fs-drag="'+esc(it.id)+'">'
+  +'<div class="fstop"><span class="fstime">'+esc(it.time||"")+'</span>'
+  +'<span class="fstag">'+esc(t.label)+'</span></div>'
+  +'<div class="fswho">'+esc((it.participants||[]).join(" / "))+'</div>'
+  +'<div class="fswhere">'+esc(it.place||"")+'</div>'
+  +(it.note?'<div class="fsnote">'+esc(it.note)+'</div>':"")
+  +(it.checkNote?'<span class="fscheck">⚠ '+esc(it.checkNote)+'</span>':"")
+  +'<div class="fsops">'
+  +'<button type="button" class="fsop" data-fs-move="'+esc(it.id)+'">Mover</button>'
+  +'<button type="button" class="fsop" data-fs-swap="'+esc(it.id)+'">Trocar participante</button>'
+  +'<button type="button" class="fsop" data-fs-edit="'+esc(it.id)+'">Editar</button>'
+  +'<button type="button" class="fsop" data-fs-dup="'+esc(it.id)+'">Duplicar</button>'
+  +'<button type="button" class="fsop danger" data-fs-del="'+esc(it.id)+'">Excluir</button>'
+  +'</div></article>'}
+function viewProgramacao(v){
+  var week=fsCurrentWeek();
+  var items=fsWeekItems(week);
+  var inDays=items.filter(function(it){return (it.day||0)>=1});
+  var conferir=items.filter(function(it){return (it.day||0)===0});
+  var q=fsSearch.trim().toLowerCase();
+  function visible(it){
+    if(fsFilterType&&it.type!==fsFilterType)return false;
+    if(fsFilterPlace&&it.place!==fsFilterPlace)return false;
+    if(q&&(it.participants||[]).join(" ").toLowerCase().indexOf(q)<0)return false;
+    return true}
+  var places=fsAllPlaces();
+  var checkNotes=((state.fieldSchedule||{}).checkNotes)||[];
+  var html=backMaisBtn()
+  +'<h2 class="tela">Programação de Campo</h2>'
+  +'<p class="subtela">A planilha da semana: cada designação é um cartão que pode mudar de lugar. A folha sai sempre numa folha só.</p>'
+  +'<div class="fsweeknav">'
+  +'<button type="button" class="btn" id="fs-prev">‹ Semana anterior</button>'
+  +'<span class="fsweeklabel">'+esc(fsWeekLabel(week))+'</span>'
+  +'<button type="button" class="btn" id="fs-next">Próxima semana ›</button></div>'
+  +'<div class="fsactions">'
+  +'<button type="button" class="btn primary" id="fs-new">Nova designação</button>'
+  +'<button type="button" class="btn" id="fs-copy">Copiar para a semana que vem</button>'
+  +'<button type="button" class="btn whats" id="fs-print">Gerar folha (PDF)</button></div>'
+  +(inDays.length>FS_MAX_BOM
+    ?'<div class="fswarn">⚠ Esta semana tem '+inDays.length+' designações. Acima de '
+      +FS_MAX_BOM+' a letra da folha começa a apertar — confira se cabe bem antes de imprimir.</div>':"")
+  +(conferir.length||checkNotes.length
+    ?'<section class="fsconferir"><h3>Conferir</h3>'
+      +(checkNotes.length?'<ul>'+checkNotes.map(function(n){
+          return '<li>'+esc(n.text)
+          +'<button type="button" class="btn" data-fs-note-ok="'+esc(n.id)+'">Já conferi</button></li>'}).join("")+'</ul>':"")
+      +(conferir.length?'<p style="font-weight:800;margin:10px 0 0">Designações sem dia certo — toque em Mover para colocar no dia:</p>'
+        +'<div class="fscards">'+conferir.map(function(it){return fsCardHtml(it,week)}).join("")+'</div>':"")
+      +'</section>':"")
+  +'<section class="card"><h2 class="cardtitle" style="font-size:22px;margin:0 0 4px">Procurar e filtrar</h2>'
+  +field("Buscar por participante",txt("fs-search",fsSearch,"Ex.: Marcelo"))
+  +'<div class="chips" id="fs-type-chips">'
+  +'<button type="button" data-fs-type="" class="'+(!fsFilterType?"on":"")+'">Todos os tipos</button>'
+  +FS_TYPES.map(function(t){
+      return '<button type="button" data-fs-type="'+t.id+'" class="'+(fsFilterType===t.id?"on":"")+'">'+esc(t.label)+'</button>'}).join("")
+  +'</div>'
+  +field("Local",'<select id="fs-place"><option value="">Todos os locais</option>'
+    +places.map(function(p){
+      return '<option value="'+esc(p)+'"'+(fsFilterPlace===p?" selected":"")+'>'+esc(p)+'</option>'}).join("")
+    +'</select>')
+  +'</section>';
+  for(var d=1;d<=7;d++){
+    var dayItems=items.filter(function(it){return it.day===d&&visible(it)});
+    var totalDia=items.filter(function(it){return it.day===d}).length;
+    html+='<section class="fsday" data-fs-day="'+d+'">'
+    +'<div class="fsdayhead"><h3>'+FS_DAYS[d]+'</h3>'
+    +'<span class="cnt">'+totalDia+' designação(ões) · '+fmt(fsAddDays(week,d-1))+'</span></div>'
+    +(dayItems.length
+      ?'<div class="fscards">'+dayItems.map(function(it){return fsCardHtml(it,week)}).join("")+'</div>'
+      :'<div class="fsempty">Nenhuma designação neste dia'+((fsFilterType||fsFilterPlace||q)?" com este filtro":"")+'.</div>')
+    +'</section>'}
+  v.innerHTML=html;
+  wireBackMais();
+  $("#fs-prev").onclick=function(){fsWeek=fsAddDays(week,-7);render();window.scrollTo(0,0)};
+  $("#fs-next").onclick=function(){fsWeek=fsAddDays(week,7);render();window.scrollTo(0,0)};
+  $("#fs-new").onclick=function(){fsEditModal(null,1)};
+  $("#fs-copy").onclick=function(){fsCopyWeekModal(week)};
+  $("#fs-print").onclick=function(){printProgramacao(week)};
+  var si=$("#fs-search");
+  si.oninput=function(){fsSearch=si.value;var pos=si.selectionStart;render();
+    var n=$("#fs-search");if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(e){}}};
+  Array.prototype.forEach.call(v.querySelectorAll("[data-fs-type]"),function(b){
+    b.onclick=function(){fsFilterType=b.getAttribute("data-fs-type");render()}});
+  $("#fs-place").onchange=function(){fsFilterPlace=this.value;render()};
+  Array.prototype.forEach.call(v.querySelectorAll("[data-fs-note-ok]"),function(b){
+    b.onclick=function(){
+      if(!requireAdmin())return;
+      var id=b.getAttribute("data-fs-note-ok");
+      state.fieldSchedule.checkNotes=(state.fieldSchedule.checkNotes||[])
+        .filter(function(n){return n.id!==id});
+      logHistory("programacao","Item de conferência da programação marcado como conferido");
+      save();render();showNotice("Marcado como conferido.")}});
+  Array.prototype.forEach.call(v.querySelectorAll("[data-fs-move]"),function(b){
+    b.onclick=function(){fsMoveModal(week,b.getAttribute("data-fs-move"))}});
+  Array.prototype.forEach.call(v.querySelectorAll("[data-fs-swap]"),function(b){
+    b.onclick=function(){fsSwapModal(week,b.getAttribute("data-fs-swap"))}});
+  Array.prototype.forEach.call(v.querySelectorAll("[data-fs-edit]"),function(b){
+    b.onclick=function(){fsEditModal(fsItemById(week,b.getAttribute("data-fs-edit")),null)}});
+  Array.prototype.forEach.call(v.querySelectorAll("[data-fs-dup]"),function(b){
+    b.onclick=function(){fsDupModal(week,b.getAttribute("data-fs-dup"))}});
+  Array.prototype.forEach.call(v.querySelectorAll("[data-fs-del]"),function(b){
+    b.onclick=function(){
+      var it=fsItemById(week,b.getAttribute("data-fs-del"));if(!it)return;
+      confirmModal("Excluir designação",
+        "Excluir a designação “"+fsItemLabel(it)+"” desta semana? Ela sai da folha. As outras semanas não mudam.",
+        "Excluir",function(){
+          if(!requireAdmin())return;
+          state.fieldSchedule.weeks[week]=state.fieldSchedule.weeks[week]
+            .filter(function(x){return x.id!==it.id});
+          logHistory("programacao","Designação excluída: "+fsItemLabel(it)+" ("+fsWeekLabel(week)+")");
+          save();render();showNotice("Designação excluída.")})}});
+  /* arrastar no computador (no celular, o botão Mover faz o mesmo) */
+  Array.prototype.forEach.call(v.querySelectorAll("[data-fs-drag]"),function(card){
+    card.addEventListener("dragstart",function(e){
+      try{e.dataTransfer.setData("text/plain",card.getAttribute("data-fs-drag"));
+        e.dataTransfer.effectAllowed="move"}catch(err){}})});
+  Array.prototype.forEach.call(v.querySelectorAll("[data-fs-day]"),function(sec){
+    sec.addEventListener("dragover",function(e){e.preventDefault();sec.classList.add("drop-ok")});
+    sec.addEventListener("dragleave",function(){sec.classList.remove("drop-ok")});
+    sec.addEventListener("drop",function(e){
+      e.preventDefault();sec.classList.remove("drop-ok");
+      var id="";try{id=e.dataTransfer.getData("text/plain")}catch(err){}
+      var it=fsItemById(week,id);if(!it)return;
+      var nd=parseInt(sec.getAttribute("data-fs-day"),10);
+      if(it.day===nd)return;
+      if(!requireAdmin())return;
+      var old=fsItemLabel(it);it.day=nd;
+      logHistory("programacao","Designação movida: "+old+" → "+fsItemLabel(it)+" ("+fsWeekLabel(week)+")");
+      save();render();showNotice("Designação movida para "+FS_DAYS[nd]+".")})});
+}
+/* ----- janelas do gerador ----- */
+function fsDayOptions(sel,includeConferir){
+  var out="";
+  if(includeConferir)out+='<option value="0"'+(sel===0?" selected":"")+'>Conferir (sem dia certo)</option>';
+  for(var d=1;d<=7;d++)out+='<option value="'+d+'"'+(sel===d?" selected":"")+'>'+FS_DAYS[d]+'</option>';
+  return out}
+function fsTypeOptions(sel){
+  return FS_TYPES.map(function(t){
+    return '<option value="'+t.id+'"'+(sel===t.id?" selected":"")+'>'+esc(t.label)+'</option>'}).join("")}
+function fsNamesDatalist(id){
+  return '<datalist id="'+id+'">'+fsAllNames().map(function(n){
+    return '<option value="'+esc(n)+'">'}).join("")+'</datalist>'}
+function fsPlacesDatalist(id){
+  return '<datalist id="'+id+'">'+fsAllPlaces().map(function(p){
+    return '<option value="'+esc(p)+'">'}).join("")+'</datalist>'}
+function fsEditModal(it,presetDay){
+  if(!requireAdmin())return;
+  var week=fsCurrentWeek();
+  var isNew=!it;
+  it=it||{id:uid(),day:presetDay||1,time:"07:00",place:"",
+    participants:["",""],type:"carrinho-display",note:"",checkNote:""};
+  var parts=(it.participants||[]).slice();
+  if(!parts.length)parts=[""];
+  function partRows(){
+    return parts.map(function(n,i){
+      return '<div class="fspartrow"><input type="text" data-fs-part="'+i+'" value="'+esc(n)
+      +'" list="fs-names" placeholder="Nome do participante" aria-label="Participante '+(i+1)+'">'
+      +'<button type="button" class="btn" data-fs-part-del="'+i+'" aria-label="Tirar este participante">Tirar</button></div>'}).join("")}
+  openModal(isNew?"Nova designação":"Editar designação",
+    field("Dia",'<select id="fs-f-day">'+fsDayOptions(it.day,true)+'</select>')
+    +field("Horário",txt("fs-f-time",it.time,"Ex.: 07:00 ou 09:00–11:00"),"Pode ser um horário ou um intervalo.")
+    +field("Local",txt("fs-f-place",it.place,"Ex.: Savengnago")+'<span id="fs-places-wrap">'+fsPlacesDatalist("fs-places")+'</span>')
+    +field("Tipo (modalidade)",'<select id="fs-f-type">'+fsTypeOptions(it.type)+'</select>')
+    +'<label class="f">Participantes<small>Um nome em cada linha. Comece a digitar para ver os nomes já usados.</small></label>'
+    +'<div id="fs-parts">'+partRows()+'</div>'
+    +fsNamesDatalist("fs-names")
+    +'<button type="button" class="btn block" id="fs-part-add">Adicionar participante</button>'
+    +field("Observação (se houver)",txt("fs-f-note",it.note,"Ex.: levar o display grande"))
+    +field("Marcar para conferir (se houver dúvida)",txt("fs-f-check",it.checkNote,"Ex.: confirmar o horário com o irmão"))
+    +'<button type="button" class="btn primary block" id="fs-f-save">Salvar designação</button>');
+  var placeInput=$("#fs-f-place");if(placeInput)placeInput.setAttribute("list","fs-places");
+  function wireParts(){
+    Array.prototype.forEach.call(document.querySelectorAll("[data-fs-part-del]"),function(b){
+      b.onclick=function(){
+        readParts();parts.splice(parseInt(b.getAttribute("data-fs-part-del"),10),1);
+        if(!parts.length)parts=[""];
+        $("#fs-parts").innerHTML=partRows();wireParts()}})}
+  function readParts(){
+    parts=Array.prototype.map.call(document.querySelectorAll("[data-fs-part]"),function(inp){
+      return inp.value.trim()})}
+  wireParts();
+  $("#fs-part-add").onclick=function(){readParts();parts.push("");
+    $("#fs-parts").innerHTML=partRows();wireParts();
+    var all=document.querySelectorAll("[data-fs-part]");
+    if(all.length)all[all.length-1].focus()};
+  $("#fs-f-save").onclick=function(){
+    readParts();
+    var names=parts.filter(Boolean);
+    if(!names.length){showError("Escreva pelo menos um participante.");return}
+    var day=parseInt($("#fs-f-day").value,10)||0;
+    var data={id:it.id,day:day,time:val("fs-f-time")||"conforme designação",
+      place:val("fs-f-place"),participants:names,
+      type:$("#fs-f-type").value,note:val("fs-f-note"),checkNote:val("fs-f-check")};
+    if(!state.fieldSchedule.weeks[week])state.fieldSchedule.weeks[week]=[];
+    var list=state.fieldSchedule.weeks[week];
+    var idx=-1;for(var i=0;i<list.length;i++)if(list[i].id===data.id)idx=i;
+    if(idx>=0)list[idx]=data;else list.push(data);
+    logHistory("programacao",(isNew?"Nova designação: ":"Designação editada: ")
+      +fsItemLabel(data)+" ("+fsWeekLabel(week)+")");
+    save();closeModal();render();
+    showNotice(isNew?"Designação criada.":"Designação salva.")};
+}
+function fsMoveModal(week,id){
+  if(!requireAdmin())return;
+  var it=fsItemById(week,id);if(!it)return;
+  openModal("Mover designação",
+    '<p style="font-size:19px">Mover <b>'+esc(fsItemLabel(it))+'</b> para:</p>'
+    +field("Novo dia",'<select id="fs-m-day">'+fsDayOptions(it.day,true)+'</select>')
+    +field("Horário",txt("fs-m-time",it.time,"Ex.: 14:00"))
+    +'<button type="button" class="btn primary block" id="fs-m-save">Mover para este dia</button>');
+  $("#fs-m-save").onclick=function(){
+    var old=fsItemLabel(it);
+    it.day=parseInt($("#fs-m-day").value,10)||0;
+    it.time=val("fs-m-time")||it.time;
+    logHistory("programacao","Designação movida: "+old+" → "+fsItemLabel(it)+" ("+fsWeekLabel(week)+")");
+    save();closeModal();render();
+    showNotice(it.day===0?"Designação colocada em Conferir.":"Designação movida para "+FS_DAYS[it.day]+".")};
+}
+function fsSwapModal(week,id){
+  if(!requireAdmin())return;
+  var it=fsItemById(week,id);if(!it)return;
+  var parts=(it.participants||[]).slice();
+  openModal("Trocar participante",
+    '<p style="font-size:19px">Designação: <b>'+esc(fsItemLabel(it))+'</b>.<br>'
+    +'Troque só quem não puder ir — o resto da semana não muda.</p>'
+    +parts.map(function(n,i){
+      return field("Participante "+(i+1)+" (hoje: "+n+")",
+        '<input type="text" data-fs-swap="'+i+'" value="'+esc(n)+'" list="fs-names" aria-label="Novo participante '+(i+1)+'">')}).join("")
+    +fsNamesDatalist("fs-names")
+    +'<button type="button" class="btn primary block" id="fs-s-save">Salvar a troca</button>');
+  $("#fs-s-save").onclick=function(){
+    var news=Array.prototype.map.call(document.querySelectorAll("[data-fs-swap]"),function(inp){
+      return inp.value.trim()}).filter(Boolean);
+    if(!news.length){showError("Escreva pelo menos um participante.");return}
+    var old=fsItemLabel(it);it.participants=news;
+    logHistory("programacao","Participante trocado: "+old+" → "+fsItemLabel(it)+" ("+fsWeekLabel(week)+")");
+    save();closeModal();render();showNotice("Participante trocado. A folha já está atualizada.")};
+}
+function fsDupModal(week,id){
+  if(!requireAdmin())return;
+  var it=fsItemById(week,id);if(!it)return;
+  openModal("Duplicar designação",
+    '<p style="font-size:19px">Duplicar <b>'+esc(fsItemLabel(it))+'</b> para:</p>'
+    +field("Dia da cópia",'<select id="fs-d-day">'+fsDayOptions(it.day||1,true)+'</select>')
+    +field("Horário da cópia",txt("fs-d-time",it.time,"Ex.: 14:00"))
+    +'<button type="button" class="btn primary block" id="fs-d-save">Criar a cópia</button>');
+  $("#fs-d-save").onclick=function(){
+    var copy=JSON.parse(JSON.stringify(it));
+    copy.id=uid();
+    copy.day=parseInt($("#fs-d-day").value,10)||0;
+    copy.time=val("fs-d-time")||copy.time;
+    state.fieldSchedule.weeks[week].push(copy);
+    logHistory("programacao","Designação duplicada: "+fsItemLabel(it)+" → "+fsItemLabel(copy)+" ("+fsWeekLabel(week)+")");
+    save();closeModal();render();showNotice("Cópia criada.")};
+}
+function fsCopyWeekModal(week){
+  if(!requireAdmin())return;
+  var target=fsAddDays(week,7);
+  var items=fsWeekItems(week);
+  var targetItems=fsWeekItems(target);
+  openModal("Copiar para a semana que vem",
+    '<p style="font-size:19px">Copiar as <b>'+items.length+' designações</b> de '
+    +esc(fsWeekLabel(week))+' para <b>'+esc(fsWeekLabel(target))+'</b>?<br>'
+    +'A semana nova nasce igual a esta — depois é só trocar quem mudou.</p>'
+    +(targetItems.length
+      ?'<p style="font-size:19px"><b>Atenção:</b> a semana que vem já tem '
+        +targetItems.length+' designação(ões). Copiar substitui as dela pelas desta semana.</p>':"")
+    +'<button type="button" class="btn primary block" id="fs-c-save">Copiar a semana</button>');
+  $("#fs-c-save").onclick=function(){
+    state.fieldSchedule.weeks[target]=items.map(function(it){
+      var c=JSON.parse(JSON.stringify(it));c.id=uid();return c});
+    logHistory("programacao","Semana copiada: "+fsWeekLabel(week)+" → "+fsWeekLabel(target)
+      +" ("+items.length+" designações)");
+    fsWeek=target;save();closeModal();render();window.scrollTo(0,0);
+    showNotice("Semana copiada. Agora é só trocar quem mudou.")};
+}
+/* ----- folha única A4 paisagem ----- */
+function fsSheetHtml(week){
+  var items=fsWeekItems(week).filter(function(it){return (it.day||0)>=1});
+  var conferir=fsWeekItems(week).filter(function(it){return (it.day||0)===0});
+  var maxDay=0;
+  for(var d=1;d<=7;d++){
+    var c=items.filter(function(it){return it.day===d}).length;
+    if(c>maxDay)maxDay=c}
+  var fs=maxDay<=7?9.6:(maxDay<=9?9.1:(maxDay<=11?8.4:7.8));
+  var legend=FS_TYPES.map(function(t){
+    return '<span><i style="background:'+t.cor+'"></i>'+esc(t.label)+'</span>'}).join("");
+  var cols="";
+  for(var dd=1;dd<=7;dd++){
+    var dayItems=items.filter(function(it){return it.day===dd});
+    cols+='<div class="fscol"><h3>'+FS_DAYS[dd]
+    +'<span class="cnt">'+fmt(fsAddDays(week,dd-1))+' · '+dayItems.length+'</span></h3>'
+    +dayItems.map(function(it){
+      var t=fsType(it.type);
+      return '<div class="fsentry" style="--tc:'+t.cor+';--tbg:'+t.fundo+'">'
+      +'<div class="h">'+esc(it.time||"")+' <span class="l">'+esc(it.place||"")+'</span></div>'
+      +'<div class="w">'+esc((it.participants||[]).join(" / "))+'</div>'
+      +(it.note?'<div>'+esc(it.note)+'</div>':"")
+      +(it.checkNote?'<div class="conf">⚠ conferir</div>':"")
+      +'</div>'}).join("")
+    +'</div>'}
+  return '<div class="fssheet" style="font-size:'+fs+'pt">'
+  +'<div class="fshead"><span class="fst">Programação de Campo</span>'
+  +'<span class="fss">Congregação '+(state.settings.congregation||"Jardim América")
+  +' — '+esc(fsWeekLabel(week))+'</span>'
+  +'<span class="fsone">1 folha</span></div>'
+  +'<div class="fslegend">'+legend+'</div>'
+  +'<div class="fsgrid">'+cols+'</div>'
+  +'<div class="fsfoot"><span>'+items.length+' designações na semana</span>'
+  +(conferir.length?'<span><b>⚠ '+conferir.length+' designação(ões) em Conferir</b> (fora da folha até ter dia certo)</span>':"")
+  +'<span>Gerada pelo aplicativo de territórios em '+fmt(todayStr())+'</span></div>'
+  +'</div>'}
+function printProgramacao(week){
+  var pa=$("#printarea");
+  pa.innerHTML='<div class="printbar">'
+  +'<p><b>Folha da programação pronta — uma folha só (A4 deitada).</b> Para imprimir ou salvar em PDF, use o menu do seu celular ou navegador e toque em <b>Imprimir</b> (ou <b>Salvar como PDF</b>) — sai só esta folha, sem os botões do aplicativo.</p>'
+  +'<button type="button" class="btn primary block copylink" id="printback">← Voltar ao aplicativo</button></div>'
+  +fsSheetHtml(week);
+  pa.classList.add("show");pa.scrollTop=0;
+  document.body.classList.add("fsprint");
+  $("#printback").onclick=function(){pa.classList.remove("show");pa.innerHTML="";document.body.classList.remove("fsprint");maybeApplyQueuedRemote()};
+}
+
 /* ===== janelas (modal) ===== */
 function openModal(title,bodyHtml){
   $("#modalroot").innerHTML='<div class="modalback"><div class="modal" role="dialog" aria-modal="true" aria-label="'+esc(title)+'">'
@@ -4039,6 +4616,7 @@ function viewMais(v){
     ["publicadores","Publicadores","Irmãos que podem receber território"],
     ["grupos","Grupos","Os 5 grupos e seus superintendentes"],
     ["campanhas","Campanhas","Designações de campanha"],
+    ["programacao","Programação","Programação de campo da semana (gerador da folha)"],
     ["relatorios","Relatórios","S-13, S-12, Excel e backup"],
     ["ajustes","Ajustes","Congregação, prazos e sincronização"],
     ["aparencia","Aparência","Cor do aplicativo e modo claro ou escuro"]];
@@ -5625,7 +6203,8 @@ function onImportFile(file){
         +'<li><b>'+s.territories.length+'</b> territórios</li>'
         +'<li><b>'+s.publishers.length+'</b> publicadores</li>'
         +'<li><b>'+s.assignments.length+'</b> designações/devoluções (S-13)</li>'
-        +'<li><b>'+(s.campaigns?s.campaigns.length:0)+'</b> campanhas</li></ul>'
+        +'<li><b>'+(s.campaigns?s.campaigns.length:0)+'</b> campanhas</li>'
+        +'<li><b>'+(valB.counts?valB.counts.programacao:0)+'</b> designações da programação de campo</li></ul>'
         +(data.exportedAt?'<p class="dim">Backup gerado em '+fmt(String(data.exportedAt).slice(0,10))+'.</p>':"")
         +'<p><b>Atenção:</b> importar substitui todos os dados pelos do arquivo — e o resultado sincroniza para o outro aparelho também.</p>'
         +'<button type="button" class="btn primary block" id="imp-ok">Substituir pelos dados do backup</button>');
@@ -5701,6 +6280,19 @@ function validateBackupData(data){
     problems.push("O histórico de alterações do arquivo está danificado.");
   else if(Array.isArray(s.history))
     checks.push("Histórico de alterações: "+s.history.length+" registro(s)");
+  if(s.fieldSchedule!=null&&typeof s.fieldSchedule!=="object")
+    problems.push("A programação de campo do arquivo está danificada.");
+  else if(s.fieldSchedule){
+    var fsTotal=0,fsOk=true;
+    var fsWeeks=s.fieldSchedule.weeks||{};
+    Object.keys(fsWeeks).forEach(function(w){
+      if(!Array.isArray(fsWeeks[w]))fsOk=false;
+      else fsWeeks[w].forEach(function(it){
+        fsTotal++;
+        if(!it||!it.id||!Array.isArray(it.participants))fsOk=false})});
+    if(!fsOk)problems.push("Há designações da programação danificadas no arquivo.");
+    else checks.push("Programação de campo: "+fsTotal+" designação(ões) em "
+      +Object.keys(fsWeeks).length+" semana(s)")}
   if(s.requests!=null&&!Array.isArray(s.requests))
     problems.push("A lista de pedidos do arquivo está danificada.");
   else if(Array.isArray(s.requests))
@@ -5709,9 +6301,14 @@ function validateBackupData(data){
     problems.push("A lista de devoluções solicitadas do arquivo está danificada.");
   else if(Array.isArray(s.returnRequests))
     checks.push("Devoluções solicitadas: "+s.returnRequests.length+" registro(s)");
+  var fsCount=0;
+  if(s.fieldSchedule&&s.fieldSchedule.weeks)
+    Object.keys(s.fieldSchedule.weeks).forEach(function(w){
+      if(Array.isArray(s.fieldSchedule.weeks[w]))fsCount+=s.fieldSchedule.weeks[w].length});
   var counts={territories:s.territories.length,publishers:s.publishers.length,
     assignments:s.assignments.length,abertas:abertas,
-    campaigns:Array.isArray(s.campaigns)?s.campaigns.length:0};
+    campaigns:Array.isArray(s.campaigns)?s.campaigns.length:0,
+    programacao:fsCount};
   return {ok:!problems.length,problems:problems,checks:checks,counts:counts}}
 /* Simula a restauração numa cópia: monta o estado restaurado do
    mesmo jeito que a importação faria (sem tocar nos dados atuais)
@@ -5727,6 +6324,8 @@ function simulateRestore(data){
   if(!Array.isArray(restored.campaigns))restored.campaigns=[];
   if(!Array.isArray(restored.history))restored.history=[];
   if(!Array.isArray(restored.templates))restored.templates=[];
+  if(!restored.fieldSchedule||typeof restored.fieldSchedule!=="object")
+    restored.fieldSchedule={weeks:{},checkNotes:[]};
   (restored.territories||[]).forEach(function(t){delete t.mapData});
   var v2=validateBackupData({state:restored});
   if(!v2.ok){v.ok=false;
@@ -6189,6 +6788,15 @@ function mergeStates(base,local,remote){
     if(openByTerr[tid]>1)conflicts.push("designações abertas do mesmo território")});
   /* pedidos e devoluções solicitadas: id próprio, junção sem
      duplicar — aqui só garante a unicidade por id */
+  if(merged.fieldSchedule&&merged.fieldSchedule.weeks){
+    Object.keys(merged.fieldSchedule.weeks).forEach(function(w){
+      var list=merged.fieldSchedule.weeks[w];
+      if(Array.isArray(list)){
+        var seenF={},dedupF=[];
+        list.forEach(function(r){
+          if(r&&r.id&&!seenF[r.id]){seenF[r.id]=true;dedupF.push(r)}
+          else if(r&&!r.id)dedupF.push(r)});
+        merged.fieldSchedule.weeks[w]=dedupF}})}
   ["requests","returnRequests"].forEach(function(k){
     if(Array.isArray(merged[k])){
       var seen={},dedup=[];
