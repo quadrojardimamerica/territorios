@@ -827,8 +827,7 @@ function seedState(){
   var terr = SEED_TERRITORIES.map(function(t,i){return {
     id:"t"+t.number, number:t.number, name:t.name, locality:t.locality, type:"residencial",
     notes:t.notes,
-    doNotVisit:(t.number==="01"?"Quadra 11 — não bater"
-      :t.number==="13"?"Não bater na casa nº 800":""),
+    doNotVisit:(t.number==="13"?"Não bater na casa nº 800":""),
     fixedObservations:"",savedMessage:"",savedMessageMeta:null,doVisit:"",
     mapAsset:"assets/cartao-"+t.number+".jpg"};});
   var pubs = SEED_PUBLISHERS.map(function(n,i){return {id:"p"+(i+1),name:n,phone:"",privilege:"",privileges:[],
@@ -841,9 +840,7 @@ function seedState(){
       groupSuperintendentsV1:true,ultimaObsTemplateV1:true,carinhosaFotoV1:true,
       territorio13NaoVisitarV1:true},
     territories:terr, publishers:pubs,
-    assignments:[{id:"a1",territoryId:"t01",publisherId:"p1",publisherName:"Adalberto Camargo",kind:"pessoal",
-      assignedDate:"2026-12-19",dueDate:"2027-04-19",returnedDate:null,returnKind:null,
-      campaignId:null,notes:"",sendObservation:""}],
+    assignments:[],
     campaigns:[],
     templates:defaultTemplates(),
     ideas:[]};
@@ -890,11 +887,20 @@ function normalizeTerritoryData(){
       var img="assets/quadras/territorio-01/quadra-"+(qd.numero<10?"0":"")+qd.numero+".jpg";
       var ex=state.quadras.find(function(q){return q.id===id||(q.territoryNumber==="01"&&q.numero===qd.numero)});
       if(ex){ex.id=id;ex.cor="#16a34a";ex.ruas=qd.ruas;ex.imagem=img;
-        ex.mapaTotal="assets/quadras/territorio-01/mapa-total.jpg"}
+        ex.mapaTotal="assets/cartao-01.jpg"}
       else state.quadras.push({id:id,territoryNumber:"01",numero:qd.numero,cor:"#16a34a",
           ruas:qd.ruas,imagem:img,
-          mapaTotal:"assets/quadras/territorio-01/mapa-total.jpg"})});
+          mapaTotal:"assets/cartao-01.jpg"})});
     state.settings.quadrasV3=true;changed=true}
+  /* Limpeza fina (19/12/2026): o mapa total do território 01 era
+     uma cópia do cartão 01 guardada em outro arquivo. Agora o
+     mapa total aponta para o próprio cartão — aparelhos que já
+     têm dados só trocam esse caminho, nada mais muda. */
+  (state.quadras||[]).forEach(function(q){
+    if(q&&typeof q.mapaTotal==="string"&&/mapa-total\.jpg(\?.*)?$/i.test(q.mapaTotal)){
+      var tn=String(q.territoryNumber||"01").replace(/\D/g,"")||"1";
+      if(tn.length<2)tn="0"+tn;
+      q.mapaTotal="assets/cartao-"+tn+".jpg";changed=true}});
   if(!state.settings.territorio13NaoVisitarV1){
     var t13=(state.territories||[]).find(function(t){return t.number==="13"});
     if(t13&&!String(t13.doNotVisit||"").trim()){
@@ -1472,10 +1478,45 @@ function quadraProgress(t){
   var faltam=qs.map(function(q){return q.numero})
     .filter(function(n){return feitas.indexOf(n)<0});
   return {feitas:feitas,faltam:faltam,total:qs.length}}
+/* Cartão do território (assets/cartao-NN.jpg, sempre dois dígitos). */
+function cartaoUrlFor(t){
+  var n=String((t&&t.number)||"01").replace(/\D/g,"")||"1";
+  if(n.length<2)n="0"+n;
+  return "assets/cartao-"+n+".jpg"}
+/* Mapa total das quadras: aparelhos antigos ainda guardam o
+   caminho da cópia apagada na limpeza fina (mapa-total.jpg).
+   Nesse caso — ou com o campo vazio — o mapa total é o próprio
+   cartão do território, que é a mesma imagem. */
+function mapaTotalUrl(t,qs){
+  var m=qs&&qs[0]&&qs[0].mapaTotal;
+  if(typeof m==="string"&&m&&!/mapa-total\.jpg(\?.*)?$/i.test(m))return m;
+  return cartaoUrlFor(t)}
+/* Busca uma imagem e devolve o arquivo pronto para compartilhar.
+   Confere se a resposta veio de verdade (um 404 devolve uma
+   página de erro, não uma imagem). Se o caminho principal
+   falhar, tenta o caminho reserva antes de desistir. */
+function fetchImageFile(url,name,fallbackUrl){
+  function tenta(u){
+    return fetch(u).then(function(r){
+      if(!r.ok)throw new Error("imagem");
+      return r.blob()}).then(function(b){
+      if(b.type&&b.type.indexOf("image")!==0)throw new Error("imagem");
+      return new File([b],name,{type:b.type||"image/jpeg"})})}
+  return tenta(url).catch(function(err){
+    if(fallbackUrl&&fallbackUrl!==url)return tenta(fallbackUrl);
+    throw err})}
+/* Baixa vários arquivos um a um, com uma pausinha entre eles —
+   baixar tudo de uma vez pode ser bloqueado pelo aparelho. */
+function downloadFilesSequential(files,done){
+  var i=0;
+  function next(){
+    if(i>=files.length){if(done)done();return}
+    download(files[i].name,files[i]);i++;setTimeout(next,350)}
+  next()}
 function quadrasSectionHtml(t){
   var qs=quadrasOf(t);if(!qs.length)return "";
   var pr=quadraProgress(t);
-  var total=qs[0].mapaTotal||"";
+  var total=mapaTotalUrl(t,qs);
   return '<h3 class="sec">Quadras</h3><section class="card">'
   +'<p style="margin:4px 0">Progresso das quadras: <b>'+pr.feitas.length+' de '
   +pr.total+'</b> quadra'+(pr.total===1?"":"s")+' trabalhada'+(pr.total===1?"":"s")
@@ -1485,7 +1526,8 @@ function quadrasSectionHtml(t){
   +(total?'<button type="button" class="mapatotalbtn" data-zoom-src="'+esc(total)
     +'" data-zoom-title="Mapa total do território '+esc(t.number)
     +'" aria-label="Ampliar o mapa total do território '
-    +esc(t.number)+'"><img src="'+esc(total)+'" alt="Mapa total do território '
+    +esc(t.number)+'"><img src="'+esc(total)+'" onerror="this.onerror=null;this.src=\''
+    +esc(cartaoUrlFor(t))+'\'" alt="Mapa total do território '
     +esc(t.number)+' (mapa original, sem marcações)"></button>'
     +'<p class="mapzoomhint">Mapa total (original, sem marcações) — toque para ampliar</p>':"")
   +'<div class="quadragrid">'+qs.map(function(q){
@@ -1516,27 +1558,33 @@ function wireQuadras(t){
 function sendQuadras(t,btn){
   var qs=quadrasOf(t);if(!qs.length)return;
   var label=btn.textContent;btn.disabled=true;btn.textContent="Preparando as imagens…";
-  var urls=[];
-  if(qs[0].mapaTotal)urls.push({url:qs[0].mapaTotal,
-    name:"territorio-"+t.number+"-mapa-total.jpg"});
-  qs.forEach(function(q){urls.push({url:q.imagem,
-    name:"territorio-"+t.number+"-quadra-"+q.numero+".jpg"})});
-  Promise.all(urls.map(function(u){
-    return fetch(u.url).then(function(r){return r.blob()})
-      .then(function(b){return new File([b],u.name,{type:b.type||"image/jpeg"})})}))
-  .then(function(files){
+  var cartao=cartaoUrlFor(t);
+  /* o mapa total tenta o caminho guardado e, se falhar, o cartão
+     do território (a mesma imagem) antes de desistir */
+  var jobs=[fetchImageFile(mapaTotalUrl(t,qs),
+    "territorio-"+t.number+"-mapa-total.jpg",cartao)];
+  qs.forEach(function(q){jobs.push(fetchImageFile(q.imagem,
+    "territorio-"+t.number+"-quadra-"+q.numero+".jpg"))});
+  Promise.all(jobs).then(function(files){
     btn.disabled=false;btn.textContent=label;
-    if(navigator.canShare&&navigator.canShare({files:files})&&navigator.share){
-      navigator.share({files:files}).then(function(){
+    function baixar(){
+      downloadFilesSequential(files,function(){
+        showNotice("Imagens baixadas. Abra o WhatsApp, na conversa do dirigente "
+          +"toque no clipe de anexar e escolha as imagens do território "+t.number+".")})}
+    var shareData={files:files},podeCompartilhar=false;
+    try{podeCompartilhar=!!(navigator.share&&navigator.canShare
+      &&navigator.canShare(shareData))}catch(e){podeCompartilhar=false}
+    if(podeCompartilhar){
+      navigator.share(shareData).then(function(){
         showNotice("Mapa total e quadras do território "+t.number
           +" enviados ✓ Escolha o WhatsApp e o dirigente.")})
       .catch(function(err){
-        if(!err||err.name!=="AbortError")
-          showError("Não consegui compartilhar as quadras agora. Tente de novo.")});
-    }else{
-      files.forEach(function(f){download(f.name,f)});
-      showNotice("Imagens baixadas. Abra o WhatsApp, na conversa do dirigente "
-        +"toque no clipe de anexar e escolha as imagens do território "+t.number+".")}})
+        /* a pessoa cancelou: não faz nada. Qualquer outra falha
+           (limite de arquivos do aparelho, por exemplo) cai no
+           plano B: baixar as imagens uma a uma. */
+        if(err&&err.name==="AbortError")return;
+        baixar()});
+    }else baixar()})
   .catch(function(){btn.disabled=false;btn.textContent=label;
     showError("Não consegui preparar as imagens das quadras. Tente de novo.")})}
 /* Envio das quadras UMA A UMA (pedido de Camargo, 19/12/2026):
@@ -1569,12 +1617,8 @@ function wireQuadrasSend(t){
   var dl=$("#w-dl-quadras");
   if(dl)dl.onclick=function(){downloadAllQuadras(t,dl,setQStatus)}}
 function fetchQuadraFile(t,q){
-  return fetch(q.imagem).then(function(r){
-    if(!r.ok)throw new Error("imagem");
-    return r.blob()})
-  .then(function(b){return new File([b],
-    "territorio-"+t.number+"-quadra-"+q.numero+".jpg",
-    {type:b.type||"image/jpeg"})})}
+  return fetchImageFile(q.imagem,
+    "territorio-"+t.number+"-quadra-"+q.numero+".jpg")}
 function sendOneQuadra(t,numero,btn,setQStatus){
   var q=quadrasOf(t).filter(function(x){return x.numero===numero})[0];
   if(!q)return;
@@ -1586,8 +1630,12 @@ function sendOneQuadra(t,numero,btn,setQStatus){
         setQStatus("Quadra "+numero+" enviada ✓ Escolha o WhatsApp e o irmão. "
           +"Se quiser, envie outra quadra aqui embaixo.","ok")})
       .catch(function(err){
-        if(!err||err.name!=="AbortError")
-          setQStatus("Não consegui compartilhar a Quadra "+numero+" agora. Tente de novo.","err")});
+        /* cancelou: não faz nada. Outra falha: plano B, baixa a imagem */
+        if(err&&err.name==="AbortError")return;
+        download(f.name,f);
+        setQStatus("Não consegui compartilhar direto, então baixei a imagem da Quadra "
+          +numero+" ✓ Abra o WhatsApp, na conversa do irmão toque no clipe de "
+          +"anexar e escolha a imagem da Quadra "+numero+".","ok")});
     }else{
       download(f.name,f);
       setQStatus("Imagem da Quadra "+numero+" baixada ✓ Abra o WhatsApp, na conversa "
@@ -2814,7 +2862,7 @@ function finalMessageFromEdited(text,effT,p,effA){
 /* Exemplo real para a prévia em Ajustes: território 01 e quem está com
    ele (ou o responsável pelo backup, se estiver livre). */
 function previewContext(){
-  var t=sortedTerr()[0]||{number:"01",locality:"Jardim América",doNotVisit:"Quadra 11 — não bater"};
+  var t=sortedTerr()[0]||{number:"01",locality:"Jardim América",doNotVisit:""};
   var a=t.id?openAssign(t.id):null;
   var p=a?pubById(a.publisherId):null;
   if(!p)p={name:state.settings.backupName||"Jamenson Lisboa",phone:""};
