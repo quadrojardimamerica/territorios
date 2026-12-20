@@ -1552,13 +1552,13 @@ function quadrasSectionHtml(t){
       +(ruas?'<span class="qruas">'+esc(ruas)+'</span>':"")
       +'</span></button>'}).join("")+'</div>'
   +'<p class="dim">Neste envio vão <b>só as quadras</b> — o mapa '
-  +'completo já vai na imagem única. O envio vai em <b>duas partes</b>: '
-  +'toque no botão, escolha o WhatsApp e o dirigente; assim que a '
-  +'parte 1 sair, o aplicativo já deixa a parte 2 pronta e destacada '
-  +'para o próximo toque. O dirigente repassa a cada dupla só as '
-  +'quadras dela.</p>'
+  +'completo já vai na imagem única. Toque no botão para enviar '
+  +'<b>todas as quadras de uma vez</b> e escolha o WhatsApp e o '
+  +'dirigente. Se o celular não aceitar todas de uma vez, o envio '
+  +'vai em <b>duas partes</b> automaticamente. O dirigente repassa '
+  +'a cada dupla só as quadras dela.</p>'
   +'<button type="button" class="btn whats block" id="qsend-main">'
-  +'Enviar as quadras para o dirigente</button>'
+  +'Enviar as '+qs.length+' quadras para o dirigente</button>'
   +'<div class="qnext" id="qnext" hidden>'
   +'<button type="button" class="btn whats block qnext-btn" id="qsend-next"></button></div>'
   +'<details class="qparts-resend"><summary>Reenviar uma parte</summary>'
@@ -1577,8 +1577,10 @@ function wireQuadras(t){
       sendQuadraPart(t,parseInt(b.getAttribute("data-qpart"),10),b)}});
   var mainBtn=$("#qsend-main");
   if(mainBtn)mainBtn.onclick=function(){
-    var prox=nextPendingPart(t);
-    if(prox>=0)sendQuadraPart(t,prox,mainBtn)};
+    if(quadraPartsMode(t)){
+      var prox=nextPendingPart(t);
+      if(prox>=0)sendQuadraPart(t,prox,mainBtn)}
+    else sendAllQuadras(t,mainBtn)};
   var nextBtn=$("#qsend-next");
   if(nextBtn)nextBtn.onclick=function(){
     var prox=nextPendingPart(t);
@@ -1660,6 +1662,70 @@ function markQuadraPart(t,idx,marca){
   if(!quadraPartsSent[k])quadraPartsSent[k]={};
   quadraPartsSent[k][idx]=marca;
   refreshQuadraParts(t,true)}
+/* Modo de envio (pedido de Camargo, 19/12/2026 21h59): o botão
+   principal tenta enviar TODAS as quadras de uma vez. Se o
+   aparelho recusar (exceto cancelamento), o envio cai sozinho
+   para o fluxo em duas partes. quadraSendMode guarda, por
+   território: "parts" = já caiu para as partes; "done" = todas
+   enviadas de uma vez. */
+var quadraSendMode={};
+function quadraPartsMode(t){
+  if(quadraSendMode[String(t.id)]==="parts")return true;
+  /* alguma parte já marcada (ex.: reenvio de uma parte): segue
+     no fluxo em partes até terminar */
+  var partes=quadraParts(t);
+  var feitas=partes.filter(function(p){return quadraPartMark(t,p.idx)}).length;
+  return feitas>0&&feitas<partes.length}
+function fallbackToParts(t){
+  quadraSendMode[String(t.id)]="parts";
+  refreshQuadraParts(t,true);
+  showNotice("O celular não aceitou todas de uma vez — vamos em duas partes.")}
+function sendAllQuadras(t,btn){
+  var qs=quadrasOf(t);if(!qs.length)return;
+  var entry=preloadQuadraFiles(t);
+  if(!entry||!entry.ready){
+    /* imagens ainda não prontas: prepara e pede um novo toque —
+       compartilhar depois da espera não funciona no Android */
+    var label0=btn.textContent;btn.disabled=true;
+    btn.textContent="Preparando as imagens…";
+    entry.promise.then(function(){
+      btn.disabled=false;refreshQuadraParts(t);
+      showNotice("Imagens prontas ✓ Toque de novo para enviar as "
+        +qs.length+" quadras.")})
+    .catch(function(){btn.disabled=false;btn.textContent=label0;
+      showError("Não consegui preparar as imagens das quadras. Tente de novo.")});
+    return}
+  /* arquivos prontos: compartilha TODAS agora, colado no toque */
+  var files=entry.quadraFiles.slice();
+  var shareData={files:files},podeCompartilhar=false;
+  try{podeCompartilhar=!!(navigator.share&&navigator.canShare
+    &&navigator.canShare(shareData))}catch(e){podeCompartilhar=false}
+  if(!podeCompartilhar){
+    if(quadraParts(t).length>1)fallbackToParts(t);
+    else downloadFilesSequential(files,function(){
+      markQuadraPart(t,0,"baixada");
+      showNotice("Quadras baixadas. Abra o WhatsApp, na conversa do "
+        +"dirigente toque no clipe de anexar e escolha estas imagens do "
+        +"território "+t.number+".")});
+    return}
+  navigator.share(shareData).then(function(){
+    var k=String(t.id);
+    if(!quadraPartsSent[k])quadraPartsSent[k]={};
+    quadraParts(t).forEach(function(p){quadraPartsSent[k][p.idx]="enviada"});
+    quadraSendMode[k]="done";
+    refreshQuadraParts(t,true);
+    showNotice("As "+qs.length+" quadras foram enviadas ✓ "
+      +"Pronto: o dirigente já tem as quadras.")})
+  .catch(function(err){
+    /* a pessoa cancelou: não faz nada. Qualquer outra recusa
+       cai automaticamente para o envio em duas partes. */
+    if(err&&err.name==="AbortError")return;
+    if(quadraParts(t).length>1)fallbackToParts(t);
+    else downloadFilesSequential(files,function(){
+      markQuadraPart(t,0,"baixada");
+      showNotice("Quadras baixadas. Abra o WhatsApp, na conversa do "
+        +"dirigente toque no clipe de anexar e escolha estas imagens do "
+        +"território "+t.number+".")})})}
 /* Fluxo meio automático (pedido de Camargo, 19/12/2026 21h49):
    o botão principal envia a parte 1; assim que ela sai, a
    parte 2 aparece destacada e pulsando, já rolada para a tela,
@@ -1684,21 +1750,23 @@ function refreshQuadraParts(t,destacar){
       b.classList.toggle("qpart-done",!!quadraPartMark(t,idx))});
   var feitas=partes.filter(function(p){return quadraPartMark(t,p.idx)}).length;
   var prox=nextPendingPart(t);
+  var emPartes=quadraPartsMode(t);
   var mainBtn=$("#qsend-main"),nextWrap=$("#qnext"),nextBtn=$("#qsend-next");
   if(mainBtn){
     if(prox<0){mainBtn.disabled=true;
-      mainBtn.textContent="Todas as partes enviadas ✓"}
+      mainBtn.textContent="Todas as quadras enviadas ✓"}
     else{mainBtn.disabled=false;
-      mainBtn.textContent=feitas===0
-        ?"Enviar as quadras para o dirigente"
-        :("Enviar parte "+(prox+1)+" de "+partes.length
-          +" ("+quadraPartRange(partes[prox])+")")}}
+      mainBtn.textContent=emPartes
+        ?("Enviar parte "+(prox+1)+" de "+partes.length
+          +" ("+quadraPartRange(partes[prox])+")")
+        :("Enviar as "+quadrasOf(t).length+" quadras para o dirigente")}}
   if(nextWrap&&nextBtn){
-    if(prox>0){
-      var antMarca=quadraPartMark(t,prox-1)||"enviada";
-      nextBtn.textContent="Parte "+prox+" "+antMarca
-        +" ✓ — Toque para enviar a parte "+(prox+1)
-        +" ("+quadraPartRange(partes[prox])+")";
+    if(emPartes&&prox>=0){
+      nextBtn.textContent=prox===0
+        ?("Toque para enviar a parte 1 ("+quadraPartRange(partes[0])+")")
+        :("Parte "+prox+" "+(quadraPartMark(t,prox-1)||"enviada")
+          +" ✓ — Toque para enviar a parte "+(prox+1)
+          +" ("+quadraPartRange(partes[prox])+")");
       nextWrap.hidden=false;
       if(destacar){
         nextBtn.scrollIntoView({behavior:"smooth",block:"center"});
@@ -1706,14 +1774,15 @@ function refreshQuadraParts(t,destacar){
     else nextWrap.hidden=true}
   var st=$("#qparts-status");
   if(st){
-    st.textContent=partes.length>1
-      ?(feitas===partes.length
-        ?"Todas as partes enviadas ✓ O dirigente já tem as quadras."
-        :(feitas===0
-          ?"O envio vai em "+partes.length+" partes — toque no botão para começar."
+    st.textContent=prox<0
+      ?"Todas as quadras enviadas ✓ O dirigente já tem as quadras."
+      :(emPartes
+        ?(feitas===0
+          ?"Vamos em duas partes — toque no botão destacado para enviar a parte 1."
           :("Partes enviadas: "+feitas+" de "+partes.length
-            +". Toque no botão destacado para enviar a próxima parte.")))
-      :""}}
+            +". Toque no botão destacado para enviar a próxima parte."))
+        :"Toque no botão para enviar todas as quadras de uma vez. "
+          +"Se o celular não aceitar, o envio vai em duas partes.")}}
 function sendQuadraPart(t,idx,btn){
   var partes=quadraParts(t),parte=partes[idx];if(!parte)return;
   var entry=preloadQuadraFiles(t);
