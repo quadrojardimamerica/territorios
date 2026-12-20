@@ -31,7 +31,11 @@
     "azul-escuro":["#1e3a8a","#172554"],"laranja":["#ea580c","#9a4b08"],
     "grafite":["#334155","#1f2937"]};
   var mc=document.getElementById("meta-theme-color");
-  if(mc&&bars[pal])mc.setAttribute("content",bars[pal][dark?1:0]);
+  if(mc&&bars[pal]){
+    var nm=document.createElement("meta");
+    nm.setAttribute("name","theme-color");nm.id="meta-theme-color";
+    nm.setAttribute("content",bars[pal][dark?1:0]);
+    mc.parentNode.replaceChild(nm,mc);}
 }catch(e){
   document.documentElement.setAttribute("data-theme","light");
   document.documentElement.setAttribute("data-theme-pref","auto");
@@ -886,6 +890,18 @@ function updateThemeOptions(){
       b.setAttribute("aria-pressed",on?"true":"false");
       var check=b.querySelector(".check");
       if(check)check.textContent=on?"✓":""})}
+/* Cor das barrinhas do celular (status/navegação): no aplicativo
+   instalado, o Chrome nem sempre repinta a barra quando só trocamos
+   o atributo da meta existente — por isso a meta é recriada a cada
+   troca de cor/tema, para a cor nova valer na hora. */
+function setThemeColorMeta(color){
+  var old=document.getElementById("meta-theme-color");
+  var m=document.createElement("meta");
+  m.setAttribute("name","theme-color");
+  m.id="meta-theme-color";
+  m.setAttribute("content",color);
+  if(old&&old.parentNode)old.parentNode.replaceChild(m,old);
+  else document.head.appendChild(m)}
 function applyTheme(){
   var pref=themePref(),eff=effectiveTheme(pref);
   document.documentElement.setAttribute("data-theme",eff);
@@ -893,8 +909,7 @@ function applyTheme(){
   try{localStorage.setItem(THEME_KEY,pref)}catch(e){}
   var metaScheme=$("#meta-color-scheme");
   if(metaScheme)metaScheme.setAttribute("content",eff);
-  var metaColor=$("#meta-theme-color");
-  if(metaColor)metaColor.setAttribute("content",paletteMetaColor(eff));
+  setThemeColorMeta(paletteMetaColor(eff));
   updateThemeButton();updateThemeOptions();
   return eff}
 /* Dados antigos sem settings.theme ganham a escolha já guardada
