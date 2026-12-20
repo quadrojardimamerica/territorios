@@ -847,7 +847,7 @@ summary,.sendalt summary,.msgdetails summary,.qparts-resend summary{color:var(--
 .fspartrow .btn{flex:0 0 auto;min-height:50px}
 /* Folha única A4 paisagem (prévia na tela e impressão) */
 #printarea .fssheet{font-family:Arial,Helvetica,sans-serif;background:#fff;color:#1c1033;
-  width:100%;max-width:1100px;margin:0 auto;padding:18px;display:flex;flex-direction:column}
+  width:100%;max-width:780px;margin:0 auto;padding:18px;display:flex;flex-direction:column}
 .fssheet .fshead{display:flex;align-items:baseline;gap:1em;flex-wrap:wrap;
   border-bottom:.28em solid #4c1d95;padding-bottom:.4em}
 .fssheet .fst{font-size:1.9em;font-weight:900;color:#3b1470;line-height:1.05}
@@ -857,11 +857,13 @@ summary,.sendalt summary,.msgdetails summary,.qparts-resend summary{color:var(--
 .fssheet .fslegend{display:flex;flex-wrap:wrap;gap:.35em 1em;margin:.5em 0 .6em;font-size:.95em;font-weight:900}
 .fssheet .fslegend span{display:inline-flex;align-items:center;gap:.4em}
 .fssheet .fslegend i{width:1em;height:1em;border-radius:.28em;display:inline-block}
-.fssheet .fsgrid{flex:1;display:grid;grid-template-columns:repeat(7,1fr);gap:.5em;min-height:0}
-.fssheet .fscol{display:flex;flex-direction:column;gap:.32em;min-width:0;min-height:0}
-.fssheet .fscol>h3{margin:0;text-align:center;background:linear-gradient(135deg,#4c1d95,#7c3aed);
-  color:#fff;border-radius:.5em;padding:.3em .1em;font-size:1.15em;font-weight:900;line-height:1.15}
-.fssheet .fscol .cnt{display:block;font-size:.68em;font-weight:800;opacity:.85}
+.fssheet .fsgrid{flex:1;display:flex;flex-direction:column;gap:.55em;min-height:0}
+.fssheet .fsdayblock{display:flex;flex-direction:column;gap:.3em;min-width:0}
+.fssheet .fsdayblock>h3{margin:0;background:linear-gradient(135deg,#4c1d95,#7c3aed);
+  color:#fff;border-radius:.5em;padding:.28em .7em;font-size:1.18em;font-weight:900;line-height:1.15;
+  display:flex;align-items:baseline;gap:.8em}
+.fssheet .fsdayblock .cnt{font-size:.72em;font-weight:800;opacity:.9}
+.fssheet .fsentries{display:grid;grid-template-columns:1fr 1fr;gap:.32em}
 .fssheet .fsentry{border-radius:.5em;padding:.32em .48em .38em;line-height:1.18;
   border-left:.42em solid var(--tc);background:var(--tbg)}
 .fssheet .fsentry .h{font-weight:900;font-size:1.02em;color:#3b1470}
@@ -871,14 +873,14 @@ summary,.sendalt summary,.msgdetails summary,.qparts-resend summary{color:var(--
 .fssheet .fsfoot{margin-top:.65em;border-top:.18em solid #ddd0ff;padding-top:.45em;
   font-size:.95em;font-weight:700;color:#5d4a86;display:flex;gap:1.3em;flex-wrap:wrap}
 .fssheet .fsfoot b{color:#92400e}
-@page fsfolha{size:A4 landscape;margin:7mm}
+@page fsfolha{size:A4 portrait;margin:7mm}
 @media print{
   body.fsprint{padding:0!important;margin:0!important;height:auto!important}
-  body.fsprint #printarea{height:195mm;overflow:hidden;margin:0;padding:0}
+  body.fsprint #printarea{height:282mm;overflow:hidden;margin:0;padding:0}
   body.fsprint>*:not(#printarea){display:none!important}
   body.fsprint #printarea.show{position:static;overflow:visible}
   #printarea .fssheet{page:fsfolha;box-shadow:none;border-radius:0;max-width:none;
-    width:100%;height:190mm;overflow:hidden;padding:0;
+    width:100%;height:277mm;overflow:hidden;padding:0;
     -webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
 
@@ -2056,9 +2058,9 @@ var MAIS_TABS=["mais","pedidos","publicadores","grupos","campanhas","programacao
    GitHub Pages e no espaço. Se a imagem não carregar, ela se
    esconde sem quebrar o layout — fica só o nome escrito. */
 var TAB_ICONS={painel:"icone-painel.png",territorios:"icone-territorios.png",
-  mais:"icone-ajustes.png",pedidos:"icone-campo.png",conta:"icone-publicadores.png",
+  mais:"icone-ajustes.png",pedidos:"icone-pedidos.png",conta:"icone-publicadores.png",
   publicadores:"icone-publicadores.png",
-  grupos:"icone-grupos.png",campanhas:"icone-campo.png",programacao:"icone-campo.png",
+  grupos:"icone-grupos.png",campanhas:"icone-campo.png",programacao:"icone-programacao.png",
   relatorios:"icone-relatorios.png",ajustes:"icone-ajustes.png",
   aparencia:"icone-sol.png"};
 function iconHtml(key,cls){
@@ -3871,7 +3873,8 @@ function viewProgramacao(v){
   +'<div class="fsactions">'
   +'<button type="button" class="btn primary" id="fs-new">Nova designação</button>'
   +'<button type="button" class="btn" id="fs-copy">Copiar para a semana que vem</button>'
-  +'<button type="button" class="btn whats" id="fs-print">Gerar folha (PDF)</button></div>'
+  +'<button type="button" class="btn whats" id="fs-whats">Enviar folha pelo WhatsApp</button>'
+  +'<button type="button" class="btn" id="fs-print">Gerar folha (PDF)</button></div>'
   +(inDays.length>FS_MAX_BOM
     ?'<div class="fswarn">⚠ Esta semana tem '+inDays.length+' designações. Acima de '
       +FS_MAX_BOM+' a letra da folha começa a apertar — confira se cabe bem antes de imprimir.</div>':"")
@@ -3912,6 +3915,7 @@ function viewProgramacao(v){
   $("#fs-new").onclick=function(){fsEditModal(null,1)};
   $("#fs-copy").onclick=function(){fsCopyWeekModal(week)};
   $("#fs-print").onclick=function(){printProgramacao(week)};
+  $("#fs-whats").onclick=function(){fsWhatsModal(week)};
   var si=$("#fs-search");
   si.oninput=function(){fsSearch=si.value;var pos=si.selectionStart;render();
     var n=$("#fs-search");if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(e){}}};
@@ -4114,19 +4118,20 @@ function fsCopyWeekModal(week){
 function fsSheetHtml(week){
   var items=fsWeekItems(week).filter(function(it){return (it.day||0)>=1});
   var conferir=fsWeekItems(week).filter(function(it){return (it.day||0)===0});
-  var maxDay=0;
+  var totalRows=0;
   for(var d=1;d<=7;d++){
     var c=items.filter(function(it){return it.day===d}).length;
-    if(c>maxDay)maxDay=c}
-  var fs=maxDay<=7?9.6:(maxDay<=9?9.1:(maxDay<=11?8.4:7.8));
+    totalRows+=Math.max(1,Math.ceil(c/2))}
+  var fs=totalRows<=19?11.6:(totalRows<=23?10.8:(totalRows<=27?10:9.2));
   var legend=FS_TYPES.map(function(t){
     return '<span><i style="background:'+t.cor+'"></i>'+esc(t.label)+'</span>'}).join("");
-  var cols="";
+  var blocks="";
   for(var dd=1;dd<=7;dd++){
     var dayItems=items.filter(function(it){return it.day===dd});
-    cols+='<div class="fscol"><h3>'+FS_DAYS[dd]
-    +'<span class="cnt">'+fmt(fsAddDays(week,dd-1))+' · '+dayItems.length+'</span></h3>'
-    +dayItems.map(function(it){
+    blocks+='<div class="fsdayblock"><h3>'+FS_DAYS[dd]
+    +'<span class="cnt">'+fmt(fsAddDays(week,dd-1))+' · '+dayItems.length+' designação(ões)</span></h3>'
+    +'<div class="fsentries">'
+    +(dayItems.length?dayItems.map(function(it){
       var t=fsType(it.type);
       return '<div class="fsentry" style="--tc:'+t.cor+';--tbg:'+t.fundo+'">'
       +'<div class="h">'+esc(it.time||"")+' <span class="l">'+esc(it.place||"")+'</span></div>'
@@ -4134,14 +4139,15 @@ function fsSheetHtml(week){
       +(it.note?'<div>'+esc(it.note)+'</div>':"")
       +(it.checkNote?'<div class="conf">⚠ conferir</div>':"")
       +'</div>'}).join("")
-    +'</div>'}
+      :'<div class="fsentry" style="--tc:#c9b8f5;--tbg:#f4efff"><div class="w">Sem designação neste dia</div></div>')
+    +'</div></div>'}
   return '<div class="fssheet" style="font-size:'+fs+'pt">'
   +'<div class="fshead"><span class="fst">Programação de Campo</span>'
   +'<span class="fss">Congregação '+(state.settings.congregation||"Jardim América")
   +' — '+esc(fsWeekLabel(week))+'</span>'
   +'<span class="fsone">1 folha</span></div>'
   +'<div class="fslegend">'+legend+'</div>'
-  +'<div class="fsgrid">'+cols+'</div>'
+  +'<div class="fsgrid">'+blocks+'</div>'
   +'<div class="fsfoot"><span>'+items.length+' designações na semana</span>'
   +(conferir.length?'<span><b>⚠ '+conferir.length+' designação(ões) em Conferir</b> (fora da folha até ter dia certo)</span>':"")
   +'<span>Gerada pelo aplicativo de territórios em '+fmt(todayStr())+'</span></div>'
@@ -4149,12 +4155,175 @@ function fsSheetHtml(week){
 function printProgramacao(week){
   var pa=$("#printarea");
   pa.innerHTML='<div class="printbar">'
-  +'<p><b>Folha da programação pronta — uma folha só (A4 deitada).</b> Para imprimir ou salvar em PDF, use o menu do seu celular ou navegador e toque em <b>Imprimir</b> (ou <b>Salvar como PDF</b>) — sai só esta folha, sem os botões do aplicativo.</p>'
+  +'<p><b>Folha da programação pronta — uma folha só (A4 em pé).</b> Para imprimir ou salvar em PDF, use o menu do seu celular ou navegador e toque em <b>Imprimir</b> (ou <b>Salvar como PDF</b>) — sai só esta folha, sem os botões do aplicativo.</p>'
   +'<button type="button" class="btn primary block copylink" id="printback">← Voltar ao aplicativo</button></div>'
   +fsSheetHtml(week);
   pa.classList.add("show");pa.scrollTop=0;
   document.body.classList.add("fsprint");
   $("#printback").onclick=function(){pa.classList.remove("show");pa.innerHTML="";document.body.classList.remove("fsprint");maybeApplyQueuedRemote()};
+}
+/* ----- enviar a folha pelo WhatsApp (PDF gerado no aparelho) ----- */
+function fsSheetCanvas(week){
+  var W=1754,H=2480,PAD=64;
+  var c=document.createElement("canvas");c.width=W;c.height=H;
+  var x=c.getContext("2d");
+  x.fillStyle="#ffffff";x.fillRect(0,0,W,H);
+  var items=fsWeekItems(week).filter(function(it){return (it.day||0)>=1});
+  var conferir=fsWeekItems(week).filter(function(it){return (it.day||0)===0});
+  function wrap(text,maxW,font){
+    x.font=font;var words=String(text||"").split(/\s+/).filter(Boolean);
+    var lines=[],cur="";
+    words.forEach(function(w){
+      var t=cur?cur+" "+w:w;
+      if(x.measureText(t).width>maxW&&cur){lines.push(cur);cur=w}
+      else cur=t});
+    if(cur)lines.push(cur);
+    return lines.length?lines:[""]}
+  function rr(px,py,pw,ph,r,fill){
+    x.beginPath();
+    x.moveTo(px+r,py);x.arcTo(px+pw,py,px+pw,py+ph,r);x.arcTo(px+pw,py+ph,px,py+ph,r);
+    x.arcTo(px,py+ph,px,py,r);x.arcTo(px,py,px+pw,py,r);x.closePath();
+    x.fillStyle=fill;x.fill()}
+  /* cabeçalho */
+  x.fillStyle="#3b1470";x.font="900 68px Arial,Helvetica,sans-serif";
+  x.fillText("Programação de Campo",PAD,92);
+  x.font="900 34px Arial,Helvetica,sans-serif";
+  var badge="1 folha",bw=x.measureText(badge).width+52;
+  rr(W-PAD-bw,38,bw,62,31,"#15803d");
+  x.fillStyle="#ffffff";x.fillText(badge,W-PAD-bw+26,80);
+  x.fillStyle="#5d4a86";x.font="800 40px Arial,Helvetica,sans-serif";
+  x.fillText("Congregação "+(state.settings.congregation||"Jardim América")+" — "+fsWeekLabel(week),PAD,148);
+  x.fillStyle="#4c1d95";x.fillRect(PAD,172,W-2*PAD,8);
+  /* legenda */
+  var lx=PAD,ly=206;
+  FS_TYPES.forEach(function(t){
+    x.font="900 34px Arial,Helvetica,sans-serif";
+    var tw=x.measureText(t.label).width;
+    if(lx+44+tw+36>W-PAD){lx=PAD;ly+=50}
+    rr(lx,ly,30,30,8,t.cor);
+    x.fillStyle="#1c1033";x.fillText(t.label,lx+42,ly+27);
+    lx+=44+tw+36});
+  var top=ly+62,footH=70,availH=H-top-footH-20;
+  var gap=16,colW=(W-2*PAD-gap)/2;
+  /* mede os dias (2 colunas de designações) e ajusta a letra para caber numa folha só */
+  function measure(scale){
+    var totalH=0,days=[];
+    for(var d=1;d<=7;d++){
+      var dayItems=items.filter(function(it){return it.day===d});
+      var entries=dayItems.map(function(it){
+        var lines=[];
+        lines=lines.concat(wrap((it.time||"")+"  "+(it.place||""),colW-34*scale,"900 "+(34*scale)+"px Arial").map(function(l){return{k:"h",t:l}}));
+        lines=lines.concat(wrap((it.participants||[]).join(" / "),colW-34*scale,"900 "+(36*scale)+"px Arial").map(function(l){return{k:"w",t:l}}));
+        if(it.note)lines=lines.concat(wrap(it.note,colW-34*scale,"700 "+(30*scale)+"px Arial").map(function(l){return{k:"n",t:l}}));
+        if(it.checkNote)lines.push({k:"c",t:"⚠ conferir"});
+        return{it:it,lines:lines,h:lines.length*42*scale+22*scale}});
+      var rows=[];
+      for(var i=0;i<entries.length;i+=2){
+        var a=entries[i],b=entries[i+1]||null;
+        rows.push({a:a,b:b,h:Math.max(a.h,b?b.h:0)})}
+      if(!rows.length)rows.push({a:null,b:null,h:64*scale});
+      var dh=82*scale+rows.reduce(function(s2,r){return s2+r.h+10*scale},0)+16*scale;
+      days.push({d:d,rows:rows,count:dayItems.length});totalH+=dh}
+    return{days:days,totalH:totalH}}
+  var m=measure(1),scale=1;
+  if(m.totalH>availH){scale=Math.max(0.55,availH/m.totalH);m=measure(scale)}
+  /* desenha os dias empilhados */
+  var cy=top;
+  m.days.forEach(function(day){
+    var grad=x.createLinearGradient(PAD,cy,W-PAD,cy+72*scale);
+    grad.addColorStop(0,"#4c1d95");grad.addColorStop(1,"#7c3aed");
+    rr(PAD,cy,W-2*PAD,72*scale,16*scale,grad);
+    x.fillStyle="#ffffff";x.font="900 "+(40*scale)+"px Arial,Helvetica,sans-serif";
+    x.fillText(FS_DAYS[day.d],PAD+24*scale,cy+50*scale);
+    var dw=x.measureText(FS_DAYS[day.d]).width;
+    x.globalAlpha=0.9;x.font="800 "+(30*scale)+"px Arial,Helvetica,sans-serif";
+    x.fillText(fmt(fsAddDays(week,day.d-1))+" · "+day.count+" designação(ões)",PAD+24*scale+dw+22*scale,cy+50*scale);
+    x.globalAlpha=1;
+    cy+=82*scale;
+    day.rows.forEach(function(row){
+      [row.a,row.b].forEach(function(en,ci){
+        if(!en)return;
+        var ex=PAD+ci*(colW+gap),t=fsType(en.it.type);
+        rr(ex,cy,colW,row.h,16*scale,t.fundo);
+        x.fillStyle=t.cor;x.fillRect(ex,cy+6*scale,14*scale,row.h-12*scale);
+        var ty=cy+40*scale;
+        en.lines.forEach(function(l){
+          if(l.k==="h"){x.fillStyle="#3b1470";x.font="900 "+(34*scale)+"px Arial,Helvetica,sans-serif"}
+          else if(l.k==="w"){x.fillStyle="#1c1033";x.font="900 "+(36*scale)+"px Arial,Helvetica,sans-serif"}
+          else if(l.k==="c"){x.fillStyle="#92400e";x.font="900 "+(30*scale)+"px Arial,Helvetica,sans-serif"}
+          else{x.fillStyle="#1c1033";x.font="700 "+(30*scale)+"px Arial,Helvetica,sans-serif"}
+          x.fillText(l.t,ex+26*scale,ty);ty+=42*scale})});
+      cy+=row.h+10*scale});
+    cy+=16*scale});
+  /* rodapé */
+  var fy=H-footH+10;
+  x.fillStyle="#ddd0ff";x.fillRect(PAD,fy-36,W-2*PAD,5);
+  x.fillStyle="#5d4a86";x.font="700 31px Arial,Helvetica,sans-serif";
+  var foot=items.length+" designações na semana"
+    +(conferir.length?"   ·   ⚠ "+conferir.length+" em Conferir (fora da folha até ter dia certo)":"")
+    +"   ·   Gerada pelo aplicativo de territórios em "+fmt(todayStr());
+  wrap(foot,W-2*PAD,"700 31px Arial").forEach(function(l,i){x.fillText(l,PAD,fy+8+i*38)});
+  return c}
+function fsCanvasToPdfBlob(canvas){
+  var dataUrl=canvas.toDataURL("image/jpeg",0.92);
+  var b64=dataUrl.split(",")[1];
+  var bin=atob(b64),img=new Uint8Array(bin.length);
+  for(var i=0;i<bin.length;i++)img[i]=bin.charCodeAt(i);
+  var pw=595,ph=842;
+  var objs=[];
+  objs[1]="<< /Type /Catalog /Pages 2 0 R >>";
+  objs[2]="<< /Type /Pages /Kids [3 0 R] /Count 1 >>";
+  objs[3]="<< /Type /Page /Parent 2 0 R /MediaBox [0 0 "+pw+" "+ph+"] /Resources << /XObject << /Im1 5 0 R >> >> /Contents 4 0 R >>";
+  var content="q "+pw+" 0 0 "+ph+" 0 0 cm /Im1 Do Q";
+  objs[4]="<< /Length "+content.length+" >>\nstream\n"+content+"\nendstream";
+  var parts=[],offsets=[],len=0;
+  function pushStr(s){var b=new Uint8Array(s.length);
+    for(var j=0;j<s.length;j++)b[j]=s.charCodeAt(j)&255;parts.push(b);len+=b.length}
+  pushStr("%PDF-1.4\n");
+  for(var n=1;n<=4;n++){offsets[n]=len;pushStr(n+" 0 obj\n"+objs[n]+"\nendobj\n")}
+  offsets[5]=len;
+  pushStr("5 0 obj\n<< /Type /XObject /Subtype /Image /Width "+canvas.width+" /Height "+canvas.height+" /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length "+img.length+" >>\nstream\n");
+  parts.push(img);len+=img.length;
+  pushStr("\nendstream\nendobj\n");
+  var xrefPos=len;
+  pushStr("xref\n0 6\n0000000000 65535 f \n");
+  for(var k=1;k<=5;k++){var o=String(offsets[k]);while(o.length<10)o="0"+o;pushStr(o+" 00000 n \n")}
+  pushStr("trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n"+xrefPos+"\n%%EOF");
+  return new Blob(parts,{type:"application/pdf"})}
+function fsSheetFile(week){
+  var blob=fsCanvasToPdfBlob(fsSheetCanvas(week));
+  return new File([blob],"programacao-de-campo-"+week+".pdf",{type:"application/pdf"})}
+function fsDefaultWhatsMsg(week){
+  return "Programação de campo da semana de "+fmt(week)+" a "+fmt(fsAddDays(week,6))
+    +". Segue a folha em anexo. Bom serviço a todos!"}
+function fsWhatsModal(week){
+  if(!requireAdmin())return;
+  openModal("Enviar folha pelo WhatsApp",
+    '<p style="font-size:19px">A folha da semana de <b>'+esc(fsWeekLabel(week))+'</b> vai como PDF (uma folha só). Confira a mensagem e toque em enviar — o WhatsApp abre para você escolher a conversa ou o grupo.</p>'
+    +fieldRed("Mensagem que acompanha a folha",area("fs-wa-msg",fsDefaultWhatsMsg(week),4))
+    +'<button type="button" class="btn whats block" id="fs-wa-send">Enviar pelo WhatsApp</button>'
+    +'<p class="hint" style="font-size:16px">Se o celular não compartilhar o arquivo direto, o PDF baixa e o WhatsApp abre com a mensagem pronta — é só anexar o PDF baixado.</p>');
+  var file=null;
+  try{file=fsSheetFile(week)}catch(e){file=null}
+  $("#fs-wa-send").onclick=function(){
+    var msg=val("fs-wa-msg")||fsDefaultWhatsMsg(week);
+    if(!file){try{file=fsSheetFile(week)}catch(e){}}
+    function fallback(){
+      if(file){
+        var a=document.createElement("a");
+        a.href=URL.createObjectURL(file);a.download=file.name;
+        document.body.appendChild(a);a.click();a.remove();
+        setTimeout(function(){try{URL.revokeObjectURL(a.href)}catch(e){}},4000)}
+      window.open("https://api.whatsapp.com/send?text="+encodeURIComponent(msg),"_blank");
+      logHistory("programacao","Folha da programação preparada para o WhatsApp ("+fsWeekLabel(week)+")");
+      closeModal();
+      showNotice("PDF baixado e WhatsApp aberto — anexe o PDF na conversa.")}
+    if(file&&navigator.canShare&&navigator.canShare({files:[file]})&&navigator.share){
+      navigator.share({files:[file],text:msg,title:"Programação de Campo"}).then(function(){
+        logHistory("programacao","Folha da programação enviada pelo WhatsApp ("+fsWeekLabel(week)+")");
+        closeModal();showNotice("Folha enviada pelo WhatsApp.")},
+        function(err){if(err&&err.name==="AbortError")return;fallback()})}
+    else fallback()};
 }
 
 /* ===== janelas (modal) ===== */

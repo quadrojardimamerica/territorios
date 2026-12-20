@@ -4,7 +4,7 @@
    continuam guardados pelo próprio aplicativo e sincronizam com o
    servidor quando a internet volta — este arquivo nunca guarda nem
    intercepta as chamadas ao servidor de sincronização. */
-var CACHE = "territorios-app-v34";
+var CACHE = "territorios-app-v35";
 /* O manifesto (manifest.webmanifest) NÃO entra no precache: a cor da
    barra de navegação do aplicativo instalado vem do theme_color do
    manifesto gravado na instalação. Se o manifesto velho ficasse no
@@ -23,6 +23,8 @@ var CORE = [
   "./assets/icones/icone-grupos.png",
   "./assets/icones/icone-relatorios.png",
   "./assets/icones/icone-ajustes.png",
+  "./assets/icones/icone-programacao.png",
+  "./assets/icones/icone-pedidos.png",
   "./assets/icones/icone-sol.png",
   "./assets/icones/icone-lua.png"
 ];
