@@ -8163,7 +8163,14 @@ function doForgotPassword(){
     setAuthMessage("Escreva o seu e-mail no campo acima e toque de novo em “Esqueci minha senha”.");
     return}
   var btn=$("#forgot-btn");btn.disabled=true;btn.textContent="Enviando…";
-  sbRequest("/auth/v1/recover",{method:"POST",body:{email:email}})
+  /* redirect_to explícito: sem ele, o Supabase usa o Referer da requisição,
+     que o navegador manda só com a origem (raiz do domínio) — o link do
+     e-mail caía no 404 da raiz em vez de voltar para /territorios/. */
+  var redirectTo=(location.hostname==="quadrojardimamerica.github.io")
+    ?"https://quadrojardimamerica.github.io/territorios/"
+    :location.origin+location.pathname.replace(/index\.html$/,"");
+  sbRequest("/auth/v1/recover?redirect_to="+encodeURIComponent(redirectTo),
+      {method:"POST",body:{email:email}})
     .then(function(){
       btn.disabled=false;btn.textContent="Esqueci minha senha";
       setAuthMessage("Se este e-mail estiver cadastrado, enviamos um link para você "
