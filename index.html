@@ -172,6 +172,12 @@ p.dim,.dim{color:var(--dim)}
   font-weight:800;font-size:18px;text-decoration:none;text-align:center}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--onaccent)}
 .btn.whats{background:var(--whats);border-color:var(--whats);color:#fff}
+.btn.whats.qpart-done{opacity:.75;outline:3px solid var(--ok,#1a7f37);outline-offset:2px}
+.qnext{margin:10px 0}
+.qnext-btn{font-size:1.05em;animation:qpulse 1.2s ease-in-out infinite}
+@keyframes qpulse{0%,100%{box-shadow:0 0 0 0 rgba(26,127,55,.55)}50%{box-shadow:0 0 0 12px rgba(26,127,55,0)}}
+.qparts-resend{margin-top:10px}
+.qparts-resend summary{cursor:pointer;color:var(--muted,#555);font-size:.92em}
 .btn.danger{background:var(--redbg);border-color:var(--red);color:var(--red)}
 .btn.clears13top{display:flex;width:100%;min-height:68px;margin:4px 0 16px;padding:14px 18px;
   background:#b91c1c;border:3px solid #991b1b;color:#fff;font-size:21px;line-height:1.3}
@@ -1545,16 +1551,37 @@ function quadrasSectionHtml(t){
       +(feita?"Trabalhada ✓":"Falta trabalhar")+'</span>'
       +(ruas?'<span class="qruas">'+esc(ruas)+'</span>':"")
       +'</span></button>'}).join("")+'</div>'
-  +'<button type="button" class="btn whats block" id="send-quadras">'
+  +'<p class="dim">O envio vai em <b>duas partes</b>: toque no botão, '
+  +'escolha o WhatsApp e o dirigente; assim que a parte 1 sair, o '
+  +'aplicativo já deixa a parte 2 pronta e destacada para o próximo '
+  +'toque. O dirigente repassa a cada dupla só as quadras dela.</p>'
+  +'<button type="button" class="btn whats block" id="qsend-main">'
   +'Enviar mapa total e quadras para o dirigente</button>'
-  +'<p class="dim">O dirigente recebe o mapa total e a imagem de cada quadra, '
-  +'e repassa a cada dupla só as quadras dela.</p></section>'}
+  +'<div class="qnext" id="qnext" hidden>'
+  +'<button type="button" class="btn whats block qnext-btn" id="qsend-next"></button></div>'
+  +'<details class="qparts-resend"><summary>Reenviar uma parte</summary>'
+  +'<div id="qparts" style="display:grid;gap:8px;margin-top:8px">'
+  +quadraParts(t).map(function(parte){
+      return '<button type="button" class="btn whats block" data-qpart="'+parte.idx+'">'
+      +esc(quadraPartLabel(parte,quadraParts(t).length,t))+'</button>'}).join("")
+  +'</div></details>'
+  +'<p class="dim" id="qparts-status" role="status"></p></section>'}
 function wireQuadras(t){
   Array.prototype.forEach.call(document.querySelectorAll("[data-zoom-src]"),
     function(b){b.onclick=function(){
       openMapZoom(b.getAttribute("data-zoom-src"),b.getAttribute("data-zoom-title"))}});
-  var sb=$("#send-quadras");
-  if(sb)sb.onclick=function(){sendQuadras(t,sb)};
+  Array.prototype.forEach.call(document.querySelectorAll("[data-qpart]"),
+    function(b){b.onclick=function(){
+      sendQuadraPart(t,parseInt(b.getAttribute("data-qpart"),10),b)}});
+  var mainBtn=$("#qsend-main");
+  if(mainBtn)mainBtn.onclick=function(){
+    var prox=nextPendingPart(t);
+    if(prox>=0)sendQuadraPart(t,prox,mainBtn)};
+  var nextBtn=$("#qsend-next");
+  if(nextBtn)nextBtn.onclick=function(){
+    var prox=nextPendingPart(t);
+    if(prox>=0)sendQuadraPart(t,prox,nextBtn)};
+  refreshQuadraParts(t);
   /* pré-carrega as imagens já na abertura da tela: no toque do
      botão, o compartilhamento precisa acontecer na hora, colado
      no toque — se o aplicativo for buscar as imagens só depois
@@ -1590,38 +1617,142 @@ function preloadQuadraFiles(t){
     delete quadraFilesCache[key];
     throw err});
   return entry}
-function sendQuadras(t,btn){
-  var qs=quadrasOf(t);if(!qs.length)return;
+/* Envio em PARTES (correção de 19/12/2026): compartilhar as 12
+   imagens de uma vez é recusado no aparelho. O envio vai em
+   DUAS partes equilibradas (pedido de Camargo, 19/12/2026 21h49),
+   cada parte com o seu próprio toque — o compartilhamento
+   acontece colado no toque, com os arquivos pré-carregados.
+   Parte 1 = mapa total + primeira metade das quadras (Mapa 1:
+   Quadras 1 a 5); Parte 2 = o resto (Quadras 6 a 11). */
+function quadraParts(t){
+  var qs=quadrasOf(t),partes=[];
+  if(!qs.length)return partes;
+  if(qs.length===1){
+    partes.push({idx:0,comMapa:true,
+      numeros:[qs[0].numero]});
+    return partes}
+  /* metade das imagens (mapa total + quadras) na parte 1 */
+  var naPrimeira=Math.max(1,Math.ceil((qs.length+1)/2)-1);
+  partes.push({idx:0,comMapa:true,
+    numeros:qs.slice(0,naPrimeira).map(function(q){return q.numero})});
+  partes.push({idx:1,comMapa:false,
+    numeros:qs.slice(naPrimeira).map(function(q){return q.numero})});
+  return partes}
+function quadraPartLabel(parte,total,t){
+  var nums=parte.numeros;
+  var faixa=nums.length===1?("Quadra "+nums[0])
+    :("Quadras "+nums[0]+" a "+nums[nums.length-1]);
+  var base=total===1
+    ?("Enviar mapa total e quadras para o dirigente ("+(parte.comMapa?"mapa total + ":"")+faixa+")")
+    :("Enviar parte "+(parte.idx+1)+" de "+total+" ("
+      +(parte.comMapa?"mapa total + ":"")+faixa+")");
+  var marca=quadraPartMark(t,parte.idx);
+  return marca?(base+" — "+marca+" ✓"):base}
+var quadraPartsSent={};
+function quadraPartMark(t,idx){
+  var m=quadraPartsSent[String(t.id)];
+  return m?m[idx]:null}
+function markQuadraPart(t,idx,marca){
+  var k=String(t.id);
+  if(!quadraPartsSent[k])quadraPartsSent[k]={};
+  quadraPartsSent[k][idx]=marca;
+  refreshQuadraParts(t,true)}
+/* Fluxo meio automático (pedido de Camargo, 19/12/2026 21h49):
+   o botão principal envia a parte 1; assim que ela sai, a
+   parte 2 aparece destacada e pulsando, já rolada para a tela,
+   pronta para o próximo toque. O celular exige um toque por
+   compartilhamento — o fluxo só deixa tudo pronto e guiado. */
+function nextPendingPart(t){
+  var partes=quadraParts(t);
+  for(var i=0;i<partes.length;i++)
+    if(!quadraPartMark(t,partes[i].idx))return partes[i].idx;
+  return -1}
+function quadraPartRange(parte){
+  var nums=parte.numeros;
+  return nums.length===1?("Quadra "+nums[0])
+    :("Quadras "+nums[0]+" a "+nums[nums.length-1])}
+function refreshQuadraParts(t,destacar){
+  var partes=quadraParts(t);
+  Array.prototype.forEach.call(document.querySelectorAll("[data-qpart]"),
+    function(b){
+      var idx=parseInt(b.getAttribute("data-qpart"),10);
+      var parte=partes[idx];if(!parte)return;
+      b.textContent=quadraPartLabel(parte,partes.length,t);
+      b.classList.toggle("qpart-done",!!quadraPartMark(t,idx))});
+  var feitas=partes.filter(function(p){return quadraPartMark(t,p.idx)}).length;
+  var prox=nextPendingPart(t);
+  var mainBtn=$("#qsend-main"),nextWrap=$("#qnext"),nextBtn=$("#qsend-next");
+  if(mainBtn){
+    if(prox<0){mainBtn.disabled=true;
+      mainBtn.textContent="Todas as partes enviadas ✓"}
+    else{mainBtn.disabled=false;
+      mainBtn.textContent=feitas===0
+        ?"Enviar mapa total e quadras para o dirigente"
+        :("Enviar parte "+(prox+1)+" de "+partes.length
+          +" ("+(partes[prox].comMapa?"mapa total + ":"")
+          +quadraPartRange(partes[prox])+")")}}
+  if(nextWrap&&nextBtn){
+    if(prox>0){
+      var antMarca=quadraPartMark(t,prox-1)||"enviada";
+      nextBtn.textContent="Parte "+prox+" "+antMarca
+        +" ✓ — Toque para enviar a parte "+(prox+1)
+        +" ("+quadraPartRange(partes[prox])+")";
+      nextWrap.hidden=false;
+      if(destacar){
+        nextBtn.scrollIntoView({behavior:"smooth",block:"center"});
+        setTimeout(function(){try{nextBtn.focus()}catch(e){}},350)}}
+    else nextWrap.hidden=true}
+  var st=$("#qparts-status");
+  if(st){
+    st.textContent=partes.length>1
+      ?(feitas===partes.length
+        ?"Todas as partes enviadas ✓ O dirigente já tem o mapa total e as quadras."
+        :(feitas===0
+          ?"O envio vai em "+partes.length+" partes — toque no botão para começar."
+          :("Partes enviadas: "+feitas+" de "+partes.length
+            +". Toque no botão destacado para enviar a próxima parte.")))
+      :""}}
+function sendQuadraPart(t,idx,btn){
+  var partes=quadraParts(t),parte=partes[idx];if(!parte)return;
   var entry=preloadQuadraFiles(t);
+  function arquivosDaParte(){
+    var files=[];
+    if(parte.comMapa)files.push(entry.files[0]);
+    parte.numeros.forEach(function(n){files.push(entry.byNumero[n])});
+    return files}
   if(!entry||!entry.ready){
-    /* imagens ainda não prontas: prepara e pede um novo toque.
-       Compartilhar depois da espera não funciona no Android —
-       o toque seguinte compartilha na hora. */
+    /* imagens ainda não prontas: prepara e pede um novo toque —
+       compartilhar depois da espera não funciona no Android */
     var label0=btn.textContent;btn.disabled=true;
     btn.textContent="Preparando as imagens…";
     entry.promise.then(function(){
-      btn.disabled=false;btn.textContent=label0;
-      showNotice("Imagens prontas ✓ Toque de novo em “Enviar mapa total "
-        +"e quadras para o dirigente” para enviar.")})
+      btn.disabled=false;refreshQuadraParts(t);
+      showNotice("Imagens prontas ✓ Toque de novo na parte "+(idx+1)
+        +" para enviar.")})
     .catch(function(){btn.disabled=false;btn.textContent=label0;
       showError("Não consegui preparar as imagens das quadras. Tente de novo.")});
     return}
   /* arquivos prontos: compartilha AGORA, colado no toque */
-  var files=entry.files;
+  var files=arquivosDaParte();
   function baixar(){
     downloadFilesSequential(files,function(){
-      showNotice("Imagens baixadas. Abra o WhatsApp, na conversa do dirigente "
-        +"toque no clipe de anexar e escolha as imagens do território "+t.number+".")})}
+      markQuadraPart(t,idx,"baixada");
+      showNotice("Parte "+(idx+1)+" baixada. Abra o WhatsApp, na conversa do "
+        +"dirigente toque no clipe de anexar e escolha estas imagens do "
+        +"território "+t.number+".")})}
   var shareData={files:files},podeCompartilhar=false;
   try{podeCompartilhar=!!(navigator.share&&navigator.canShare
     &&navigator.canShare(shareData))}catch(e){podeCompartilhar=false}
   if(podeCompartilhar){
     navigator.share(shareData).then(function(){
-      showNotice("Mapa total e quadras do território "+t.number
-        +" enviados ✓ Escolha o WhatsApp e o dirigente.")})
+      markQuadraPart(t,idx,"enviada");
+      showNotice("Parte "+(idx+1)+" de "+partes.length+" enviada ✓ "
+        +(idx+1<partes.length
+          ?"Agora toque na parte "+(idx+2)+" para continuar."
+          :"Pronto: o dirigente já tem o mapa total e as quadras."))})
     .catch(function(err){
       /* a pessoa cancelou: não faz nada. Qualquer outra falha
-         cai no plano B: baixar as imagens uma a uma. */
+         cai no plano B: baixar as imagens desta parte. */
       if(err&&err.name==="AbortError")return;
       baixar()});
   }else baixar()}
