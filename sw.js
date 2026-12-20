@@ -4,11 +4,16 @@
    continuam guardados pelo próprio aplicativo e sincronizam com o
    servidor quando a internet volta — este arquivo nunca guarda nem
    intercepta as chamadas ao servidor de sincronização. */
-var CACHE = "territorios-app-v30";
+var CACHE = "territorios-app-v31";
+/* O manifesto (manifest.webmanifest) NÃO entra no precache: a cor da
+   barra de navegação do aplicativo instalado vem do theme_color do
+   manifesto gravado na instalação. Se o manifesto velho ficasse no
+   cache, uma reinstalação pegaria a cor antiga (foi o que aconteceu
+   com a barrinha verde). Manifesto e ícones do aplicativo são sempre
+   buscados na rede primeiro (ver fetch abaixo). */
 var CORE = [
   "./",
   "./index.html",
-  "./manifest.webmanifest",
   "./assets/pwa/icone-192.png",
   "./assets/pwa/icone-512.png",
   "./assets/icones/icone-painel.png",
@@ -29,8 +34,13 @@ for (var i = 1; i <= 20; i++) {
 }
 self.addEventListener("install", function (e) {
   e.waitUntil(
-    caches.open(CACHE).then(function (c) { return c.addAll(CORE); })
-      .then(function () { return self.skipWaiting(); })
+    caches.open(CACHE).then(function (c) {
+      /* arquivo por arquivo: se um faltar, os outros entram mesmo
+         assim — um precache quebrado congelaria as atualizações */
+      return Promise.all(CORE.map(function (u) {
+        return c.add(u).catch(function () { return null; });
+      }));
+    }).then(function () { return self.skipWaiting(); })
   );
 });
 self.addEventListener("activate", function (e) {
@@ -48,6 +58,26 @@ self.addEventListener("fetch", function (e) {
   var url = new URL(req.url);
   /* sincronização e login: sempre rede, nunca cache */
   if (url.origin !== self.location.origin) return;
+  /* manifesto e ícones do aplicativo: rede primeiro, sem cache HTTP,
+     para a instalação/reinstalação sempre pegar a versão nova
+     (a cor da barrinha inferior vem do manifesto). O cache só entra
+     como reserva se estiver sem internet. */
+  if (req.destination === "manifest" ||
+      url.pathname.slice(-12) === ".webmanifest" ||
+      url.pathname.indexOf("/assets/pwa/") !== -1) {
+    e.respondWith(
+      fetch(req.url, { cache: "no-store" }).then(function (res) {
+        if (res && res.ok) {
+          var copy = res.clone();
+          caches.open(CACHE).then(function (c) { c.put(req, copy); });
+        }
+        return res;
+      }).catch(function () {
+        return caches.match(req);
+      })
+    );
+    return;
+  }
   if (req.mode === "navigate") {
     e.respondWith(
       fetch(req).then(function (res) {
