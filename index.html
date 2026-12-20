@@ -1551,12 +1551,14 @@ function quadrasSectionHtml(t){
       +(feita?"Trabalhada ✓":"Falta trabalhar")+'</span>'
       +(ruas?'<span class="qruas">'+esc(ruas)+'</span>':"")
       +'</span></button>'}).join("")+'</div>'
-  +'<p class="dim">O envio vai em <b>duas partes</b>: toque no botão, '
-  +'escolha o WhatsApp e o dirigente; assim que a parte 1 sair, o '
-  +'aplicativo já deixa a parte 2 pronta e destacada para o próximo '
-  +'toque. O dirigente repassa a cada dupla só as quadras dela.</p>'
+  +'<p class="dim">Neste envio vão <b>só as quadras</b> — o mapa '
+  +'completo já vai na imagem única. O envio vai em <b>duas partes</b>: '
+  +'toque no botão, escolha o WhatsApp e o dirigente; assim que a '
+  +'parte 1 sair, o aplicativo já deixa a parte 2 pronta e destacada '
+  +'para o próximo toque. O dirigente repassa a cada dupla só as '
+  +'quadras dela.</p>'
   +'<button type="button" class="btn whats block" id="qsend-main">'
-  +'Enviar mapa total e quadras para o dirigente</button>'
+  +'Enviar as quadras para o dirigente</button>'
   +'<div class="qnext" id="qnext" hidden>'
   +'<button type="button" class="btn whats block qnext-btn" id="qsend-next"></button></div>'
   +'<details class="qparts-resend"><summary>Reenviar uma parte</summary>'
@@ -1602,40 +1604,42 @@ function preloadQuadraFiles(t){
   if(entry)return entry;
   entry={ready:false,files:null,byNumero:{},quadraFiles:[],promise:null};
   quadraFilesCache[key]=entry;
-  var cartao=cartaoUrlFor(t);
-  var jobs=[fetchImageFile(mapaTotalUrl(t,qs),
-    "territorio-"+t.number+"-mapa-total.jpg",cartao)];
+  /* só as quadras: o mapa completo já vai na imagem única do
+     envio principal (decisão de Camargo, 19/12/2026 21h51) */
+  var jobs=[];
   qs.forEach(function(q){jobs.push(fetchImageFile(q.imagem,
     "territorio-"+t.number+"-quadra-"+q.numero+".jpg"))});
   entry.promise=Promise.all(jobs).then(function(files){
     entry.files=files;
-    entry.quadraFiles=files.slice(1);
-    qs.forEach(function(q,i){entry.byNumero[q.numero]=files[i+1]});
+    entry.quadraFiles=files;
+    qs.forEach(function(q,i){entry.byNumero[q.numero]=files[i]});
     entry.ready=true;
     return files}).catch(function(err){
     /* falhou: limpa a entrada para a próxima tentativa buscar de novo */
     delete quadraFilesCache[key];
     throw err});
   return entry}
-/* Envio em PARTES (correção de 19/12/2026): compartilhar as 12
-   imagens de uma vez é recusado no aparelho. O envio vai em
+/* Envio em PARTES (correção de 19/12/2026): compartilhar todas
+   as imagens de uma vez é recusado no aparelho. O envio vai em
    DUAS partes equilibradas (pedido de Camargo, 19/12/2026 21h49),
    cada parte com o seu próprio toque — o compartilhamento
    acontece colado no toque, com os arquivos pré-carregados.
-   Parte 1 = mapa total + primeira metade das quadras (Mapa 1:
-   Quadras 1 a 5); Parte 2 = o resto (Quadras 6 a 11). */
+   Só as QUADRAS vão nas partes: o mapa completo já vai na
+   imagem única do envio principal (Camargo, 19/12/2026 21h51).
+   Parte 1 = primeira metade das quadras (Mapa 1: Quadras 1 a 6);
+   Parte 2 = o resto (Quadras 7 a 11). */
 function quadraParts(t){
   var qs=quadrasOf(t),partes=[];
   if(!qs.length)return partes;
   if(qs.length===1){
-    partes.push({idx:0,comMapa:true,
+    partes.push({idx:0,
       numeros:[qs[0].numero]});
     return partes}
-  /* metade das imagens (mapa total + quadras) na parte 1 */
-  var naPrimeira=Math.max(1,Math.ceil((qs.length+1)/2)-1);
-  partes.push({idx:0,comMapa:true,
+  /* metade das quadras na parte 1 */
+  var naPrimeira=Math.ceil(qs.length/2);
+  partes.push({idx:0,
     numeros:qs.slice(0,naPrimeira).map(function(q){return q.numero})});
-  partes.push({idx:1,comMapa:false,
+  partes.push({idx:1,
     numeros:qs.slice(naPrimeira).map(function(q){return q.numero})});
   return partes}
 function quadraPartLabel(parte,total,t){
@@ -1643,9 +1647,8 @@ function quadraPartLabel(parte,total,t){
   var faixa=nums.length===1?("Quadra "+nums[0])
     :("Quadras "+nums[0]+" a "+nums[nums.length-1]);
   var base=total===1
-    ?("Enviar mapa total e quadras para o dirigente ("+(parte.comMapa?"mapa total + ":"")+faixa+")")
-    :("Enviar parte "+(parte.idx+1)+" de "+total+" ("
-      +(parte.comMapa?"mapa total + ":"")+faixa+")");
+    ?("Enviar as quadras para o dirigente ("+faixa+")")
+    :("Enviar parte "+(parte.idx+1)+" de "+total+" ("+faixa+")");
   var marca=quadraPartMark(t,parte.idx);
   return marca?(base+" — "+marca+" ✓"):base}
 var quadraPartsSent={};
@@ -1687,10 +1690,9 @@ function refreshQuadraParts(t,destacar){
       mainBtn.textContent="Todas as partes enviadas ✓"}
     else{mainBtn.disabled=false;
       mainBtn.textContent=feitas===0
-        ?"Enviar mapa total e quadras para o dirigente"
+        ?"Enviar as quadras para o dirigente"
         :("Enviar parte "+(prox+1)+" de "+partes.length
-          +" ("+(partes[prox].comMapa?"mapa total + ":"")
-          +quadraPartRange(partes[prox])+")")}}
+          +" ("+quadraPartRange(partes[prox])+")")}}
   if(nextWrap&&nextBtn){
     if(prox>0){
       var antMarca=quadraPartMark(t,prox-1)||"enviada";
@@ -1706,7 +1708,7 @@ function refreshQuadraParts(t,destacar){
   if(st){
     st.textContent=partes.length>1
       ?(feitas===partes.length
-        ?"Todas as partes enviadas ✓ O dirigente já tem o mapa total e as quadras."
+        ?"Todas as partes enviadas ✓ O dirigente já tem as quadras."
         :(feitas===0
           ?"O envio vai em "+partes.length+" partes — toque no botão para começar."
           :("Partes enviadas: "+feitas+" de "+partes.length
@@ -1717,7 +1719,6 @@ function sendQuadraPart(t,idx,btn){
   var entry=preloadQuadraFiles(t);
   function arquivosDaParte(){
     var files=[];
-    if(parte.comMapa)files.push(entry.files[0]);
     parte.numeros.forEach(function(n){files.push(entry.byNumero[n])});
     return files}
   if(!entry||!entry.ready){
@@ -1749,7 +1750,7 @@ function sendQuadraPart(t,idx,btn){
       showNotice("Parte "+(idx+1)+" de "+partes.length+" enviada ✓ "
         +(idx+1<partes.length
           ?"Agora toque na parte "+(idx+2)+" para continuar."
-          :"Pronto: o dirigente já tem o mapa total e as quadras."))})
+          :"Pronto: o dirigente já tem as quadras."))})
     .catch(function(err){
       /* a pessoa cancelou: não faz nada. Qualquer outra falha
          cai no plano B: baixar as imagens desta parte. */
