@@ -2107,36 +2107,101 @@ function oneTouchMessage(t,a){
     base=messageFromTemplate(state.templates[0].body,t,p,a);
   }
   return finalMessageFromEdited(base,t,p,a)}
+/* Pré-geração da imagem única do envio em um toque: a imagem
+   fica pronta assim que a tela do território designado abre.
+   No toque, navigator.share é chamado na hora, sem gerar a
+   imagem depois do toque — gerar depois faz o Android recusar
+   o compartilhamento. A chave inclui mensagem, saudação, mapa,
+   campos do território e dados da designação: se qualquer um
+   mudar, a imagem antiga não é usada e uma nova é preparada. */
+var oneTouchCache={};
+function oneTouchHash(v){
+  var str=String(v||""),h=5381;
+  for(var i=0;i<str.length;i++)h=((h<<5)+h+str.charCodeAt(i))>>>0;
+  return str.length+":"+h.toString(36)}
+function oneTouchKey(t,a,msg){
+  var p=pubById(a.publisherId)||{name:a.publisherName||"",phone:""};
+  var info=lastReturnInfo(t.id);
+  return [t.id,a.id,msg,cardGreetingTemplate(),oneTouchHash(mapSrc(t)),
+    t.number,t.name||"",t.locality||"",t.type||"",
+    territoryDoNotVisit(t),territoryFixedObs(t),t.doVisit||"",
+    lastCompleted(t.id),info?ultimaObservacaoTexto(info):"",
+    a.publisherId||"",a.publisherName||"",a.kind||"",
+    a.assignedDate||"",a.dueDate||"",a.campaignId||"",
+    designationObs(a),p.name||"",
+    state.settings&&state.settings.congregation||"",
+    state.settings&&state.settings.locality||""].join("\u0001")}
+function preloadOneTouch(t,a){
+  if(!t||!a)return null;
+  var msg=oneTouchMessage(t,a),key=oneTouchKey(t,a,msg);
+  var cacheKey=String(t.id)+"|"+String(a.id);
+  var entry=oneTouchCache[cacheKey];
+  if(entry&&entry.key===key)return entry;
+  entry={key:key,msg:msg,ready:false,error:false,blob:null,file:null,promise:null};
+  oneTouchCache[cacheKey]=entry;
+  entry.promise=composeCardImage(t,a,cardGreetingTemplate(),msg)
+    .then(function(blob){
+      entry.blob=blob;
+      entry.file=new File([blob],"territorio-"+t.number+".jpg",
+        {type:blob.type||"image/jpeg"});
+      entry.ready=true;
+      return entry})
+    .catch(function(){
+      entry.error=true;
+      if(oneTouchCache[cacheKey]===entry)delete oneTouchCache[cacheKey];
+      return entry});
+  return entry}
 function sendOneTouch(t,a){
   var p=pubById(a.publisherId)||{name:a.publisherName||"",phone:""};
   var btn=$("#waimg"),label=btn?btn.textContent:"";
-  if(btn){btn.disabled=true;btn.textContent="Gerando a imagem única…"}
-  var msg=oneTouchMessage(t,a);
+  var entry=preloadOneTouch(t,a);
+  function restore(){if(btn&&btn.isConnected!==false){
+    btn.disabled=false;btn.textContent=label}}
+  if(!entry||!entry.ready){
+    /* imagem ainda não pronta: prepara e pede um novo toque —
+       compartilhar depois da espera pode ser recusado */
+    if(btn){btn.disabled=true;btn.textContent="Preparando a imagem única…"}
+    if(!entry){restore();return}
+    entry.promise.then(function(){
+      restore();
+      if(entry.ready&&oneTouchKey(t,a,oneTouchMessage(t,a))===entry.key){
+        showNotice("Imagem única pronta ✓ Toque de novo em “Enviar para "
+          +firstName(pubNameOf(a))+" pelo WhatsApp”.")}
+      else if(entry.error){
+        showError("Não consegui gerar a imagem única agora. Toque em “Editar mensagem” "
+          +"para ver a prévia e enviar por lá.");
+        whatsModal(t,a,"imagem")}
+      else{
+        /* a mensagem/designação mudou durante a preparação:
+           prepara a versão atual e pede um novo toque */
+        preloadOneTouch(t,a);
+        showNotice("A mensagem foi atualizada. Toque de novo para enviar a imagem nova.")}});
+    return}
+  /* arquivo pronto: compartilha AGORA, colado no toque, sem
+     nenhuma espera antes do navigator.share */
+  var file=entry.file,blob=entry.blob,msg=entry.msg;
+  function downloaded(){
+    copyText(msg,function(){},function(){},true);
+    download(file.name,blob);restore();
+    showNotice("A imagem foi baixada ("+file.name+"). Abra o WhatsApp, "
+      +"na conversa de "+p.name+" toque no clipe de anexar e escolha essa imagem. "
+      +"A mensagem em texto também ficou copiada neste aparelho.")}
+  var shareData={files:[file]},podeCompartilhar=false;
+  try{podeCompartilhar=!!(navigator.share&&navigator.canShare
+    &&navigator.canShare(shareData))}catch(e){podeCompartilhar=false}
+  if(!podeCompartilhar){downloaded();return}
+  if(btn){btn.disabled=true;btn.textContent="Abrindo o WhatsApp…"}
+  var sharePromise;
+  try{sharePromise=navigator.share(shareData)}
+  catch(err){downloaded();return}
+  /* a mensagem em texto continua copiada como reserva */
   copyText(msg,function(){},function(){},true);
-  composeCardImage(t,a,cardGreetingTemplate(),msg).then(function(blob){
-    var file=new File([blob],"territorio-"+t.number+".jpg",
-      {type:blob.type||"image/jpeg"});
-    function done(){if(btn){btn.disabled=false;btn.textContent=label}}
-    if(navigator.canShare&&navigator.canShare({files:[file]})&&navigator.share){
-      navigator.share({files:[file]}).then(function(){done();
-        showNotice("Imagem única enviada para "+p.name+" ✓ Cartão e mensagem "
-          +"deste território juntos, sem link. Para editar a mensagem antes "
-          +"de enviar, toque em “Editar mensagem”.")})
-      .catch(function(err){done();
-        if(!err||err.name!=="AbortError"){
-          download(file.name,blob);
-          showNotice("A imagem foi baixada ("+file.name+"). Abra o WhatsApp, "
-            +"na conversa de "+p.name+" toque no clipe de anexar e escolha essa imagem.")}});
-    }else{
-      done();download(file.name,blob);
-      showNotice("A imagem foi baixada ("+file.name+"). Abra o WhatsApp, "
-        +"na conversa de "+p.name+" toque no clipe de anexar e escolha essa imagem. "
-        +"A mensagem em texto também ficou copiada neste aparelho.")}})
-  .catch(function(){
-    if(btn){btn.disabled=false;btn.textContent=label}
-    showError("Não consegui gerar a imagem única agora. Toque em “Editar mensagem” "
-      +"para ver a prévia e enviar por lá.");
-    whatsModal(t,a,"imagem")})}
+  sharePromise.then(function(){restore();
+    showNotice("Imagem única enviada para "+p.name+" ✓ Cartão e mensagem "
+      +"deste território juntos, sem link. Para editar a mensagem antes "
+      +"de enviar, toque em “Editar mensagem”.")})
+  .catch(function(err){restore();
+    if(!err||err.name!=="AbortError")downloaded()})}
 /* Aplicativo instalável (Melhoria 1) */
 var deferredInstall=null;
 window.addEventListener("beforeinstallprompt",function(e){
@@ -2454,6 +2519,9 @@ function viewTerritory(v,t){
   var ab=$("#assignbtn");if(ab)ab.onclick=function(){assignForm(t)};
   var rb=$("#returnbtn");if(rb)rb.onclick=function(){returnForm(t,a)};
   var wi=$("#waimg");if(wi)wi.onclick=function(){sendOneTouch(t,a)};
+  /* pré-gera a imagem única já na abertura da tela: no toque,
+     o compartilhamento precisa acontecer na hora */
+  if(a)preloadOneTouch(t,a);
   wireQuadras(t);
   $("#prints12").onclick=function(){printHtml("Cartão de Mapa de Território (S-12)",
     state.settings.congregation+" — "+state.settings.locality,s12Html(t,true))};
