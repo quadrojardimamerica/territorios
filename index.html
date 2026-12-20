@@ -313,6 +313,29 @@ table.s13 tbody tr.sub2 td,table.s13 td.terrno,table.s13 td.lastdone{
 .hist{margin:0;padding:0;list-style:none}
 .hist li{padding:12px 0;border-bottom:1px solid var(--border)}
 .hist li:last-child{border-bottom:0}
+.covnums{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:10px 0}
+.covnum{background:var(--surface2);border:2px solid var(--border);border-radius:16px;
+  padding:14px 8px;text-align:center}
+.covnum b{display:block;font-size:38px;line-height:1.1}
+.covnum span{font-size:16px;color:var(--dim);font-weight:700}
+.covloc{margin:12px 0}
+.covloc .covloc-top{display:flex;justify-content:space-between;gap:10px;font-size:19px}
+.printcheck{display:flex;gap:10px;align-items:center;font-size:19px;padding:10px 4px;
+  border-bottom:1px solid var(--border)}
+.printcheck input{width:26px;height:26px;flex:0 0 auto}
+.qrwrap{display:flex;gap:14px;align-items:center;margin-top:12px}
+.qrwrap svg{flex:0 0 auto;background:#fff;border:1px solid #999}
+.qrwrap .qrtxt{font-size:16px}
+.qrbig{text-align:center}
+.qrbig svg{background:#fff;border:1px solid #999}
+.cardsgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:16px}
+.cardsgrid .s12{margin:0}
+@media print{
+  #printarea .cardsgrid{grid-template-columns:1fr 1fr;gap:8mm}
+  #printarea .s12print{page-break-inside:avoid;break-inside:avoid}
+  #printarea .s12{padding:8px}
+  #printarea .s12 img.map{max-height:62mm;object-fit:contain}
+}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:10px 0}
 .kv dt{font-weight:800;color:var(--dim)} .kv dd{margin:0}
 footer{color:var(--dim);text-align:center;padding:26px 10px 8px;font-size:16px}
@@ -848,6 +871,7 @@ function seedState(){
     assignments:[],
     campaigns:[],
     templates:defaultTemplates(),
+    history:[],
     ideas:[]};
 }
 /* Campos por território (não-visitar, observações fixas e mensagem
@@ -867,6 +891,7 @@ function normalizeTerritoryData(){
     if(a.sendObservation==null){a.sendObservation="";changed=true}
     if(!Array.isArray(a.quadrasFeitas)){a.quadrasFeitas=[];changed=true}});
   if(!Array.isArray(state.quadras)){state.quadras=[];changed=true}
+  if(!Array.isArray(state.history)){state.history=[];changed=true}
   /* Quadras recortadas por Camargo (espaço Recortar Quadras): as
      11 quadras do território 01, com as ruas exatamente como ele
      salvou. O mapa total é o mapa ORIGINAL, limpo, sem marcações
@@ -1017,6 +1042,33 @@ function saveLocalOnly(){try{localStorage.setItem(LS_KEY,JSON.stringify(cleanSta
 /* Toda alteração feita pela pessoa passa por aqui: guarda no aparelho
    e agenda o envio para o servidor (sincronização automática). */
 function save(){saveLocalOnly();markLocalChange()}
+/* ===== histórico de alterações =====
+   Quem fez o quê e quando, guardado nos dados (sincroniza para o
+   outro aparelho). Guarda as últimas 200 ações; cada registro tem
+   id próprio, então a sincronização junta os dois lados sem
+   duplicar. Fica em Relatórios → "Histórico de alterações". */
+var HISTORY_MAX=200;
+function historyAuthor(){
+  var email=(typeof session!=="undefined"&&session&&session.email)?session.email:"";
+  return email}
+function historyAuthorLabel(email){
+  if(!email)return "neste aparelho";
+  if(email==="apctccjdr@gmail.com")return "Camargo ("+email+")";
+  if(email==="jamenson.lisboa14@gmail.com")return "Jamenson ("+email+")";
+  return email}
+function logHistory(action,text){
+  if(!state)return;
+  if(!Array.isArray(state.history))state.history=[];
+  state.history.push({id:uid(),at:new Date().toISOString(),
+    by:historyAuthor(),action:action,text:text});
+  if(state.history.length>HISTORY_MAX)
+    state.history=state.history.slice(state.history.length-HISTORY_MAX)}
+function historySorted(){
+  return (state.history||[]).map(function(h,i){return {h:h,i:i}})
+    .sort(function(a,b){
+      var c=String(b.h.at||"").localeCompare(String(a.h.at||""));
+      return c||b.i-a.i})
+    .map(function(x){return x.h})}
 /* ===== utilidades ===== */
 function $(s,r){return (r||document).querySelector(s)}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){
@@ -1025,6 +1077,13 @@ function todayStr(){var d=new Date();var l=new Date(d.getTime()-d.getTimezoneOff
   return l.toISOString().slice(0,10)}
 function fmt(iso){if(!iso)return "—";var p=String(iso).slice(0,10).split("-");
   return p.length===3?p[2]+"/"+p[1]+"/"+p[0]:iso}
+function fmtDateTime(iso){
+  if(!iso)return "—";
+  var d=new Date(iso);
+  if(isNaN(d.getTime()))return fmt(iso);
+  var hh=String(d.getHours());if(hh.length<2)hh="0"+hh;
+  var mm=String(d.getMinutes());if(mm.length<2)mm="0"+mm;
+  return fmt(iso)+" às "+hh+"h"+mm}
 function addMonths(iso,m){var d=new Date(iso+"T12:00:00");d.setMonth(d.getMonth()+m);
   var l=new Date(d.getTime()-d.getTimezoneOffset()*60000);return l.toISOString().slice(0,10)}
 function daysBetween(a,b){return Math.round((new Date(b+"T12:00:00")-new Date(a+"T12:00:00"))/86400000)}
@@ -2357,6 +2416,10 @@ function s12Html(t,forPrint){
   +(territoryFixedObs(t)?'<div><b>Observações fixas deste território:</b> '+esc(territoryFixedObs(t))+'</div>':"")
   +(t.doVisit?'<div><b>Visitar:</b> '+esc(semChaves(t.doVisit))+'</div>':"")
   +(t.notes?'<div style="margin-top:6px">'+esc(t.notes)+'</div>':"")
+  +(forPrint?'<div class="qrwrap">'+qrSvg(territoryLink(t),110)
+    +'<span class="qrtxt"><b>QR code deste território</b><br>'
+    +'Aponte a câmera para abrir o território '+esc(t.number)
+    +' no aplicativo.</span></div>':"")
   +'</div></div>'}
 function viewTerritory(v,t){
   if(!t){selTerr=null;return render()}
@@ -2450,7 +2513,8 @@ function viewTerritory(v,t){
   +'<section class="card"><h3 style="margin:0 0 6px">Link direto deste território</h3>'
   +'<p style="margin:4px 0">Este é o link do <b>território '+esc(t.number)+'</b> — quem abrir cai direto neste cartão, com o mapa, o prazo e os “não visitar”. Ele <b>não vai dentro da mensagem</b> do WhatsApp; fica aqui só para você copiar e mandar separado, se quiser.</p>'
   +'<button type="button" class="btn primary block copylink" id="copylink">Copiar link deste território</button>'
-  +'<p class="linkbox" id="territorylink">'+esc(territoryLink(t))+'</p></section>'
+  +'<p class="linkbox" id="territorylink">'+esc(territoryLink(t))+'</p>'
+  +'<div class="btnrow"><button type="button" class="btn" id="qrbtn">QR code deste território</button></div></section>'
   +'<section class="card"><h3 style="margin:0 0 6px">Cartão e cadastro</h3>'
   +'<div class="btnrow" style="margin-bottom:0">'
   +'<button type="button" class="btn" id="prints12">Abrir cartão S-12 para imprimir / PDF</button>'
@@ -2497,6 +2561,8 @@ function viewTerritory(v,t){
     t.doNotVisit=cleanObsText(val("terr-donot"));
     t.fixedObservations=cleanObsText(val("terr-fixedobs"));
     syncSavedMessageTerritoryFields(t,oldDoNot,oldFixed);
+    logHistory("territorio","Não-visitar e observações do território "
+      +t.number+" editados");
     save();render();
     showNotice("Não-visitar e observações do território "+t.number
       +" salvos ✓ Eles vão automaticamente na mensagem e na imagem única dele.")};
@@ -2514,6 +2580,7 @@ function viewTerritory(v,t){
         showNotice("Mensagem própria do território "+t.number
           +" apagada. O próximo envio recomeça do modelo.")})};
   $("#copylink").onclick=function(){copyTerritoryLink(t)};
+  var qrb=$("#qrbtn");if(qrb)qrb.onclick=function(){qrTerritoryModal(t)};
   $("#mapbtn").onclick=function(){openMapZoom(mapSrc(t),"Território "+t.number+" — "+(t.locality||""))};
   var cm=$("#changemap");if(cm)cm.onclick=function(){pickMapImage(t)};
   var ab=$("#assignbtn");if(ab)ab.onclick=function(){assignForm(t)};
@@ -2613,7 +2680,10 @@ function assignForm(t){
       returnedDate:null,returnKind:null,returnNotes:"",keepNotes:"",
       campaignId:val("f-camp")||null,notes:val("f-notes"),sendObservation:""};
     var infoAntes=lastReturnInfo(t.id);
-    state.assignments.push(a);save();closeModal();selTerr=t.id;render();
+    state.assignments.push(a);
+    logHistory("designar","Território "+t.number+" designado para "
+      +((pubById(a.publisherId)||{}).name||"")+" até "+fmt(a.dueDate));
+    save();closeModal();selTerr=t.id;render();
     var p=pubById(a.publisherId);
     showNotice("Território "+t.number+" designado para "+(p?p.name:"")+" até "+fmt(a.dueDate)
       +". Agora toque em “Enviar pelo WhatsApp”"
@@ -2709,6 +2779,9 @@ function returnForm(t,a){
       returnKind:null,returnNotes:"",keepNotes:"",
       campaignId:a.campaignId,notes:"Nova cobertura",sendObservation:"",
       quadrasFeitas:(a.quadrasFeitas||[]).slice()})}
+    logHistory("devolver","Território "+t.number+" devolvido por "+nome
+      +" em "+fmt(rdate)+" ("+(a.returnKind==="completo"?"completo":"parcial")+")"
+      +(fica?" — continua com "+nome+" para nova cobertura":""));
     save();closeModal();render();
     showNotice("Território "+t.number+" devolvido por "+nome+" em "+fmt(rdate)
       +" ("+(a.returnKind==="completo"?"completo":"parcial")+"), registrado no S-13. "
@@ -2758,6 +2831,9 @@ function territoryForm(t){
     syncSavedMessageTerritoryFields(t,oldDoNot,oldFixed);
     if(isNew){t.id=uid();t.mapAsset="assets/cartao-01.jpg";
       state.territories.push(t);selTerr=t.id}
+    logHistory("territorio",isNew
+      ?"Território "+num+" criado"
+      :"Território "+num+" editado");
     save();closeModal();render();showNotice("Território "+num+" salvo.")};
   var del=$("#f-del");if(del)del.onclick=function(){
     confirmModal("Excluir território "+t.number+"?",
@@ -2767,6 +2843,7 @@ function territoryForm(t){
         state.assignments=state.assignments.filter(function(x){return x.territoryId!==t.id});
         state.campaigns.forEach(function(c){if(c.covered)delete c.covered[t.id]});
         deleteCustomMap(t.id);
+        logHistory("territorio","Território "+t.number+" excluído");
         selTerr=null;save();render();showNotice("Território excluído.")})};
 }
 /* ===== menu Mais: o que se usa de vez em quando ===== */
@@ -2965,6 +3042,9 @@ function publisherForm(p){
     p.privilege=p.privileges.join(" · ");
     p.group=val("f-group");p.notes=val("f-notes");
     if(isNew){p.id=uid();state.publishers.push(p);pubSearch=""}
+    logHistory("publicador",isNew
+      ?"Publicador "+p.name+" adicionado"
+      :"Publicador "+p.name+" editado");
     save();closeModal();render();
     var pg=pubPrivGroup(p);
     showNotice(isNew?p.name+" adicionado à lista de publicadores"+(pg?" ("+pg+")":"")+" e salvo neste aparelho."
@@ -3005,6 +3085,7 @@ function deletePublisher(p){
     state.assignments.forEach(function(a){
       if(a.publisherId===p.id)a.publisherName=p.name});
     state.publishers=state.publishers.filter(function(x){return x.id!==p.id});
+    logHistory("publicador","Publicador "+p.name+" excluído");
     selPub=null;tab="publicadores";save();closeModal();render();
     showNotice(p.name+" excluído da lista de publicadores."
       +(hist.length?" O histórico dele continua registrado no S-13.":""))};
@@ -3827,6 +3908,90 @@ function s13Csv(yearStart){
 function csvCell(s){var v=String(s==null?"":s);
   if(/^[=+\-@\t\r]/.test(v))v="'"+v;
   return '"'+v.replace(/"/g,'""')+'"'}
+
+/* ===== relatório de cobertura =====
+   Ano de serviço atual (setembro a agosto): territórios concluídos
+   por completo, vencendo nos próximos 30 dias e cobertura por
+   bairro. Fica em Relatórios → "Cobertura". */
+function coverageData(){
+  var year=serviceYear(todayStr());
+  var start=year+"-09-01",end=(year+1)+"-08-31";
+  var covered={},coverages=0;
+  (state.assignments||[]).forEach(function(a){
+    if(a.returnKind==="completo"&&a.returnedDate
+      &&a.returnedDate>=start&&a.returnedDate<=end){
+      covered[a.territoryId]=true;coverages++}});
+  var byLoc={};
+  sortedTerr().forEach(function(t){
+    var loc=t.locality||"Sem localidade";
+    if(!byLoc[loc])byLoc[loc]={total:0,covered:0};
+    byLoc[loc].total++;
+    if(covered[t.id])byLoc[loc].covered++});
+  var due30=dueList().filter(function(x){return x.days<=30});
+  return {year:year,start:start,end:end,
+    coveredCount:Object.keys(covered).length,coverages:coverages,
+    total:state.territories.length,byLoc:byLoc,due30:due30}}
+function coverageCardHtml(){
+  var c=coverageData();
+  var locs=Object.keys(c.byLoc).sort(function(a,b){return a.localeCompare(b,"pt-BR")});
+  return '<section class="card"><h3 style="margin:0 0 6px;font-size:23px">Cobertura</h3>'
+  +'<p class="dim">Ano de Serviço '+(c.year+1)+' (set/'+c.year+' a ago/'+(c.year+1)
+  +'). “Coberto” é o território devolvido por completo neste ano de serviço.</p>'
+  +'<div class="covnums">'
+  +'<div class="covnum"><b>'+c.coveredCount+'/'+c.total+'</b><span>Territórios cobertos</span></div>'
+  +'<div class="covnum"><b>'+c.coverages+'</b><span>Coberturas completas</span></div>'
+  +'<div class="covnum"><b>'+c.due30.length+'</b><span>Vencendo em 30 dias</span></div>'
+  +'</div>'
+  +(c.due30.length
+    ?'<h4 style="margin:14px 0 6px;font-size:20px">Vencendo nos próximos 30 dias</h4>'
+      +c.due30.map(dueRowHtml).join("")
+    :'<p>Nenhum território vencendo nos próximos 30 dias ✓</p>')
+  +'<h4 style="margin:14px 0 6px;font-size:20px">Cobertura por bairro</h4>'
+  +locs.map(function(loc){
+      var d=c.byLoc[loc],pct=d.total?Math.round(d.covered/d.total*100):0;
+      return '<div class="covloc"><div class="covloc-top"><span><b>'+esc(loc)
+        +'</b></span><span>'+d.covered+' de '+d.total+' cobertos ('+pct+'%)</span></div>'
+        +'<div class="progress" role="progressbar" aria-valuenow="'+pct
+        +'" aria-valuemin="0" aria-valuemax="100"><i style="width:'+pct+'%"></i></div></div>'}).join("")
+  +'</section>'}
+function historyCardHtml(){
+  var list=historySorted();
+  return '<section class="card"><h3 style="margin:0 0 6px;font-size:23px">Histórico de alterações</h3>'
+  +'<p class="dim">Quem fez o quê e quando: designar, devolver, editar território ou publicador, limpar a S-13 e importar backup. Guarda as últimas 200 alterações e sincroniza entre os dois aparelhos.</p>'
+  +(list.length
+    ?'<ul class="hist">'+list.slice(0,100).map(function(h){
+        return '<li><b>'+esc(h.text)+'</b><br><span class="dim">'
+        +fmtDateTime(h.at)+' · '+esc(historyAuthorLabel(h.by))+'</span></li>'}).join("")
+      +'</ul>'
+      +(list.length>100?'<p class="dim">Mostrando as 100 mais recentes de '+list.length+'.</p>':"")
+    :'<p class="dim">Nenhuma alteração registrada ainda. As próximas designações, devoluções e edições vão aparecer aqui.</p>')
+  +'</section>'}
+function printCardsCardHtml(){
+  return '<section class="card"><h3 style="margin:0 0 6px;font-size:23px">Imprimir cartões</h3>'
+  +'<p class="dim">Cartões de Mapa de Território (S-12) em lote: moldura com o mapa, a localidade, o número, os “não visitar” e o QR code do território. Saem vários por folha A4, prontos para imprimir ou salvar em PDF.</p>'
+  +'<div class="btnrow"><button type="button" class="btn" id="r-cards-all">Marcar todos</button>'
+  +'<button type="button" class="btn" id="r-cards-none">Desmarcar todos</button></div>'
+  +sortedTerr().map(function(t){
+      return '<label class="printcheck"><input type="checkbox" name="r-card" value="'
+      +t.id+'" checked>Território '+esc(t.number)+' — '+esc(t.locality||"")+'</label>'}).join("")
+  +'<div class="btnrow"><button type="button" class="btn primary" id="r-cards-print">Abrir cartões para imprimir / PDF</button></div></section>'}
+function wirePrintCards(){
+  var all=$("#r-cards-all"),none=$("#r-cards-none"),pr=$("#r-cards-print");
+  function setAll(v){Array.prototype.forEach.call(
+    document.querySelectorAll('input[name="r-card"]'),function(el){el.checked=v})}
+  if(all)all.onclick=function(){setAll(true)};
+  if(none)none.onclick=function(){setAll(false)};
+  if(pr)pr.onclick=function(){
+    var ids=Array.prototype.map.call(
+      document.querySelectorAll('input[name="r-card"]:checked'),
+      function(el){return el.value});
+    if(!ids.length){showError("Marque pelo menos um território para imprimir.");return}
+    var sel=sortedTerr().filter(function(t){return ids.indexOf(t.id)>=0});
+    printHtml("Cartões de Mapa de Território (S-12)",
+      state.settings.congregation+" — "+state.settings.locality,
+      '<div class="cardsgrid">'+sel.map(function(t){
+        return '<div class="s12print">'+s12Html(t,true)+'</div>'}).join("")+'</div>')}}
+
 function viewReports(v){
   if(reportYear===null)reportYear=serviceYear(todayStr());
   var years=[];for(var y=serviceYear(todayStr())-2;y<=serviceYear(todayStr())+1;y++)years.push(y);
@@ -3842,11 +4007,13 @@ function viewReports(v){
   +'<div class="btnrow"><button type="button" class="btn primary" id="r-print">Abrir S-13 para imprimir / PDF</button>'
   +'<button type="button" class="btn" id="r-csv">Baixar S-13 em Excel (CSV)</button>'
   +'<button type="button" class="btn" id="r-terrcsv">Baixar lista de territórios (CSV)</button></div></section>'
-  +'<section class="card"><h3 style="margin:0 0 6px;font-size:23px">Cartões de Mapa de Território (S-12)</h3>'
-  +'<p class="dim">Abra um território e toque em “Abrir cartão S-12 para imprimir / PDF” — sai a moldura com o mapa, a localidade, o número e os “não visitar”.</p>'
-  +'<div class="btnrow"><button type="button" class="btn" id="r-goterr">Ir para os territórios</button></div></section>'
+  +coverageCardHtml()
+  +printCardsCardHtml()
+  +historyCardHtml()
   +backupCardHtml();
-  wireBackMais();wireBackup();
+  wireBackMais();wireBackup();wirePrintCards();
+  Array.prototype.forEach.call(v.querySelectorAll("[data-open-terr]"),function(b){
+    b.onclick=function(){openTerritory(b.getAttribute("data-open-terr"))}});
   $("#r-year").onchange=function(e){reportYear=parseInt(e.target.value,10);viewReports(v)};
   $("#r-print").onclick=function(){printS13(reportYear)};
   $("#r-csv").onclick=function(){
@@ -3863,7 +4030,6 @@ function viewReports(v){
         t.doNotVisit,t.doVisit,t.notes].map(csvCell).join(";"))});
     download("territorios.csv","\ufeff"+lines.join("\r\n"),"text/csv;charset=utf-8");
     showNotice("Lista de territórios em Excel (CSV) baixada.")};
-  $("#r-goterr").onclick=function(){tab="territorios";render()};
   $("#r-clears13").onclick=clearS13Modal;
 }
 /* Limpar a S-13 (pedido de Camargo, para apagar designações de
@@ -3902,6 +4068,8 @@ function clearS13Modal(){
 function doClearS13(withBackup){
   state.assignments=[];
   (state.campaigns||[]).forEach(function(c){c.covered={}});
+  logHistory("s13","S-13 limpa (designações e devoluções apagadas)"
+    +(withBackup?" — com backup baixado antes":""));
   save();closeModal();render();
   showNotice("S-13 limpa ✓ Todas as designações e devoluções foram apagadas e os "
     +"territórios estão livres. Territórios, mapas, irmãos e modelos continuam."
@@ -3930,6 +4098,220 @@ function printS13(yearStart){
   pa.classList.add("show");pa.scrollTop=0;
   $("#printback").onclick=function(){pa.classList.remove("show");pa.innerHTML="";maybeApplyQueuedRemote()};
 }
+
+/* ===== QR code (geração própria, sem biblioteca externa) =====
+   Modo byte, correção de erro M, versões 1 a 6 — cobre com folga
+   o link direto de cada território. O QR só aparece no cartão
+   impresso e na janela "QR code deste território" (Mais opções):
+   nunca vai na mensagem nem na imagem do WhatsApp. */
+var QR_M_TABLE={
+  1:{ec:10,blocks:[[1,16]],align:[]},
+  2:{ec:16,blocks:[[1,28]],align:[6,18]},
+  3:{ec:26,blocks:[[1,44]],align:[6,22]},
+  4:{ec:18,blocks:[[2,32]],align:[6,26]},
+  5:{ec:24,blocks:[[2,43]],align:[6,30]},
+  6:{ec:16,blocks:[[4,27]],align:[6,34]}};
+var QR_GF_EXP=[],QR_GF_LOG=[];
+(function(){var x=1;for(var i=0;i<255;i++){QR_GF_EXP[i]=x;QR_GF_LOG[x]=i;
+  x<<=1;if(x&0x100)x^=0x11d}for(var j=255;j<512;j++)QR_GF_EXP[j]=QR_GF_EXP[j-255]})();
+function qrGfMul(a,b){return(a&&b)?QR_GF_EXP[QR_GF_LOG[a]+QR_GF_LOG[b]]:0}
+function qrRsDivisor(degree){
+  var result=[];for(var i=0;i<degree-1;i++)result.push(0);result.push(1);
+  var root=1;
+  for(var i=0;i<degree;i++){
+    for(var j=0;j<result.length;j++){
+      result[j]=qrGfMul(result[j],root);
+      if(j+1<result.length)result[j]^=result[j+1]}
+    root=qrGfMul(root,0x02)}
+  return result}
+function qrRsRemainder(data,divisor){
+  var result=divisor.map(function(){return 0});
+  data.forEach(function(b){
+    var factor=b^result.shift();result.push(0);
+    divisor.forEach(function(coef,i){result[i]^=qrGfMul(coef,factor)})});
+  return result}
+function qrUtf8Bytes(text){
+  var out=[],enc=encodeURIComponent(text);
+  for(var i=0;i<enc.length;i++){
+    if(enc[i]==="%"){out.push(parseInt(enc.substr(i+1,2),16));i+=2}
+    else out.push(enc.charCodeAt(i))}
+  return out}
+function qrDataCodewords(bytes,version){
+  var spec=QR_M_TABLE[version];
+  var dataTotal=spec.blocks.reduce(function(n,b){return n+b[0]*b[1]},0);
+  var bits=[];
+  function pushBits(val,len){for(var i=len-1;i>=0;i--)bits.push((val>>>i)&1)}
+  pushBits(0x4,4);pushBits(bytes.length,8);
+  bytes.forEach(function(b){pushBits(b,8)});
+  var cap=dataTotal*8;
+  var term=Math.min(4,cap-bits.length);
+  for(var i=0;i<term;i++)bits.push(0);
+  while(bits.length%8)bits.push(0);
+  var pad=[0xec,0x11],pi=0;
+  while(bits.length<cap){pushBits(pad[pi%2],8);pi++}
+  var cw=[];
+  for(var k=0;k<bits.length;k+=8){
+    var v=0;for(var j=0;j<8;j++)v=(v<<1)|bits[k+j];cw.push(v)}
+  return cw}
+function qrInterleave(dataCw,version){
+  var spec=QR_M_TABLE[version],divisor=qrRsDivisor(spec.ec);
+  var blocks=[],pos=0;
+  spec.blocks.forEach(function(bg){
+    for(var n=0;n<bg[0];n++){
+      var block=dataCw.slice(pos,pos+bg[1]);pos+=bg[1];
+      blocks.push({data:block,ec:qrRsRemainder(block,divisor)})}});
+  var out=[],maxData=Math.max.apply(null,blocks.map(function(b){return b.data.length}));
+  for(var i=0;i<maxData;i++)blocks.forEach(function(b){
+    if(i<b.data.length)out.push(b.data[i])});
+  for(var e=0;e<spec.ec;e++)blocks.forEach(function(b){out.push(b.ec[e])});
+  return out}
+function qrMatrix(text){
+  var bytes=qrUtf8Bytes(text),version=0;
+  for(var v=1;v<=6;v++){
+    var dataTotal=QR_M_TABLE[v].blocks.reduce(function(n,b){return n+b[0]*b[1]},0);
+    if(bytes.length<=dataTotal-2){version=v;break}}
+  if(!version)return null;
+  var size=version*4+17;
+  var mod=[],func=[];
+  for(var y=0;y<size;y++){mod.push([]);func.push([]);
+    for(var x=0;x<size;x++){mod[y].push(false);func[y].push(false)}}
+  function setF(x,y,val){
+    if(x>=0&&x<size&&y>=0&&y<size){mod[y][x]=!!val;func[y][x]=true}}
+  /* padrões de localização (3 cantos) + separadores */
+  function finder(cx,cy){
+    for(var dy=-4;dy<=4;dy++)for(var dx=-4;dx<=4;dx++){
+      var d=Math.max(Math.abs(dx),Math.abs(dy));
+      setF(cx+dx,cy+dy,d!==2&&d!==4)}}
+  finder(3,3);finder(size-4,3);finder(3,size-4);
+  /* alinhamento */
+  var centers=QR_M_TABLE[version].align;
+  centers.forEach(function(cy){centers.forEach(function(cx){
+    if((cx===centers[0]&&cy===centers[0])
+      ||(cx===centers[0]&&cy===centers[centers.length-1])
+      ||(cx===centers[centers.length-1]&&cy===centers[0]))return;
+    for(var dy=-2;dy<=2;dy++)for(var dx=-2;dx<=2;dx++)
+      setF(cx+dx,cy+dy,Math.max(Math.abs(dx),Math.abs(dy))!==1)})});
+  /* temporização */
+  for(var i=0;i<size;i++){
+    if(!func[6][i])setF(i,6,i%2===0);
+    if(!func[i][6])setF(6,i,i%2===0)}
+  /* reserva da informação de formato + módulo escuro
+     (sem tocar nos módulos de temporização (8,6) e (6,8)) */
+  for(var f=0;f<=5;f++)setF(8,f,false);
+  setF(8,7,false);setF(8,8,false);setF(7,8,false);
+  for(var f2=0;f2<=5;f2++)setF(f2,8,false);
+  for(var g=0;g<8;g++)setF(size-1-g,8,false);
+  for(var g2=0;g2<7;g2++)setF(8,size-1-g2,false);
+  setF(8,size-8,true);
+  /* dados */
+  var allCw=qrInterleave(qrDataCodewords(bytes,version),version);
+  var bits=[];
+  allCw.forEach(function(cw){for(var i=7;i>=0;i--)bits.push((cw>>>i)&1)});
+  var remainder={1:0,2:7,3:7,4:7,5:7,6:7}[version];
+  for(var r=0;r<remainder;r++)bits.push(0);
+  var bitIdx=0;
+  for(var right=size-1;right>=1;right-=2){
+    if(right===6)right=5;
+    for(var vert=0;vert<size;vert++){
+      for(var j=0;j<2;j++){
+        var x=right-j;
+        var upward=((right+1)&2)===0;
+        var y=upward?size-1-vert:vert;
+        if(!func[y][x]&&bitIdx<bits.length){mod[y][x]=bits[bitIdx++]===1}}}}
+  function maskBit(mask,x,y){
+    switch(mask){
+      case 0:return (x+y)%2===0;
+      case 1:return y%2===0;
+      case 2:return x%3===0;
+      case 3:return (x+y)%3===0;
+      case 4:return (Math.floor(y/2)+Math.floor(x/3))%2===0;
+      case 5:return (x*y)%2+(x*y)%3===0;
+      case 6:return ((x*y)%2+(x*y)%3)%2===0;
+      case 7:return ((x+y)%2+(x*y)%3)%2===0}
+    return false}
+  function formatBits(mask){
+    var data=(0<<3)|mask; /* M = 00 */
+    var rem=data;
+    for(var i=0;i<10;i++)rem=(rem<<1)^(((rem>>>9)&1)?0x537:0);
+    return ((data<<10)|rem)^0x5412}
+  function placeFormat(m,mask){
+    var bitsF=formatBits(mask);
+    function gb(i){return ((bitsF>>>i)&1)!==0}
+    function sf(x,y,val){m[y][x]=!!val}
+    for(var i=0;i<=5;i++)sf(8,i,gb(i));
+    sf(8,7,gb(6));sf(8,8,gb(7));sf(7,8,gb(8));
+    for(var k=9;k<15;k++)sf(14-k,8,gb(k));
+    for(var a=0;a<8;a++)sf(size-1-a,8,gb(a));
+    for(var b=8;b<15;b++)sf(8,size-15+b,gb(b));
+    sf(8,size-8,true)}
+  function penalty(m){
+    var score=0;
+    function runPenalty(line){
+      var pen=0,runColor=line[0],runLen=1;
+      for(var i=1;i<line.length;i++){
+        if(line[i]===runColor)runLen++;
+        else{if(runLen>=5)pen+=(runLen-5)+3;runColor=line[i];runLen=1}}
+      if(runLen>=5)pen+=(runLen-5)+3;
+      return pen}
+    var x,y;
+    for(y=0;y<size;y++){score+=runPenalty(m[y]);
+      score+=runPenalty(m.map(function(row){return row[y]}))}
+    for(y=0;y<size-1;y++)for(x=0;x<size-1;x++)
+      if(m[y][x]===m[y][x+1]&&m[y][x]===m[y+1][x]&&m[y][x]===m[y+1][x+1])score+=3;
+    function patternPenalty(line){
+      var pen=0;
+      for(var i=0;i+6<line.length;i++){
+        if(line[i]&&!line[i+1]&&line[i+2]&&line[i+3]&&line[i+4]&&!line[i+5]&&line[i+6]){
+          var before=i>=4&&!line[i-1]&&!line[i-2]&&!line[i-3]&&!line[i-4];
+          var after=i+10<line.length&&!line[i+7]&&!line[i+8]&&!line[i+9]&&!line[i+10];
+          var edgeBefore=i<4,edgeAfter=i+10>=line.length;
+          if(before||after||(edgeBefore&&after)||(edgeAfter&&before)
+            ||(i===0&&after)||(i+7===line.length&&before))pen+=40;
+          else if((i>=1&&!line[i-1]&&i<4)||(i+7<line.length&&!line[i+7]&&i+10>=line.length))pen+=40}}
+      return pen}
+    for(y=0;y<size;y++){score+=patternPenalty(m[y]);
+      score+=patternPenalty(m.map(function(row){return row[y]}))}
+    var dark=0;for(y=0;y<size;y++)for(x=0;x<size;x++)if(m[y][x])dark++;
+    var total=size*size;
+    var k=Math.floor((Math.abs(dark*20-total*10)+total-1)/total)-1;
+    if(k>0)score+=k*10;
+    return score}
+  var best=null,bestScore=Infinity;
+  for(var mask=0;mask<8;mask++){
+    var trial=mod.map(function(row){return row.slice()});
+    for(var yy=0;yy<size;yy++)for(var xx=0;xx<size;xx++)
+      if(!func[yy][xx]&&maskBit(mask,xx,yy))trial[yy][xx]=!trial[yy][xx];
+    placeFormat(trial,mask);
+    var sc=penalty(trial);
+    if(sc<bestScore){bestScore=sc;best=trial}}
+  return best}
+function qrSvg(text,px){
+  var m=qrMatrix(text);
+  if(!m)return "";
+  var size=m.length,quiet=4,total=size+quiet*2;
+  var rects="";
+  for(var y=0;y<size;y++){
+    var runStart=-1;
+    for(var x=0;x<=size;x++){
+      var dark=x<size&&m[y][x];
+      if(dark&&runStart<0)runStart=x;
+      if(!dark&&runStart>=0){
+        rects+='<rect x="'+(runStart+quiet)+'" y="'+(y+quiet)
+          +'" width="'+(x-runStart)+'" height="1"/>';
+        runStart=-1}}}
+  return '<svg xmlns="http://www.w3.org/2000/svg" width="'+px+'" height="'+px
+    +'" viewBox="0 0 '+total+" "+total+'" role="img" aria-label="QR code">'
+    +'<rect width="'+total+'" height="'+total+'" fill="#fff"/>'
+    +'<g fill="#000">'+rects+"</g></svg>"}
+function qrTerritoryModal(t){
+  openModal("QR code do território "+t.number,
+    '<div class="qrbig">'+qrSvg(territoryLink(t),260)+'</div>'
+    +'<p style="font-size:19px;text-align:center">Aponte a câmera do celular '
+    +'para este código: ele abre direto o <b>território '+esc(t.number)
+    +'</b> no aplicativo, com o mapa, o prazo e os “não visitar”.</p>'
+    +'<p class="dim" style="text-align:center">O QR code também sai no cartão '
+    +'impresso. Ele não vai na mensagem nem na imagem do WhatsApp.</p>')}
+
 /* ===== backup ===== */
 function backupObject(){
   /* O estado vai sem mapas dentro; os mapas trocados deste aparelho
@@ -3970,8 +4352,8 @@ function onImportFile(file){
     try{
       var data=JSON.parse(String(reader.result));
       var s=data&&data.state?data.state:data;
-      if(!s||!Array.isArray(s.territories)||!Array.isArray(s.publishers)
-        ||!Array.isArray(s.assignments))throw new Error("formato");
+      var valB=validateBackupData(data);
+      if(!valB.ok)throw new Error("formato");
       pendingImport=s;
       var importMaps=(data&&data.maps&&typeof data.maps==="object")?data.maps:{};
       openModal("Importar backup — confira antes",
@@ -3991,6 +4373,8 @@ function onImportFile(file){
         if(!state.ideas)state.ideas=[];
         if(!state.campaigns)state.campaigns=[];
         normalizePubs();normalizeTerritoryData();applyGroupSuperintendentsOnce();
+        logHistory("backup","Backup importado ("+state.territories.length
+          +" territórios, "+state.assignments.length+" designações/devoluções)");
         var legacyMaps=extractLegacyMaps(state);
         clearCustomMaps().then(function(){
           Object.keys(legacyMaps).forEach(function(id){
@@ -4004,6 +4388,129 @@ function onImportFile(file){
     }catch(e){showError("Esse arquivo não é um backup válido do aplicativo de territórios.")}};
   reader.readAsText(file);
 }
+
+/* ===== testar restauração (sem apagar nada) =====
+   Confere um backup como se fosse restaurar: formato, contagens e
+   integridade (ids, referências, números repetidos). Nada é
+   alterado — o resultado é só um relatório na tela. */
+function validateBackupData(data){
+  var problems=[],checks=[];
+  var s=data&&data.state?data.state:data;
+  if(!s||typeof s!=="object"){
+    return {ok:false,problems:["O arquivo não contém os dados do aplicativo."],
+      checks:[],counts:null}}
+  checks.push("Arquivo lido e dados encontrados");
+  ["territories","publishers","assignments"].forEach(function(k){
+    if(Array.isArray(s[k]))checks.push("Lista de "+k+" presente ("+s[k].length+")");
+    else problems.push("Falta a lista de "+k+" no arquivo.")});
+  if(problems.length)return {ok:false,problems:problems,checks:checks,counts:null};
+  var terrIds={},numbers={},dupNum=[];
+  s.territories.forEach(function(t,i){
+    if(!t||!t.id)problems.push("Território sem identificação na posição "+(i+1)+".");
+    else terrIds[t.id]=true;
+    if(!t||t.number==null||String(t.number)==="")
+      problems.push("Território sem número na posição "+(i+1)+".");
+    else if(numbers[t.number])dupNum.push(t.number);
+    else numbers[t.number]=true});
+  if(dupNum.length)problems.push("Números de território repetidos: "+dupNum.join(", ")+".");
+  else checks.push("Números de território sem repetição");
+  var pubIds={};
+  s.publishers.forEach(function(p,i){
+    if(!p||!p.id)problems.push("Publicador sem identificação na posição "+(i+1)+".");
+    else pubIds[p.id]=true;
+    if(!p||!String(p.name||"").trim())
+      problems.push("Publicador sem nome na posição "+(i+1)+".")});
+  var orfas=0,abertas=0;
+  s.assignments.forEach(function(a){
+    if(!a||!terrIds[a.territoryId])orfas++;
+    else if(!a.returnedDate)abertas++});
+  if(orfas)problems.push(orfas+" designação(ões) apontam para território que não está no arquivo.");
+  else checks.push("Todas as designações apontam para territórios do arquivo");
+  if(!s.settings||typeof s.settings!=="object")
+    problems.push("Faltam os ajustes da congregação no arquivo.");
+  else checks.push("Ajustes da congregação presentes");
+  if(data&&data.maps!=null&&typeof data.maps!=="object")
+    problems.push("O campo de mapas do arquivo está danificado.");
+  else if(data&&data.maps)
+    checks.push("Mapas trocados no arquivo: "+Object.keys(data.maps).length);
+  if(s.history!=null&&!Array.isArray(s.history))
+    problems.push("O histórico de alterações do arquivo está danificado.");
+  else if(Array.isArray(s.history))
+    checks.push("Histórico de alterações: "+s.history.length+" registro(s)");
+  var counts={territories:s.territories.length,publishers:s.publishers.length,
+    assignments:s.assignments.length,abertas:abertas,
+    campaigns:Array.isArray(s.campaigns)?s.campaigns.length:0};
+  return {ok:!problems.length,problems:problems,checks:checks,counts:counts}}
+/* Simula a restauração numa cópia: monta o estado restaurado do
+   mesmo jeito que a importação faria (sem tocar nos dados atuais)
+   e confere se ele fica íntegro e com as mesmas contagens. */
+function simulateRestore(data){
+  var v=validateBackupData(data);
+  if(!v.ok)return v;
+  var s=data&&data.state?data.state:data;
+  var restored;
+  try{restored=JSON.parse(JSON.stringify(s))}
+  catch(e){v.ok=false;v.problems.push("Não consegui montar a cópia de restauração.");return v}
+  if(!restored.settings)restored.settings={};
+  if(!Array.isArray(restored.campaigns))restored.campaigns=[];
+  if(!Array.isArray(restored.history))restored.history=[];
+  if(!Array.isArray(restored.templates))restored.templates=[];
+  (restored.territories||[]).forEach(function(t){delete t.mapData});
+  var v2=validateBackupData({state:restored});
+  if(!v2.ok){v.ok=false;
+    v2.problems.forEach(function(p){v.problems.push("Na cópia restaurada: "+p)});
+    return v}
+  v.checks.push("Restauração simulada numa cópia: íntegra, com "
+    +v2.counts.territories+" territórios, "+v2.counts.publishers
+    +" publicadores e "+v2.counts.assignments+" designações/devoluções");
+  v.counts=v2.counts;
+  return v}
+function backupTestReportHtml(v,titulo){
+  return '<p style="font-size:19px"><b>'+esc(titulo)+'</b></p>'
+  +(v.ok
+    ?'<p style="font-size:19px"><b>Resultado: o backup está bom e pode ser restaurado ✓</b> '
+      +'Nada foi apagado nem alterado neste teste.</p>'
+    :'<p style="font-size:19px"><b>Resultado: encontrei problema neste backup.</b> '
+      +'Nada foi apagado nem alterado. Não importe este arquivo sem conferir.</p>')
+  +(v.counts?'<ul><li><b>'+v.counts.territories+'</b> territórios</li>'
+    +'<li><b>'+v.counts.publishers+'</b> publicadores</li>'
+    +'<li><b>'+v.counts.assignments+'</b> designações/devoluções (S-13), '
+    +v.counts.abertas+' em aberto</li>'
+    +'<li><b>'+v.counts.campaigns+'</b> campanhas</li></ul>':"")
+  +(v.checks.length?'<p><b>Conferências que passaram:</b></p><ul>'
+    +v.checks.map(function(c){return '<li>✓ '+esc(c)+'</li>'}).join("")+'</ul>':"")
+  +(v.problems.length?'<p><b>Problemas encontrados:</b></p><ul>'
+    +v.problems.map(function(p){return '<li>'+esc(p)+'</li>'}).join("")+'</ul>':"")}
+function testRestoreCurrent(){
+  var data=backupObject();
+  var v=simulateRestore(data);
+  openModal("Testar restauração — dados atuais",
+    backupTestReportHtml(v,"Teste com os dados atuais deste aparelho"))}
+function testRestoreFile(file){
+  if(!file)return;
+  var reader=new FileReader();
+  reader.onload=function(){
+    var data;
+    try{data=JSON.parse(String(reader.result))}
+    catch(e){
+      openModal("Testar restauração — arquivo",
+        '<p style="font-size:19px"><b>Resultado: este arquivo não é um backup válido.</b> '
+        +'Ele não pôde ser lido como backup do aplicativo. Nada foi alterado.</p>');
+      return}
+    var v=simulateRestore(data);
+    openModal("Testar restauração — arquivo",
+      backupTestReportHtml(v,"Teste do arquivo "+(file.name||"de backup"))
+      +(data&&data.exportedAt
+        ?'<p class="dim">Backup gerado em '+fmt(String(data.exportedAt).slice(0,10))+'.</p>':""))};
+  reader.readAsText(file)}
+function pickBackupTestFile(){
+  var f=document.createElement("input");
+  f.type="file";f.accept="application/json,.json";f.style.display="none";
+  document.body.appendChild(f);
+  f.addEventListener("change",function(){
+    testRestoreFile(f.files&&f.files[0]);f.remove()});
+  f.click()}
+
 /* ===== ajustes ===== */
 function viewSettings(v){
   var s=state.settings;
@@ -4025,7 +4532,10 @@ function viewSettings(v){
   +'<section class="card"><h3 style="margin:0 0 6px;font-size:23px">Backup completo (reserva de segurança)</h3>'
   +'<p class="dim">Com a sincronização automática, o backup é só uma reserva de segurança. Exportando aqui, o arquivo guarda territórios, publicadores, S-13, campanhas, modelos e os mapas trocados deste aparelho.</p>'
   +'<div class="btnrow"><button type="button" class="btn primary" id="bk-export">Exportar backup (JSON)</button>'
-  +'<button type="button" class="btn" id="bk-import">Importar backup…</button></div></section>'
+  +'<button type="button" class="btn" id="bk-import">Importar backup…</button></div>'
+  +'<p class="dim">Antes de importar, teste a restauração: o teste confere o backup sem apagar nem alterar nada.</p>'
+  +'<div class="btnrow"><button type="button" class="btn" id="bk-test-current">Testar restauração (dados atuais)</button>'
+  +'<button type="button" class="btn" id="bk-test-file">Testar restauração de um arquivo…</button></div></section>'
   +'<section class="card"><h3 style="margin:0 0 6px;font-size:23px">Saudação da imagem do cartão</h3>'
   +'<p>Esta saudação aparece na <b>imagem do cartão</b> enviada ao irmão, logo acima das informações do território. '
   +'Use <b>{nome}</b> para o primeiro nome do irmão designado — ex.: “Olá, {nome}! Tudo bem?” vira “Olá, '
@@ -4085,6 +4595,8 @@ function viewSettings(v){
   $("#bk-export").onclick=function(){downloadBackup();
     showNotice("Backup completo baixado. Guarde o arquivo como reserva de segurança.")};
   $("#bk-import").onclick=function(){var f=$("#hiddenjson");f.value="";f.click()};
+  var btc=$("#bk-test-current");if(btc)btc.onclick=testRestoreCurrent;
+  var btf=$("#bk-test-file");if(btf)btf.onclick=pickBackupTestFile;
   var greetEl=$("#s-greeting"),greetPrevEl=$("#s-greeting-preview"),
     greetStatusEl=$("#s-greeting-status");
   function refreshGreetPreview(){
@@ -4394,6 +4906,15 @@ function mergeStates(base,local,remote){
       openByTerr[a.territoryId]=(openByTerr[a.territoryId]||0)+1}});
   Object.keys(openByTerr).forEach(function(tid){
     if(openByTerr[tid]>1)conflicts.push("designações abertas do mesmo território")});
+  /* histórico: os registros têm id e já foram juntados sem duplicar;
+     aqui só ordena por data e mantém as últimas 200 ações */
+  if(Array.isArray(merged.history)){
+    var seenH={},dedup=[];
+    merged.history.forEach(function(h){
+      if(h&&h.id&&!seenH[h.id]){seenH[h.id]=true;dedup.push(h)}});
+    dedup.sort(function(a,b){
+      return String(a.at||"").localeCompare(String(b.at||""))});
+    merged.history=dedup.slice(Math.max(0,dedup.length-HISTORY_MAX))}
   return {state:merged,conflicts:conflicts}}
 /* ----- decisões puras (testáveis sem rede) ----- */
 function isEmptyServerData(data){
@@ -4952,6 +5473,32 @@ function doCreatePassword(invite,email){
       btn.disabled=false;btn.textContent="Salvar a senha e entrar";
       setAuthMessage(friendlyAuthError(err,"create"))});
 }
+
+/* Aviso de vencimento na abertura: se houver território vencido ou
+   vencendo em até 7 dias, mostra um aviso discreto com botão para
+   ver a lista — no máximo uma vez por dia neste aparelho. */
+var DUE_NOTICE_KEY="territorios-aviso-vencimento-dia";
+function maybeDueNotice(){
+  try{
+    if(localStorage.getItem(DUE_NOTICE_KEY)===todayStr())return;
+  }catch(e){}
+  var list=dueList().filter(function(x){return x.days<=7});
+  if(!list.length)return;
+  try{localStorage.setItem(DUE_NOTICE_KEY,todayStr())}catch(e){}
+  var vencidos=list.filter(function(x){return x.days<0}).length;
+  var vencendo=list.length-vencidos;
+  var partes=[];
+  if(vencidos)partes.push(vencidos+(vencidos===1?" território vencido":" territórios vencidos"));
+  if(vencendo)partes.push(vencendo+(vencendo===1?" vencendo em até 7 dias":" vencendo em até 7 dias"));
+  var m=$("#msg");if(!m)return;
+  m.innerHTML=m.innerHTML+'<div class="notice" role="status"><b>Aviso de vencimento:</b> '
+    +esc(partes.join(" e "))+' — toque para ver quais são e cuidar dos prazos.'
+    +'<div class="btnrow"><button type="button" class="btn primary" id="due-notice-btn">Ver territórios</button></div></div>';
+  var b=$("#due-notice-btn");
+  if(b)b.onclick=function(){
+    terrFilter="atencao";tab="territorios";selTerr=selPub=selCamp=null;
+    render();window.scrollTo(0,0)}}
+
 function enterApp(justLoggedIn){
   $("#authroot").hidden=true;$("#authroot").innerHTML="";
   $("#app").hidden=false;
@@ -4961,6 +5508,7 @@ function enterApp(justLoggedIn){
   startPolling();
   if(justLoggedIn&&syncStatusKind==="ok")
     showNotice("Você entrou ✓ "+syncedText(),true);
+  setTimeout(maybeDueNotice,700);
 }
 function doLogout(){
   var pending=syncMeta().pending;
