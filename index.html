@@ -320,6 +320,32 @@ table.s13 tbody tr.sub2 td,table.s13 td.terrno,table.s13 td.lastdone{
 .covnum span{font-size:16px;color:var(--dim);font-weight:700}
 .covloc{margin:12px 0}
 .covloc .covloc-top{display:flex;justify-content:space-between;gap:10px;font-size:19px}
+/* Folha imprimível da cobertura (Relatórios → Cobertura → Imprimir):
+   A4 limpa, com números grandes, gráfico de barras por bairro e a
+   lista dos vencendo em 30 dias. */
+#printarea .covprint{font-family:Arial,Helvetica,sans-serif;color:#000}
+#printarea .covprint .covnums{grid-template-columns:repeat(3,1fr)}
+#printarea .covprint .covnum{background:#fff;border:2px solid #000;border-radius:10px}
+#printarea .covprint .covnum b{font-size:34px}
+#printarea .covprint .covnum span{color:#000;font-size:15px}
+#printarea .covprint h3{font-size:19px;margin:20px 0 8px;border-bottom:2px solid #000;padding-bottom:4px}
+#printarea .covbar{margin:0 0 12px;page-break-inside:avoid;break-inside:avoid}
+#printarea .covbar-top{display:flex;justify-content:space-between;gap:12px;font-size:16px;margin:0 0 4px}
+#printarea .covbar-track{border:2px solid #000;border-radius:6px;height:22px;background:#fff;overflow:hidden}
+#printarea .covbar-fill{height:100%;background:#166534;
+  -webkit-print-color-adjust:exact;print-color-adjust:exact}
+#printarea .covbar-fill.zero{background:#fff}
+#printarea table.covdue{border-collapse:collapse;width:100%;font-size:15px}
+#printarea table.covdue th,#printarea table.covdue td{border:1px solid #000;padding:6px 8px;text-align:left;vertical-align:top}
+#printarea table.covdue th{background:#D9D9D9;text-align:center;
+  -webkit-print-color-adjust:exact;print-color-adjust:exact}
+#printarea table.covdue td.num{text-align:center;font-weight:700}
+#printarea table.covdue td.dt{text-align:center;white-space:nowrap}
+#printarea .covfoot{margin:22px 0 0;font-size:13px;border-top:1px solid #000;padding-top:6px}
+@media print{
+  #printarea .covprint .covnum{border:2px solid #000}
+  #printarea table.covdue tr{page-break-inside:avoid;break-inside:avoid}
+}
 .printcheck{display:flex;gap:10px;align-items:center;font-size:19px;padding:10px 4px;
   border-bottom:1px solid var(--border)}
 .printcheck input{width:26px;height:26px;flex:0 0 auto}
@@ -3953,7 +3979,59 @@ function coverageCardHtml(){
         +'</b></span><span>'+d.covered+' de '+d.total+' cobertos ('+pct+'%)</span></div>'
         +'<div class="progress" role="progressbar" aria-valuenow="'+pct
         +'" aria-valuemin="0" aria-valuemax="100"><i style="width:'+pct+'%"></i></div></div>'}).join("")
+  +'<div class="btnrow"><button type="button" class="btn primary" id="r-coverage-print">Imprimir cobertura</button></div>'
   +'</section>'}
+/* Folha imprimível da cobertura: A4 limpa com os números grandes,
+   o gráfico de barras por bairro e a lista dos vencendo em 30 dias.
+   Usa a mesma prévia de impressão das outras folhas. */
+function coveragePrintHtml(){
+  var c=coverageData();
+  var locs=Object.keys(c.byLoc).sort(function(a,b){return a.localeCompare(b,"pt-BR")});
+  var bars=locs.map(function(loc){
+    var d=c.byLoc[loc],pct=d.total?Math.round(d.covered/d.total*100):0;
+    return '<div class="covbar"><div class="covbar-top"><span><b>'+esc(loc)
+      +'</b></span><span>'+d.covered+' de '+d.total+' cobertos — '+pct+'%</span></div>'
+      +'<div class="covbar-track"><div class="covbar-fill'+(pct?"":" zero")
+      +'" style="width:'+pct+'%"></div></div></div>'}).join("");
+  var dueRows=c.due30.map(function(x){
+    var sit=x.days<0?("vencido há "+Math.abs(x.days)+(Math.abs(x.days)===1?" dia":" dias"))
+      :x.days===0?"vence hoje"
+      :("faltam "+x.days+(x.days===1?" dia":" dias"));
+    return '<tr><td class="num">'+esc(x.t.number)+'</td>'
+      +'<td>'+esc(x.t.locality||"Sem localidade")+'</td>'
+      +'<td>'+esc(pubNameOf(x.a))+'</td>'
+      +'<td class="dt">'+fmt(x.a.dueDate)+'<br>('+esc(sit)+')</td></tr>'}).join("");
+  return '<div class="covprint">'
+  +'<div class="covnums">'
+  +'<div class="covnum"><b>'+c.coveredCount+'/'+c.total+'</b><span>Territórios cobertos</span></div>'
+  +'<div class="covnum"><b>'+c.coverages+'</b><span>Coberturas completas</span></div>'
+  +'<div class="covnum"><b>'+c.due30.length+'</b><span>Vencendo em 30 dias</span></div>'
+  +'</div>'
+  +'<h3>Cobertura por bairro</h3>'
+  +(bars||'<p>Nenhum território cadastrado.</p>')
+  +'<h3>Vencendo nos próximos 30 dias</h3>'
+  +(c.due30.length
+    ?'<table class="covdue"><thead><tr><th>Terr. n.º</th><th>Localidade</th>'
+      +'<th>Designado para</th><th>Devolver até</th></tr></thead>'
+      +'<tbody>'+dueRows+'</tbody></table>'
+    :'<p>Nenhum território vencendo nos próximos 30 dias.</p>')
+  +'<p class="covfoot">Emitido em '+fmt(todayStr())+' · Ano de Serviço '+(c.year+1)
+  +' (set/'+c.year+' a ago/'+(c.year+1)+'). “Coberto” é o território devolvido '
+  +'por completo neste ano de serviço.</p>'
+  +'</div>'}
+function printCoverage(){
+  var c=coverageData();
+  var cong=state.settings.congregation||"";
+  var loc=state.settings.locality||"";
+  var sub=(loc&&cong&&loc.indexOf(cong)===0)?loc
+    :cong+(loc?" — "+loc:"");
+  printHtml("Cobertura de territórios",
+    sub+" · "+fmt(todayStr())
+    +" · Ano de Serviço "+(c.year+1),
+    coveragePrintHtml())}
+function wireCoveragePrint(){
+  var b=$("#r-coverage-print");
+  if(b)b.onclick=function(){printCoverage()}}
 function historyCardHtml(){
   var list=historySorted();
   return '<section class="card"><h3 style="margin:0 0 6px;font-size:23px">Histórico de alterações</h3>'
@@ -4011,7 +4089,7 @@ function viewReports(v){
   +printCardsCardHtml()
   +historyCardHtml()
   +backupCardHtml();
-  wireBackMais();wireBackup();wirePrintCards();
+  wireBackMais();wireBackup();wirePrintCards();wireCoveragePrint();
   Array.prototype.forEach.call(v.querySelectorAll("[data-open-terr]"),function(b){
     b.onclick=function(){openTerritory(b.getAttribute("data-open-terr"))}});
   $("#r-year").onchange=function(e){reportYear=parseInt(e.target.value,10);viewReports(v)};
