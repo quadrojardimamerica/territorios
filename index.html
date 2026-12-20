@@ -21,7 +21,10 @@
   document.documentElement.setAttribute("data-theme",dark?"dark":"light");
   document.documentElement.setAttribute("data-theme-pref",pref);
   var pal=localStorage.getItem("territorios-paleta-v1");
-  if(pal!=="azul"&&pal!=="roxo"&&pal!=="laranja"&&pal!=="grafite")pal="verde";
+  if(pal==="azul")pal="azul-degrade";
+  if(pal==="roxo")pal="roxo-degrade";
+  if(pal!=="roxo-degrade"&&pal!=="azul-degrade"&&pal!=="roxo-escuro"
+    &&pal!=="azul-escuro"&&pal!=="laranja"&&pal!=="grafite")pal="verde";
   document.documentElement.setAttribute("data-palette",pal);
 }catch(e){
   document.documentElement.setAttribute("data-theme","light");
@@ -61,17 +64,30 @@
    cada aparelho guarda a sua cor (territorios-paleta-v1, sem
    sincronizar). Verde é o padrão de sempre. O verde do WhatsApp
    e o vermelho dos campos editáveis não mudam. */
-:root[data-palette="azul"]{--bg:#eff5fb;--surface2:#e2edf8;--text:#152a3d;--dim:#4e6376;--border:#c9dcee;--accent:#1d6fb8;--accent2:#155a94;--greenbg:#dbeafe;--hero1:#1d6fb8;--hero2:#38bdf8;--shadow:0 2px 10px rgba(20,60,110,.12)}
-:root[data-palette="roxo"]{--bg:#f5f1fb;--surface2:#ece3f8;--text:#271a3d;--dim:#635478;--border:#dccdf0;--accent:#7c3aed;--accent2:#5b21b6;--greenbg:#ede9fe;--hero1:#7c3aed;--hero2:#c084fc;--shadow:0 2px 10px rgba(70,30,120,.12)}
-:root[data-palette="laranja"]{--bg:#fdf6ee;--surface2:#faead6;--text:#3a2612;--dim:#77604a;--border:#efd9bd;--accent:#c2610c;--accent2:#9a4b08;--greenbg:#ffedd5;--hero1:#c2610c;--hero2:#f59e0b;--shadow:0 2px 10px rgba(130,70,10,.13)}
-:root[data-palette="grafite"]{--bg:#f2f3f4;--surface2:#e6e8ea;--text:#1c2126;--dim:#5b646c;--border:#d4d9de;--accent:#374151;--accent2:#1f2937;--greenbg:#e5e7eb;--hero1:#374151;--hero2:#6b7280;--shadow:0 2px 10px rgba(20,25,30,.13)}
-:root[data-theme="dark"][data-palette="azul"]{--bg:#0d1620;--surface:#16242f;--surface2:#1e3142;--text:#eef6fd;--dim:#aec6da;--border:#2e4a63;--accent:#5bb5f5;--accent2:#93d2fa;--onaccent:#071b2c;--greenbg:#14334d;--hero1:#155a94;--hero2:#1d6fb8}
-:root[data-theme="dark"][data-palette="roxo"]{--bg:#171020;--surface:#241735;--surface2:#312046;--text:#f5eefc;--dim:#cbb8e6;--border:#4a3470;--accent:#b794f6;--accent2:#d6bcfa;--onaccent:#22103d;--greenbg:#322052;--hero1:#5b21b6;--hero2:#7c3aed}
-:root[data-theme="dark"][data-palette="laranja"]{--bg:#1d1409;--surface:#2c1e10;--surface2:#3d2a16;--text:#fdf3e7;--dim:#e3c9a8;--border:#5c4020;--accent:#f6ad55;--accent2:#fbd38d;--onaccent:#2c1a05;--greenbg:#453014;--hero1:#9a4b08;--hero2:#c2610c}
-:root[data-theme="dark"][data-palette="grafite"]{--bg:#121518;--surface:#1e2329;--surface2:#2a3038;--text:#f3f5f7;--dim:#b9c1ca;--border:#3d454f;--accent:#cbd5e1;--accent2:#e2e8f0;--onaccent:#11161c;--greenbg:#2a3038;--hero1:#1f2937;--hero2:#374151}
+/* Estilo novo v28: --g1/--g2 são as pontas do degradê da cor
+   escolhida (escuro → claro), usadas na faixa do Painel, nos
+   botões, nos números e nos destaques. */
+:root{--g1:#16a34a;--g2:#4ade80;--shadowf:0 18px 34px -14px rgba(30,41,59,.28),0 4px 10px -4px rgba(30,41,59,.14)}
+:root[data-theme="dark"]{--g1:#16a34a;--g2:#4ade80;--shadowf:0 18px 34px -14px rgba(0,0,0,.6),0 4px 10px -4px rgba(0,0,0,.4)}
+:root[data-palette="roxo-degrade"]{--bg:#f6f2fd;--surface2:#ece3f8;--text:#271a3d;--dim:#635478;--border:#dccdf0;--accent:#7c3aed;--accent2:#5b21b6;--greenbg:#ede9fe;--hero1:#7c3aed;--hero2:#c084fc;--g1:#7c3aed;--g2:#c084fc;--shadow:0 2px 10px rgba(70,30,120,.12)}
+:root[data-palette="azul-degrade"]{--bg:#eff6fd;--surface2:#e2edf8;--text:#152a3d;--dim:#4e6376;--border:#c9dcee;--accent:#1d4ed8;--accent2:#1e40af;--greenbg:#dbeafe;--hero1:#1d4ed8;--hero2:#38bdf8;--g1:#1d4ed8;--g2:#38bdf8;--shadow:0 2px 10px rgba(20,60,110,.12)}
+:root[data-palette="roxo-escuro"]{--bg:#f3eefb;--surface2:#e6dbf6;--text:#221238;--dim:#5c4a78;--border:#d3c2ee;--accent:#4c1d95;--accent2:#3b1573;--greenbg:#e9e2fb;--hero1:#4c1d95;--hero2:#6d28d9;--g1:#4c1d95;--g2:#6d28d9;--shadow:0 2px 10px rgba(50,20,100,.13)}
+:root[data-palette="azul-escuro"]{--bg:#edf2fa;--surface2:#dbe5f4;--text:#101f38;--dim:#47597a;--border:#c2d2ec;--accent:#1e3a8a;--accent2:#172554;--greenbg:#dbeafe;--hero1:#1e3a8a;--hero2:#2563eb;--g1:#1e3a8a;--g2:#2563eb;--shadow:0 2px 10px rgba(15,35,90,.13)}
+:root[data-palette="laranja"]{--bg:#fdf6ee;--surface2:#faead6;--text:#3a2612;--dim:#77604a;--border:#efd9bd;--accent:#ea580c;--accent2:#9a4b08;--greenbg:#ffedd5;--hero1:#ea580c;--hero2:#fbbf24;--g1:#ea580c;--g2:#fbbf24;--shadow:0 2px 10px rgba(130,70,10,.13)}
+:root[data-palette="grafite"]{--bg:#f2f3f4;--surface2:#e6e8ea;--text:#1c2126;--dim:#5b646c;--border:#d4d9de;--accent:#334155;--accent2:#1f2937;--greenbg:#e5e7eb;--hero1:#334155;--hero2:#94a3b8;--g1:#334155;--g2:#94a3b8;--shadow:0 2px 10px rgba(20,25,30,.13)}
+:root[data-theme="dark"][data-palette="roxo-degrade"]{--bg:#171020;--surface:#241735;--surface2:#312046;--text:#f5eefc;--dim:#cbb8e6;--border:#4a3470;--accent:#b794f6;--accent2:#d6bcfa;--onaccent:#22103d;--greenbg:#322052;--hero1:#5b21b6;--hero2:#7c3aed;--g1:#7c3aed;--g2:#c084fc}
+:root[data-theme="dark"][data-palette="azul-degrade"]{--bg:#0d1620;--surface:#16242f;--surface2:#1e3142;--text:#eef6fd;--dim:#aec6da;--border:#2e4a63;--accent:#5bb5f5;--accent2:#93d2fa;--onaccent:#071b2c;--greenbg:#14334d;--hero1:#1e40af;--hero2:#2563eb;--g1:#2563eb;--g2:#38bdf8}
+:root[data-theme="dark"][data-palette="roxo-escuro"]{--bg:#140b24;--surface:#201233;--surface2:#2c1a45;--text:#f3ecfc;--dim:#c3a9e8;--border:#452a6e;--accent:#a78bfa;--accent2:#c4b5fd;--onaccent:#1e0f38;--greenbg:#2c1a45;--hero1:#3b1573;--hero2:#4c1d95;--g1:#6d28d9;--g2:#a78bfa}
+:root[data-theme="dark"][data-palette="azul-escuro"]{--bg:#0a1224;--surface:#131f38;--surface2:#1c2c4c;--text:#edf3fd;--dim:#a9bde0;--border:#2c4470;--accent:#93c5fd;--accent2:#bfdbfe;--onaccent:#0a1830;--greenbg:#1c2c4c;--hero1:#172554;--hero2:#1e3a8a;--g1:#2563eb;--g2:#60a5fa}
+:root[data-theme="dark"][data-palette="laranja"]{--bg:#1d1409;--surface:#2c1e10;--surface2:#3d2a16;--text:#fdf3e7;--dim:#e3c9a8;--border:#5c4020;--accent:#f6ad55;--accent2:#fbd38d;--onaccent:#2c1a05;--greenbg:#453014;--hero1:#9a4b08;--hero2:#c2610c;--g1:#ea580c;--g2:#fbbf24}
+:root[data-theme="dark"][data-palette="grafite"]{--bg:#121518;--surface:#1e2329;--surface2:#2a3038;--text:#f3f5f7;--dim:#b9c1ca;--border:#3d454f;--accent:#cbd5e1;--accent2:#e2e8f0;--onaccent:#11161c;--greenbg:#2a3038;--hero1:#1f2937;--hero2:#374151;--g1:#475569;--g2:#94a3b8}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--text);
+body{margin:0;color:var(--text);
+  background:
+    radial-gradient(640px 420px at 88% -70px, color-mix(in srgb, var(--g2) 22%, transparent), transparent 65%),
+    radial-gradient(540px 400px at -90px 32%, color-mix(in srgb, var(--g1) 13%, transparent), transparent 65%),
+    var(--bg);
   font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
   font-size:18px;line-height:1.45;
   padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
@@ -618,6 +634,91 @@ nav.tabs button{transition:background .25s,border-color .25s,color .25s}
   body,.btn,nav.tabs button,.tcardv,.maisrow,.trow,.cor{transition:none}
   #abertura .carregando{animation:none}}
 
+/* ===== estilo novo v28 (prévia aprovada por Camargo, 19/12/2026) =====
+   Cartões flutuantes com profundidade suave e leve brilho de vidro,
+   números gigantes em degradê, botões e destaques em degradê da cor
+   escolhida. Fundo continua claro e legível no sol, letra grande,
+   tela limpa. O verde do WhatsApp e o vermelho dos campos editáveis
+   não mudam. S-12/S-13 e imagem do WhatsApp seguem como papel. */
+.card,.stat,.numero,.situacao,.coberturas,.authcard,.installcard{
+  border-radius:24px;box-shadow:var(--shadowf);
+  background:linear-gradient(180deg,color-mix(in srgb,var(--surface) 97%,#fff),var(--surface))}
+:root[data-theme="dark"] .card,:root[data-theme="dark"] .stat,
+:root[data-theme="dark"] .numero,:root[data-theme="dark"] .situacao,
+:root[data-theme="dark"] .coberturas,:root[data-theme="dark"] .authcard{
+  background:linear-gradient(180deg,color-mix(in srgb,var(--surface) 92%,#fff),var(--surface))}
+.modal{border-radius:26px;box-shadow:var(--shadowf)}
+.maisrow,.trow,.vencrow{border-radius:22px;box-shadow:var(--shadowf)}
+.themebtn,.voltar{border-radius:18px;box-shadow:var(--shadowf)}
+/* Faixa do Painel: degradê vivo com brilho no canto */
+.hero{border-radius:28px;padding:20px 22px;position:relative;overflow:hidden;
+  background:linear-gradient(135deg,var(--g1) 0%,var(--g2) 118%);
+  box-shadow:0 22px 38px -16px color-mix(in srgb,var(--g1) 62%,transparent),inset 0 1px 0 rgba(255,255,255,.35)}
+.hero::after{content:"";position:absolute;right:-46px;top:-46px;width:170px;height:170px;border-radius:50%;
+  background:radial-gradient(circle at 35% 35%,rgba(255,255,255,.38),rgba(255,255,255,0) 70%);pointer-events:none}
+.hero img{box-shadow:0 10px 20px -8px rgba(0,0,0,.45)}
+.hero h2{font-size:26px;font-weight:900}
+/* Números gigantes em degradê */
+.numero{padding:16px 6px 13px}
+.numero b{font-size:58px;letter-spacing:-.02em;
+  background:linear-gradient(160deg,var(--g1),var(--g2));
+  -webkit-background-clip:text;background-clip:text;color:transparent}
+.numero.livres b{color:transparent}
+.numero.atencao b{background:linear-gradient(160deg,#dc2626,#f59e0b);
+  -webkit-background-clip:text;background-clip:text;color:transparent}
+@media (max-width:400px){.numero b{font-size:48px}}
+.stat b{font-size:44px}
+.stat.green b{background:linear-gradient(160deg,var(--g1),var(--g2));
+  -webkit-background-clip:text;background-clip:text;color:transparent}
+/* Botões e destaques em degradê */
+.btn{border-radius:18px}
+.btn.primary{background:linear-gradient(135deg,var(--g1),var(--g2));border-color:transparent;
+  color:#fff;box-shadow:0 16px 28px -12px color-mix(in srgb,var(--g1) 65%,transparent),inset 0 1px 0 rgba(255,255,255,.35)}
+:root[data-theme="dark"] .btn.primary{color:#fff}
+.btn.whats{background:linear-gradient(135deg,#128c4a,#22c55e);border-color:transparent;
+  box-shadow:0 16px 28px -12px rgba(18,140,74,.55),inset 0 1px 0 rgba(255,255,255,.3)}
+.btn.bigmain{border-radius:20px;min-height:70px}
+.btn.clears13top{background:linear-gradient(135deg,#991b1b,#dc2626);border-color:transparent}
+.chips button{border-radius:999px;box-shadow:0 8px 16px -10px rgba(30,41,59,.35)}
+.chips button.on{background:linear-gradient(135deg,var(--g1),var(--g2));border-color:transparent;color:#fff}
+.progress{height:18px;border:0;background:var(--surface2)}
+.progress>i{background:linear-gradient(90deg,var(--g1),var(--g2))}
+nav.tabs{background:color-mix(in srgb,var(--surface) 92%,transparent);
+  box-shadow:0 -10px 30px -14px rgba(30,41,59,.35)}
+nav.tabs button{border-radius:20px}
+nav.tabs button.on{background:linear-gradient(135deg,var(--g1),var(--g2));border-color:transparent;color:#fff}
+.themeopt.on{background:color-mix(in srgb,var(--g2) 18%,var(--surface))}
+.themeopt.on .check{color:var(--accent2)}
+/* Lista: cartões flutuantes com foto do mapa */
+.tcardv{border:1px solid var(--border);border-left:8px solid var(--bc,#999);
+  border-radius:24px;box-shadow:var(--shadowf)}
+.tcardv .tin{padding:13px 15px 15px}
+.tcardv .ttitle{font-size:23px}
+/* Tela do território: mapa em destaque */
+.mapagrande img{border-radius:26px;box-shadow:var(--shadowf)}
+.situacao{padding:12px 20px}
+.situacao .val{font-size:20px}
+.quadracard{border-radius:20px;box-shadow:var(--shadowf);border:1px solid var(--border)}
+.mapatotalbtn img{border-radius:20px;box-shadow:var(--shadowf)}
+.naovisitarbox{border-radius:20px;box-shadow:var(--shadowf)}
+.qsendrow{border-radius:18px;box-shadow:var(--shadow)}
+.qcheck{border-radius:16px}
+/* Paleta de cores: amostras em degradê com nome embaixo */
+.paleta{display:grid;grid-template-columns:repeat(4,1fr);gap:14px 10px;margin:12px 0 8px}
+.corbtn{border:0;background:none;cursor:pointer;text-align:center;padding:4px 2px;
+  font-size:14px;font-weight:800;color:var(--text);line-height:1.25}
+.corbtn .amostra{display:block;width:60px;height:60px;margin:0 auto 7px;border-radius:50%;
+  border:3px solid var(--surface);box-shadow:0 12px 20px -10px rgba(30,41,59,.45),inset 0 2px 3px rgba(255,255,255,.5);
+  transition:transform .15s}
+.corbtn:active .amostra{transform:scale(.94)}
+.corbtn.on .amostra{outline:3px solid var(--accent);outline-offset:2px}
+.corbtn .check{display:block;color:var(--accent2);font-size:17px;min-height:20px}
+/* Abertura: degradê da cor escolhida, ícone do Brasil em destaque */
+#abertura{background:linear-gradient(150deg,var(--g1) 0%,var(--g2) 125%)}
+#abertura img{width:132px;height:132px;border-radius:32px;box-shadow:0 16px 34px -10px rgba(0,0,0,.4)}
+@media print{.card,.stat,.numero,.situacao,.coberturas{box-shadow:none;background:#fff}}
+@media (prefers-reduced-motion:reduce){.corbtn .amostra{transition:none}}
+
 </style>
 </head>
 <body>
@@ -781,13 +882,20 @@ function themeOptionHtml(pref,label,desc){
    celular. Fica só em PALETTE_KEY (localStorage) — a escolha do
    outro aparelho não muda. Funciona junto com claro/escuro. */
 var PALETTE_KEY="territorios-paleta-v1";
+/* v28: sete cores, com os degradês dos layouts que Camargo aprovou
+   (roxo e azul do escuro para o claro). c1/c2 são as pontas do
+   degradê da amostra e dos destaques. */
 var PALETTES=[
-  {id:"verde",nome:"Verde (atual)",c:"#166534",bgLight:"#f3f6f0",bgDark:"#111711"},
-  {id:"azul",nome:"Azul",c:"#1d6fb8",bgLight:"#eff5fb",bgDark:"#0d1620"},
-  {id:"roxo",nome:"Roxo",c:"#7c3aed",bgLight:"#f5f1fb",bgDark:"#171020"},
-  {id:"laranja",nome:"Laranja",c:"#c2610c",bgLight:"#fdf6ee",bgDark:"#1d1409"},
-  {id:"grafite",nome:"Grafite",c:"#374151",bgLight:"#f2f3f4",bgDark:"#121518"}];
+  {id:"verde",nome:"Verde (atual)",c1:"#16a34a",c2:"#4ade80",bgLight:"#f3f6f0",bgDark:"#111711"},
+  {id:"roxo-degrade",nome:"Roxo degradê",c1:"#7c3aed",c2:"#c084fc",bgLight:"#f6f2fd",bgDark:"#171020"},
+  {id:"azul-degrade",nome:"Azul degradê",c1:"#1d4ed8",c2:"#38bdf8",bgLight:"#eff6fd",bgDark:"#0d1620"},
+  {id:"roxo-escuro",nome:"Roxo escuro",c1:"#4c1d95",c2:"#6d28d9",bgLight:"#f3eefb",bgDark:"#140b24"},
+  {id:"azul-escuro",nome:"Azul escuro",c1:"#1e3a8a",c2:"#2563eb",bgLight:"#edf2fa",bgDark:"#0a1224"},
+  {id:"laranja",nome:"Laranja",c1:"#ea580c",c2:"#fbbf24",bgLight:"#fdf6ee",bgDark:"#1d1409"},
+  {id:"grafite",nome:"Grafite",c1:"#334155",c2:"#94a3b8",bgLight:"#f2f3f4",bgDark:"#121518"}];
 function validPalette(p){
+  if(p==="azul")p="azul-degrade";
+  if(p==="roxo")p="roxo-degrade";
   for(var i=0;i<PALETTES.length;i++)if(PALETTES[i].id===p)return p;
   return "verde"}
 function palettePref(){
@@ -814,7 +922,9 @@ function updatePaletteOptions(){
     document.querySelectorAll("[data-palette-option]"),function(b){
       var on=b.getAttribute("data-palette-option")===atual;
       b.classList.toggle("on",on);
-      b.setAttribute("aria-pressed",on?"true":"false")});
+      b.setAttribute("aria-pressed",on?"true":"false");
+      var chk=b.querySelector(".check");
+      if(chk)chk.textContent=on?"✓":""});
   var sel=PALETTES.filter(function(x){return x.id===atual})[0];
   Array.prototype.forEach.call(
     document.querySelectorAll("[data-palette-name]"),function(el){
@@ -829,9 +939,11 @@ function paletteCardHtml(){
   +'e no escuro.</p>'
   +'<div class="paleta" role="group" aria-label="Escolher a cor do aplicativo">'
   +PALETTES.map(function(c){
-      return '<button type="button" class="cor'+(c.id===atual?" on":"")+'" '
-      +'style="background:'+c.c+'" data-palette-option="'+c.id+'" '
-      +'aria-label="Cor '+esc(c.nome)+'" aria-pressed="'+(c.id===atual?"true":"false")+'"></button>'}).join("")
+      return '<button type="button" class="corbtn'+(c.id===atual?" on":"")+'" '
+      +'data-palette-option="'+c.id+'" '
+      +'aria-label="Cor '+esc(c.nome)+'" aria-pressed="'+(c.id===atual?"true":"false")+'">'
+      +'<span class="amostra" style="background:linear-gradient(140deg,'+c.c1+','+c.c2+')"></span>'
+      +esc(c.nome)+'<span class="check" aria-hidden="true">'+(c.id===atual?"✓":"")+'</span></button>'}).join("")
   +'</div><p class="cornome" data-palette-name>'+esc(sel?sel.nome:"")+'</p></section>'}
 function wireAppearance(root){
   Array.prototype.forEach.call(root.querySelectorAll("[data-theme-option]"),function(b){
