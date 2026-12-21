@@ -594,6 +594,7 @@ button[disabled]{opacity:.6;cursor:wait}
 .qbro-row img{width:56px;height:56px;object-fit:cover;border-radius:10px;border:1px solid var(--border);background:#fff;flex:0 0 auto}
 .qbro-row .qname{font-weight:800;font-size:18px;flex:1 1 80px}
 .qbro-row select{flex:2 1 170px;padding:10px;border-radius:10px;border:2px solid var(--border);background:var(--surface);color:var(--text);font-size:16px;min-height:46px}
+.qbro-row select[data-qbro-group]{flex:1 1 150px}
 .qbro-row .btn{flex:0 0 auto}
 .qbro-sent{flex:1 1 100%;font-weight:700;color:var(--ok,#15803d)}
 .bro-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border)}
@@ -2560,8 +2561,11 @@ function quadrasSectionHtml(t,readOnly){
 /* Enviar uma quadra direto para um publicador da lista única
    (Camargo, 21/12/2026; modelo final v46): embaixo de cada
    quadra, o seletor com TODOS os publicadores com WhatsApp e
-   o botão Enviar — a imagem da quadra baixa neste aparelho e
-   o WhatsApp abre já na conversa do irmão escolhido. Só o
+   o botão Enviar — a imagem da quadra vai no compartilhamento
+   do aparelho (com a mensagem como legenda) para o dirigente
+   escolher o WhatsApp e o irmão; sem suporte a compartilhar
+   arquivo, a imagem baixa e a conversa do irmão abre para
+   anexar. Só o
    dirigente dono do território envia; ele não cadastra
    ninguém (quem cadastra são Camargo e Jamenson, em
    Publicadores). Administrador vendo o território de outro
@@ -2575,10 +2579,30 @@ function quadraBrotherOwner(t){
 function canQuadraBrotherSend(t){
   var p=currentPublisher();if(!p)return false;
   return quadraBrotherOwner(t)===p.id}
-function quadraBrotherOptionsHtml(){
+/* Irmãos por grupo no envio da quadra (Camargo, 21/12/2026
+   17h36): a lista continua ÚNICA — o grupo é só um atalho para
+   achar o irmão mais rápido. O dirigente escolhe "Todos os
+   irmãos" (lista completa, como sempre) ou um grupo (1 a 5) e
+   vê só os irmãos daquele grupo com WhatsApp. Quem ainda não
+   tem grupo no cadastro aparece na lista completa. O grupo de
+   cada publicador é definido só pelos administradores, no
+   cadastro em Publicadores. */
+function quadraBrotherOptionsHtml(grupo){
+  var lista=quadraRecipients().filter(function(p){
+    return !grupo||p.group===grupo});
+  if(!lista.length)
+    return '<option value="">Nenhum irmão com WhatsApp neste grupo ainda</option>';
   return '<option value="">Escolher o irmão…</option>'
-    +quadraRecipients().map(function(p){
-      return '<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>'}).join("")}
+    +lista.map(function(p){
+      return '<option value="'+esc(p.id)+'">'+esc(p.name)
+      +(p.group?' ('+esc(p.group)+')':'')+'</option>'}).join("")}
+function quadraBrotherGroupOptionsHtml(){
+  var recs=quadraRecipients();
+  return '<option value="">Todos os irmãos ('+recs.length+')</option>'
+    +GROUPS.map(function(g){
+      var n=recs.filter(function(p){return p.group===g}).length;
+      return '<option value="'+esc(g)+'">'+esc(g)
+      +' — '+esc(groupSupervisor(g))+' ('+n+')</option>'}).join("")}
 function quadraBrotherRowHtml(t,q){
   var mark=quadraSendMark(t,q.numero);
   var hide=hideQuadraSendAfterSend();
@@ -2586,8 +2610,10 @@ function quadraBrotherRowHtml(t,q){
     ?'<span class="qbro-sent">Quadra '+q.numero+' enviada ✓ para '
       +esc(mark.brotherName||"o irmão")+' em '+fmtDateTime(mark.at)+'</span>'
     :"";
-  var controls='<select data-qbro-select="'+q.numero+'" aria-label="Irmão que vai receber a Quadra '+q.numero+'">'
-    +quadraBrotherOptionsHtml()+'</select>'
+  var controls='<select data-qbro-group="'+q.numero+'" aria-label="Grupo do irmão que vai receber a Quadra '+q.numero+'">'
+    +quadraBrotherGroupOptionsHtml()+'</select>'
+    +'<select data-qbro-select="'+q.numero+'" aria-label="Irmão que vai receber a Quadra '+q.numero+'">'
+    +quadraBrotherOptionsHtml("")+'</select>'
     +'<button type="button" class="btn whats" data-qbro-send="'+q.numero+'">Enviar</button>';
   return '<div class="qbro-row" data-qbro-row="'+q.numero+'">'
   +'<img src="'+esc(q.imagem)+'" alt="Quadra '+q.numero+' do território '+esc(t.number)+'">'
@@ -2628,10 +2654,12 @@ function quadraBrotherSendHtml(t){
           +'Cadastrar os WhatsApps em Publicadores</button>'
         :"")}
     return head
-    +'<p class="dim">Escolha o irmão e toque em <b>Enviar</b>: a imagem da '
-    +'quadra baixa neste aparelho e o <b>WhatsApp abre direto na conversa '
-    +'dele</b> — é só tocar no clipe de anexar, escolher a imagem e enviar. '
-    +'Sem ficar procurando pessoa por pessoa.</p>'
+    +'<p class="dim">Escolha o irmão e toque em <b>Enviar</b>: a <b>imagem '
+    +'do mapa da quadra</b> abre no compartilhamento do aparelho, já com a '
+    +'mensagem — escolha o <b>WhatsApp</b> e o irmão, e a imagem vai junto. '
+    +'Para achar mais rápido, escolha antes o <b>grupo</b> (1 a 5) e veja '
+    +'só os irmãos daquele grupo — ou deixe em <b>Todos os irmãos</b> para '
+    +'ver a lista completa.</p>'
     +(isAdminUser()?quadraHideToggleHtml():"")
     +'<div class="qbro-list" id="qbro-list">'+quadraBrotherRowsHtml(t)+'</div>'
     +'<p class="stepstatus" id="qbro-status" role="status"></p>'}
@@ -2656,7 +2684,18 @@ function refreshQuadraBrotherRows(t){
 function wireQuadraBrotherRows(t){
   Array.prototype.forEach.call(document.querySelectorAll("[data-qbro-send]"),
     function(b){b.onclick=function(){
-      sendQuadraToBrother(t,parseInt(b.getAttribute("data-qbro-send"),10),b)}})}
+      sendQuadraToBrother(t,parseInt(b.getAttribute("data-qbro-send"),10),b)}});
+  /* filtro por grupo: troca as opções do seletor de irmão da
+     mesma quadra, mantendo a escolha se ela continuar na lista */
+  Array.prototype.forEach.call(document.querySelectorAll("[data-qbro-group]"),
+    function(gs){gs.onchange=function(){
+      var numero=gs.getAttribute("data-qbro-group");
+      var sel=document.querySelector('[data-qbro-select="'+numero+'"]');
+      if(!sel)return;
+      var escolhido=sel.value;
+      sel.innerHTML=quadraBrotherOptionsHtml(gs.value);
+      if(escolhido&&sel.querySelector('option[value="'+escolhido+'"]'))
+        sel.value=escolhido}})}
 function sendQuadraToBrother(t,numero,btn){
   var st=$("#qbro-status");
   function setSt(txt,cls){if(st){st.textContent=txt;st.className="stepstatus "+(cls||"")}}
@@ -2688,23 +2727,54 @@ function sendQuadraToBrother(t,numero,btn){
     .catch(function(){btn.disabled=false;btn.textContent=label0;
       setSt("Não consegui preparar a imagem da Quadra "+numero+". Tente de novo.","err")});
     return}
-  /* arquivo pronto: baixa a imagem e abre a conversa do irmão */
+  /* arquivo pronto: compartilha a IMAGEM agora, colado no toque
+     (correção de 21/12/2026: o link wa.me só leva texto — a imagem
+     baixada ficava esquecida no aparelho e o irmão recebia só o
+     texto. Agora a imagem vai no compartilhamento do aparelho,
+     com a mensagem como legenda; o dirigente escolhe o WhatsApp
+     e o irmão. Sem suporte a compartilhar arquivo, plano B:
+     baixa a imagem e abre a conversa do irmão com a instrução
+     de anexar.) */
   var msg="Olá, "+firstName(brother.name)+"! Segue o mapa da Quadra "
     +numero+" do Território "+t.number
     +(t.locality?" ("+t.locality+")":"")
     +" para o serviço de campo. Bom serviço!";
+  /* a mensagem em texto continua copiada como reserva */
   copyText(msg,function(){},function(){},true);
-  download(f.name,f);
-  setQuadraSendMark(t,numero,brother);
-  logHistory("quadra-enviada","Quadra "+numero+" do território "+t.number
-    +" enviada para "+brother.name+" pelo WhatsApp");
-  save();
-  refreshQuadraBrotherRows(t);
-  setSt("Quadra "+numero+" pronta ✓ A imagem baixou neste aparelho e o "
-    +"WhatsApp abriu na conversa de "+brother.name+": toque no clipe de "
-    +"anexar, escolha a imagem "+f.name+" e envie. A mensagem em texto "
-    +"também ficou copiada, é só colar se precisar.","ok");
-  window.open(whatsLink(brother.phone,msg),"_blank")}
+  function marcarEnviada(){
+    setQuadraSendMark(t,numero,brother);
+    logHistory("quadra-enviada","Quadra "+numero+" do território "+t.number
+      +" enviada para "+brother.name+" pelo WhatsApp");
+    save();
+    refreshQuadraBrotherRows(t)}
+  function planoB(){
+    download(f.name,f);
+    marcarEnviada();
+    setSt("Quadra "+numero+" pronta ✓ A imagem baixou neste aparelho e o "
+      +"WhatsApp abriu na conversa de "+brother.name+": toque no clipe de "
+      +"anexar, escolha a imagem "+f.name+" e envie. A mensagem em texto "
+      +"também ficou copiada, é só colar se precisar.","ok");
+    window.open(whatsLink(brother.phone,msg),"_blank")}
+  var shareData={files:[f],text:msg,
+    title:"Quadra "+numero+" — Território "+t.number};
+  var podeCompartilhar=false;
+  try{podeCompartilhar=!!(navigator.share&&navigator.canShare
+    &&navigator.canShare(shareData))}catch(e){podeCompartilhar=false}
+  if(podeCompartilhar){
+    navigator.share(shareData).then(function(){
+      marcarEnviada();
+      setSt("Quadra "+numero+" enviada ✓ A imagem do mapa foi junto, com a "
+        +"mensagem. O botão desta quadra sumiu — ele volta numa designação "
+        +"nova.","ok")})
+    .catch(function(err){
+      /* cancelou: nada foi enviado e o botão continua. Outra
+         falha: plano B, baixa a imagem e abre a conversa. */
+      if(err&&err.name==="AbortError"){
+        setSt("Envio cancelado — nada foi enviado. Toque em Enviar "
+          +"quando quiser mandar a Quadra "+numero+".","err");
+        return}
+      planoB()});
+  }else planoB()}
 function wireQuadras(t,readOnly){
   Array.prototype.forEach.call(document.querySelectorAll("[data-zoom-src]"),
     function(b){b.onclick=function(){
