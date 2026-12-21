@@ -202,6 +202,7 @@ p.dim,.dim{color:var(--dim)}
   font-weight:800;font-size:18px;text-decoration:none;text-align:center}
 .btn.whats{color:#fff}
 .btn.whats.qpart-done{opacity:.75;outline:3px solid var(--whats);outline-offset:2px}
+.senddone{font-size:19px;margin:10px 0;padding:12px 14px;border-radius:12px;background:var(--okbg,#e7f6ec);border:2px solid var(--whats)}
 .qnext-btn{font-size:1.05em;animation:qpulse 1.2s ease-in-out infinite}
 @keyframes qpulse{0%,100%{box-shadow:0 0 0 0 rgba(26,127,55,.55)}50%{box-shadow:0 0 0 12px rgba(26,127,55,0)}}
 .qparts-resend{margin-top:10px}
@@ -588,6 +589,18 @@ button[disabled]{opacity:.6;cursor:wait}
 .qsendrow img{width:64px;height:64px;object-fit:cover;border-radius:10px;border:1px solid var(--border);background:#fff;flex:0 0 auto}
 .qsendrow .qsendname{font-weight:800;font-size:19px;flex:1}
 .qsendrow .btn{flex:0 0 auto}
+.qbro-list{display:grid;gap:10px;margin:10px 0}
+.qbro-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 12px;border:2px solid var(--border);border-radius:14px;background:var(--surface)}
+.qbro-row img{width:56px;height:56px;object-fit:cover;border-radius:10px;border:1px solid var(--border);background:#fff;flex:0 0 auto}
+.qbro-row .qname{font-weight:800;font-size:18px;flex:1 1 80px}
+.qbro-row select{flex:2 1 170px;padding:10px;border-radius:10px;border:2px solid var(--border);background:var(--surface);color:var(--text);font-size:16px;min-height:46px}
+.qbro-row .btn{flex:0 0 auto}
+.qbro-sent{flex:1 1 100%;font-weight:700;color:var(--ok,#15803d)}
+.bro-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border)}
+.bro-row:last-child{border-bottom:none}
+.bro-row .bro-info{flex:1 1 160px}
+.bro-form{display:grid;gap:8px;margin-top:10px}
+.bro-form input{padding:11px;border-radius:10px;border:2px solid var(--border);background:var(--surface);color:var(--text);font-size:17px;min-height:46px;width:100%;box-sizing:border-box}
 .installcard{background:var(--greenbg);border:2px solid var(--accent);border-radius:18px;padding:18px;margin:0 0 16px}
 
 /* ===== melhorias visuais v26 (prévia aprovada por Camargo) ===== */
@@ -988,6 +1001,82 @@ function isGroupSupervisor(pub){
   return !!(pub&&pub.group&&supervisorGroupForName(pub.name)===pub.group)}
 function supervisorTitle(pub){
   return isGroupSupervisor(pub)?"Superintendente do "+pub.group:""}
+/* ===== irmãos do grupo: cadastro do dirigente + envio por quadra =====
+   Pedido de Camargo em 21/12/2026: na área exclusiva do dirigente,
+   ele cadastra nome e WhatsApp de todos os irmãos do grupo dele; na
+   tela do território, embaixo de cada quadra, escolhe o irmão pelo
+   nome e toca em Enviar — o WhatsApp abre direto na conversa dele,
+   sem ficar procurando pessoa por pessoa. Cada dirigente só vê e
+   edita os irmãos do próprio grupo (o grupo vem do cadastro do
+   publicador, editado pelos administradores em Publicadores);
+   administradores veem e editam todos os grupos. Os números são
+   dados pessoais: ficam no estado sincronizado com as mesmas
+   travas de salvamento por papel (leaderSafeSnapshot + gatilho no
+   servidor, ver sql-cadastro-irmaos.sql). */
+function brothersOfGroup(g){
+  return (state.groupBrothers||[]).filter(function(b){return b.group===g})
+    .sort(function(a,b){return String(a.name).localeCompare(String(b.name),"pt-BR")})}
+function brotherById(id){
+  return (state.groupBrothers||[]).find(function(b){return b.id===id})||null}
+function leaderGroup(){
+  var p=leaderPublisher();
+  return p&&GROUPS.indexOf(p.group)>=0?p.group:""}
+function brotherPhoneDigits(phone){
+  var n=String(phone||"").replace(/\D/g,"");
+  if(n.length>11&&n.slice(0,2)==="55")n=n.slice(2);
+  return n}
+function validBrotherPhone(phone){
+  var n=brotherPhoneDigits(phone);
+  return n.length===10||n.length===11}
+function maskBrotherPhone(phone){
+  var n=brotherPhoneDigits(phone).slice(0,11);
+  if(n.length<=2)return n?"("+n:"";
+  var ddd=n.slice(0,2),rest=n.slice(2);
+  if(rest.length<=4)return "("+ddd+") "+rest;
+  if(rest.length<=8)return "("+ddd+") "+rest.slice(0,4)+"-"+rest.slice(4);
+  return "("+ddd+") "+rest.slice(0,5)+"-"+rest.slice(5)}
+function ensureGroupBrothers(){
+  var changed=false;
+  if(!Array.isArray(state.groupBrothers)){state.groupBrothers=[];changed=true}
+  var antes=state.groupBrothers.length;
+  state.groupBrothers=state.groupBrothers.filter(function(b){
+    return b&&b.id&&GROUPS.indexOf(b.group)>=0&&String(b.name||"").trim()});
+  if(state.groupBrothers.length!==antes)changed=true;
+  state.groupBrothers.forEach(function(b){
+    var d=brotherPhoneDigits(b.phone);
+    if(b.phone!==d){b.phone=d;changed=true}});
+  if(!state.settings)state.settings={};
+  if(!state.settings.groupBrothersSeedV1){
+    /* Publicação v45 (21/12/2026): os irmãos de teste da prévia
+       foram removidos — os grupos começam vazios para o cadastro
+       real dos irmãos, feito com o servo de territórios. */
+    state.settings.groupBrothersSeedV1=true;changed=true}
+  return changed}
+/* "Enviou, o botão some" também por quadra: depois de enviar a
+   quadra para um irmão, o botão dela some (fica o aviso com nome
+   e hora) e só volta numa designação nova. O interruptor abaixo
+   (só administradores mexem) desliga esse sumiço se Camargo
+   preferir o botão sempre visível. */
+function hideQuadraSendAfterSend(){
+  return !(state.settings&&state.settings.hideQuadraSendAfterSend===false)}
+function quadraSendMark(t,numero){
+  var a=openAssign(t.id);
+  if(a&&a.quadraSends&&typeof a.quadraSends==="object")
+    return a.quadraSends[String(numero)]||null;
+  var s=sendMarksSession[String(t.id)+"|quadraSends"];
+  return s?(s[String(numero)]||null):null}
+function setQuadraSendMark(t,numero,brother){
+  var mark={at:new Date().toISOString(),brotherId:brother.id,
+    brotherName:brother.name};
+  var a=openAssign(t.id);
+  if(a){
+    if(!a.quadraSends||typeof a.quadraSends!=="object")a.quadraSends={};
+    a.quadraSends[String(numero)]=mark;save()}
+  else{
+    var k=String(t.id)+"|quadraSends";
+    if(!sendMarksSession[k])sendMarksSession[k]={};
+    sendMarksSession[k][String(numero)]=mark}
+  return mark}
 var LS_KEY = "territorios-congregacao-v1";
 /* ===== modo claro / escuro / automático =====
    A escolha fica em settings.theme (sincroniza para o outro
@@ -1449,6 +1538,21 @@ function normalizeTerritoryData(){
           ruas:qd.ruas,imagem:img,
           mapaTotal:"assets/cartao-01.jpg"})});
     state.settings.quadrasV3=true;changed=true}
+  /* Quadra 3 do Mapa 6 (ArcoÍris), recortada por Camargo e
+     aprovada por ele em 21/12/2026 ("Aqui é assim mesmo não
+     precisa mudar nada") — entra como está, com a rua de cima
+     sem nome, do jeito que ele aprovou. */
+  if(!state.settings.quadrasT06V1){
+    var q6={numero:3,ruas:{cima:"",baixo:"Rua 4 C",esquerda:"Rua 6 JA",direita:"Rua 7 C"}};
+    var id6="q-t06-03";
+    var img6="assets/quadras/territorio-06/quadra-03.jpg";
+    var ex6=state.quadras.find(function(q){return q.id===id6||(q.territoryNumber==="06"&&q.numero===3)});
+    if(ex6){ex6.id=id6;ex6.cor="#16a34a";ex6.ruas=q6.ruas;ex6.imagem=img6;
+      ex6.mapaTotal="assets/cartao-06.jpg"}
+    else state.quadras.push({id:id6,territoryNumber:"06",numero:3,cor:"#16a34a",
+        ruas:q6.ruas,imagem:img6,
+        mapaTotal:"assets/cartao-06.jpg"});
+    state.settings.quadrasT06V1=true;changed=true}
   /* Limpeza fina (19/12/2026): o mapa total do território 01 era
      uma cópia do cartão 01 guardada em outro arquivo. Agora o
      mapa total aponta para o próprio cartão — aparelhos que já
@@ -1557,10 +1661,11 @@ function load(){
         if(t.notes&&t.notes.indexOf("Casa do Gesaías")>=0){
           t.notes=t.notes.replace("Casa do Gesaías","Casa do Gesaias");changed=true;}});
       if(applyGroupSuperintendentsOnce())changed=true;
+      if(ensureGroupBrothers())changed=true;
       if(changed)saveLocalOnly();
       return}}
   }catch(e){}
-  state=seedState(); hadLocalData=false; normalizeTerritoryData(); saveLocalOnly();
+  state=seedState(); hadLocalData=false; normalizeTerritoryData(); ensureGroupBrothers(); saveLocalOnly();
 }
 /* Salva só o cache deste aparelho (abertura, migração e dados que
    acabaram de vir do servidor — nada disso é uma alteração nova). */
@@ -2343,22 +2448,177 @@ function quadrasSectionHtml(t,readOnly){
       +'</span></button>'}).join("")+'</div>'
   +(readOnly?"":quadrasSendExplainHtml(t))
   +(readOnly?""
-    :'<button type="button" class="btn whats block" id="qsend-main">'
+    :'<div id="qsend-controls">'
+    +'<button type="button" class="btn whats block" id="qsend-main">'
     +'Enviar para o dirigente'
     +'</button>'
-    +'<details class="qparts-resend"><summary>Reenviar uma parte</summary>'
+    +'<details class="qparts-resend"><summary>Ver as partes do envio</summary>'
     +'<div id="qparts" style="display:grid;gap:8px;margin-top:8px">'
     +quadraParts(t).map(function(parte){
-        return '<button type="button" class="btn whats block" data-qpart="'+parte.idx+'">'
+        var enviada=!!quadraPartMark(t,parte.idx);
+        return '<button type="button" class="btn whats block" data-qpart="'+parte.idx+'"'
+        +(enviada?' disabled':'')+'>'
         +esc(quadraPartLabel(parte,quadraParts(t).length,t))+'</button>'}).join("")
-    +'</div></details>')
+    +'</div></details></div>'
+    +'<div id="qsend-done" hidden></div>')
   +(readOnly?"":'<p class="dim" id="qparts-status" role="status"></p>')
+  +quadraBrotherSendHtml(t)
   +'</section>'}
+/* Enviar uma quadra direto para um irmão do grupo (Camargo,
+   21/12/2026): embaixo de cada quadra, o seletor com os irmãos
+   cadastrados e o botão Enviar — a imagem da quadra baixa neste
+   aparelho e o WhatsApp abre já na conversa do irmão escolhido.
+   O dirigente só vê os irmãos do grupo dele; o administrador vê
+   todos os grupos. Depois de enviar, vale a regra "enviou, o
+   botão some" também por quadra (interruptor do administrador
+   pode desligar o sumiço). */
+function canQuadraBrotherSend(t){
+  if(isAdminUser())return true;
+  if(!isLeaderUser())return false;
+  var p=leaderPublisher();if(!p)return false;
+  var a=openAssign(t.id);
+  return !!(a&&a.publisherId===p.id)}
+function quadraBrotherOptionsHtml(){
+  var placeholder='<option value="">Escolher o irmão…</option>';
+  if(isAdminUser()){
+    return placeholder+GROUPS.map(function(g){
+      var list=brothersOfGroup(g);
+      if(!list.length)return "";
+      return '<optgroup label="'+esc(g)+'">'
+        +list.map(function(b){
+          return '<option value="'+esc(b.id)+'">'+esc(b.name)
+            +(b.test?" (teste)":"")+'</option>'}).join("")
+        +'</optgroup>'}).join("")}
+  var g=leaderGroup();
+  return placeholder+brothersOfGroup(g).map(function(b){
+    return '<option value="'+esc(b.id)+'">'+esc(b.name)
+      +(b.test?" (teste)":"")+'</option>'}).join("")}
+function quadraBrotherAvailable(){
+  if(isAdminUser())
+    return GROUPS.some(function(g){return brothersOfGroup(g).length>0});
+  var g=leaderGroup();
+  return !!g&&brothersOfGroup(g).length>0}
+function quadraBrotherRowHtml(t,q){
+  var mark=quadraSendMark(t,q.numero);
+  var hide=hideQuadraSendAfterSend();
+  var sentLine=mark
+    ?'<span class="qbro-sent">Quadra '+q.numero+' enviada ✓ para '
+      +esc(mark.brotherName||"o irmão")+' em '+fmtDateTime(mark.at)+'</span>'
+    :"";
+  var controls='<select data-qbro-select="'+q.numero+'" aria-label="Irmão que vai receber a Quadra '+q.numero+'">'
+    +quadraBrotherOptionsHtml()+'</select>'
+    +'<button type="button" class="btn whats" data-qbro-send="'+q.numero+'">Enviar</button>';
+  return '<div class="qbro-row" data-qbro-row="'+q.numero+'">'
+  +'<img src="'+esc(q.imagem)+'" alt="Quadra '+q.numero+' do território '+esc(t.number)+'">'
+  +'<span class="qname">Quadra '+q.numero+'</span>'
+  +(mark&&hide?sentLine:controls+sentLine)
+  +'</div>'}
+function quadraBrotherRowsHtml(t){
+  return quadrasOf(t).map(function(q){return quadraBrotherRowHtml(t,q)}).join("")}
+function quadraBrotherSendHtml(t){
+  if(!canQuadraBrotherSend(t))return "";
+  var qs=quadrasOf(t);if(!qs.length)return "";
+  var admin=isAdminUser();
+  var g=leaderGroup();
+  var head='<h3 style="margin:14px 0 6px">Enviar quadra para um irmão</h3>';
+  if(!admin&&!g){
+    return head+'<p class="dim">O seu grupo de serviço ainda não foi ligado '
+    +'ao seu cadastro, por isso a lista de irmãos não aparece. Fale com o '
+    +'<b>servo de territórios</b> (Jamenson) para ele escolher o seu grupo '
+    +'em Publicadores.</p>'}
+  if(!quadraBrotherAvailable()){
+    return head+'<p class="dim">Ainda não há irmãos cadastrados '
+    +(admin?"em nenhum grupo":"no seu grupo ("+esc(g)+")")
+    +'. Cadastre o nome e o WhatsApp de cada irmão e ele já aparece aqui, '
+    +'embaixo de cada quadra.</p>'
+    +'<button type="button" class="btn primary block" id="qbro-goto-cadastro">'
+    +'Cadastrar os irmãos do grupo</button>'}
+  return head
+  +'<p class="dim">Escolha o irmão e toque em <b>Enviar</b>: a imagem da '
+  +'quadra baixa neste aparelho e o <b>WhatsApp abre direto na conversa '
+  +'dele</b> — é só tocar no clipe de anexar, escolher a imagem e enviar. '
+  +'Sem ficar procurando pessoa por pessoa.</p>'
+  +(admin
+    ?'<label style="display:flex;gap:10px;align-items:flex-start;font-size:17px;margin:8px 0">'
+      +'<input type="checkbox" id="qbro-hide-toggle"'
+      +(hideQuadraSendAfterSend()?" checked":"")
+      +' style="width:24px;height:24px;margin-top:2px">'
+      +'<span><b>Esconder o botão da quadra depois de enviar</b> '
+      +'(regra “enviou, o botão some” — o botão volta numa designação nova). '
+      +'Desmarque se preferir o botão sempre visível.</span></label>'
+    :"")
+  +'<div class="qbro-list" id="qbro-list">'+quadraBrotherRowsHtml(t)+'</div>'
+  +'<p class="stepstatus" id="qbro-status" role="status"></p>'}
+function refreshQuadraBrotherRows(t){
+  var list=$("#qbro-list");if(!list)return;
+  list.innerHTML=quadraBrotherRowsHtml(t);
+  wireQuadraBrotherRows(t)}
+function wireQuadraBrotherRows(t){
+  Array.prototype.forEach.call(document.querySelectorAll("[data-qbro-send]"),
+    function(b){b.onclick=function(){
+      sendQuadraToBrother(t,parseInt(b.getAttribute("data-qbro-send"),10),b)}})}
+function sendQuadraToBrother(t,numero,btn){
+  var st=$("#qbro-status");
+  function setSt(txt,cls){if(st){st.textContent=txt;st.className="stepstatus "+(cls||"")}}
+  var sel=document.querySelector('[data-qbro-select="'+numero+'"]');
+  var brother=sel?brotherById(sel.value):null;
+  if(!brother){
+    setSt("Escolha o irmão que vai receber a Quadra "+numero
+      +" — toque no campo ao lado do botão Enviar e escolha o nome.","err");
+    if(sel)sel.focus();return}
+  if(!validBrotherPhone(brother.phone)){
+    setSt("O WhatsApp de "+brother.name+" está incompleto no cadastro. "
+      +"Corrija o número (DDD + 10 ou 11 números) e tente de novo.","err");
+    return}
+  var entry=preloadQuadraFiles(t);
+  var f=entry&&entry.ready?entry.byNumero[numero]:null;
+  if(!f){
+    /* imagem ainda não pronta: prepara e pede um novo toque */
+    var label0=btn.textContent;btn.disabled=true;btn.textContent="Preparando…";
+    entry.promise.then(function(){
+      btn.disabled=false;btn.textContent=label0;
+      setSt("Imagem da Quadra "+numero+" pronta ✓ Toque de novo em Enviar "
+        +"para mandar para "+brother.name+".","ok")})
+    .catch(function(){btn.disabled=false;btn.textContent=label0;
+      setSt("Não consegui preparar a imagem da Quadra "+numero+". Tente de novo.","err")});
+    return}
+  /* arquivo pronto: baixa a imagem e abre a conversa do irmão */
+  var msg="Olá, "+firstName(brother.name)+"! Segue o mapa da Quadra "
+    +numero+" do Território "+t.number
+    +(t.locality?" ("+t.locality+")":"")
+    +" para o serviço de campo. Bom serviço!";
+  copyText(msg,function(){},function(){},true);
+  download(f.name,f);
+  setQuadraSendMark(t,numero,brother);
+  logHistory("quadra-enviada","Quadra "+numero+" do território "+t.number
+    +" enviada para "+brother.name+" ("+brother.group+") pelo WhatsApp");
+  save();
+  refreshQuadraBrotherRows(t);
+  setSt("Quadra "+numero+" pronta ✓ A imagem baixou neste aparelho e o "
+    +"WhatsApp abriu na conversa de "+brother.name+": toque no clipe de "
+    +"anexar, escolha a imagem "+f.name+" e envie. A mensagem em texto "
+    +"também ficou copiada, é só colar se precisar.","ok");
+  window.open(whatsLink(brother.phone,msg),"_blank")}
 function wireQuadras(t,readOnly){
   Array.prototype.forEach.call(document.querySelectorAll("[data-zoom-src]"),
     function(b){b.onclick=function(){
       openMapZoom(b.getAttribute("data-zoom-src"),b.getAttribute("data-zoom-title"))}});
-  if(readOnly)return; /* dirigente: só ampliar as quadras, sem envio */
+  /* envio de quadra para um irmão do grupo (dirigente no próprio
+     território e administrador): liga os botões e o interruptor */
+  wireQuadraBrotherRows(t);
+  var gotoCad=$("#qbro-goto-cadastro");
+  if(gotoCad)gotoCad.onclick=function(){
+    if(isAdminUser()){tab="grupos";selTerr=null;render();window.scrollTo(0,0)}
+    else{tab="painel";selTerr=null;render();window.scrollTo(0,0)}};
+  var hideToggle=$("#qbro-hide-toggle");
+  if(hideToggle)hideToggle.onchange=function(){
+    state.settings.hideQuadraSendAfterSend=!!hideToggle.checked;
+    save();render();
+    showNotice(hideToggle.checked
+      ?"Pronto: depois de enviar uma quadra, o botão dela some e só volta numa designação nova."
+      :"Pronto: o botão de enviar a quadra fica sempre visível, mesmo depois de enviar.")};
+  if(canQuadraBrotherSend(t))preloadQuadraFiles(t);
+  if(readOnly)return; /* dirigente: sem o envio do pacote do administrador */
   Array.prototype.forEach.call(document.querySelectorAll("[data-qpart]"),
     function(b){b.onclick=function(){
       sendQuadraPart(t,parseInt(b.getAttribute("data-qpart"),10),b)}});
@@ -2458,11 +2718,11 @@ function quadraPartRange(parte){
     :("Quadras "+nums[0]+" a "+nums[nums.length-1]);
   return parte.incluiImagemUnica?("imagem única + "+faixa):faixa}
 function quadraPartLabel(parte,total,t){
-  var base=total===1
+  if(quadraPartMark(t,parte.idx))
+    return "Parte "+(parte.idx+1)+" enviada ✓";
+  return total===1
     ?("Enviar para o dirigente ("+quadraPartRange(parte)+")")
-    :("Enviar parte "+(parte.idx+1)+" de "+total+" ("+quadraPartRange(parte)+")");
-  var marca=quadraPartMark(t,parte.idx);
-  return marca?(base+" — "+marca+" ✓"):base}
+    :("Enviar parte "+(parte.idx+1)+" de "+total+" ("+quadraPartRange(parte)+")")}
 function quadrasSendExplainHtml(t){
   var partes=quadraParts(t);
   var a=openAssign(t.id);
@@ -2485,14 +2745,69 @@ function quadrasSendExplainHtml(t){
     +'. O celular aceita no máximo <b>10 imagens por envio</b>, por '
     +'isso o envio se divide em partes. O dirigente repassa a cada '
     +'dupla só as quadras dela.</p>'}
-var quadraPartsSent={};
+/* ===== "Enviou, o botão some" (Camargo, 20/12/2026 23h11) =====
+   Cada parte enviada fica marcada NA DESIGNAÇÃO, com data e
+   hora, e sincroniza entre aparelhos: sentByAdmin guarda o
+   envio do administrador para o irmão; sentByLeader, o envio
+   do irmão para o WhatsApp dele. A chave da parte é a
+   assinatura do conteúdo dela (imagem única + números das
+   quadras): se as quadras mudarem, a parte nova volta a
+   aparecer. Parte marcada: o botão vira "Parte N enviada ✓"
+   e desabilita. Todas as partes marcadas: os botões somem e
+   fica só o aviso "Mapa enviado ✓" com data e hora. Os
+   botões só voltam numa designação nova (território devolvido
+   e designado de novo) — sem botão de reenviar, para ninguém
+   enviar de novo sem querer. Sem designação (envio só das
+   quadras), a marca vale só nesta abertura do aplicativo. */
+var sendMarksSession={};
+function sendPartKey(parte){
+  if(!parte||!(parte.numeros||[]).length)return "img";
+  return (parte.incluiImagemUnica?"i":"")+parte.numeros.join("-")}
+function sendMarkAt(t,flow,parte){
+  var a=openAssign(t.id);
+  if(a){var m=a[flow];
+    return (m&&typeof m==="object"&&m[sendPartKey(parte)])||null}
+  var s=sendMarksSession[String(t.id)+"|"+flow];
+  return (s&&s[sendPartKey(parte)])||null}
+function setSendMark(t,flow,parte){
+  var iso=new Date().toISOString();
+  var a=openAssign(t.id);
+  if(a){
+    if(!a[flow]||typeof a[flow]!=="object")a[flow]={};
+    a[flow][sendPartKey(parte)]=iso;
+    save()}
+  else{
+    var k=String(t.id)+"|"+flow;
+    if(!sendMarksSession[k])sendMarksSession[k]={};
+    sendMarksSession[k][sendPartKey(parte)]=iso}
+  return iso}
+function sendFlowParts(t,flow){
+  if(flow==="sentByLeader")return leaderWaParts(t);
+  var partes=quadraParts(t);
+  if(partes.length)return partes;
+  /* sem quadras: o envio em um toque é uma parte só (a
+     imagem única) */
+  return openAssign(t.id)
+    ?[{idx:0,numeros:[],incluiImagemUnica:true}]:[]}
+function sendAllDone(t,flow){
+  var partes=sendFlowParts(t,flow);
+  return partes.length>0&&partes.every(function(p){
+    return sendMarkAt(t,flow,p)})}
+function sendDoneAt(t,flow){
+  var max="";
+  sendFlowParts(t,flow).forEach(function(p){
+    var m=sendMarkAt(t,flow,p);
+    if(m&&m>max)max=m});
+  return max}
+function sendDoneHtml(t,flow,extra){
+  return '<p class="senddone" role="status"><b>Mapa enviado ✓</b> em '
+    +fmtDateTime(sendDoneAt(t,flow))+(extra||"")+'</p>'}
 function quadraPartMark(t,idx){
-  var m=quadraPartsSent[String(t.id)];
-  return m?m[idx]:null}
-function markQuadraPart(t,idx,marca){
-  var k=String(t.id);
-  if(!quadraPartsSent[k])quadraPartsSent[k]={};
-  quadraPartsSent[k][idx]=marca;
+  var parte=quadraParts(t)[idx];
+  return parte?sendMarkAt(t,"sentByAdmin",parte):null}
+function markQuadraPart(t,idx){
+  var parte=quadraParts(t)[idx];if(!parte)return;
+  setSendMark(t,"sentByAdmin",parte);
   refreshQuadraParts(t,true)}
 /* Modo em partes: mais de uma parte no envio unificado. */
 function quadraPartsMode(t){return quadraParts(t).length>1}
@@ -2507,35 +2822,47 @@ function refreshQuadraParts(t,destacar){
     function(b){
       var idx=parseInt(b.getAttribute("data-qpart"),10);
       var parte=partes[idx];if(!parte)return;
+      var enviada=!!quadraPartMark(t,idx);
       b.textContent=quadraPartLabel(parte,partes.length,t);
-      b.classList.toggle("qpart-done",!!quadraPartMark(t,idx))});
+      b.disabled=enviada;
+      b.classList.toggle("qpart-done",enviada)});
   var feitas=partes.filter(function(p){return quadraPartMark(t,p.idx)}).length;
   var prox=nextPendingPart(t);
   var emPartes=partes.length>1;
+  var tudoEnviado=partes.length>0&&prox<0;
+  /* "Enviou, o botão some": com todas as partes enviadas, os
+     botões de envio desaparecem e fica só o aviso com data e
+     hora — os botões voltam numa designação nova. */
+  var controls=$("#qsend-controls"),doneBox=$("#qsend-done");
+  if(controls)controls.hidden=tudoEnviado;
+  if(doneBox){
+    doneBox.hidden=!tudoEnviado;
+    if(tudoEnviado)doneBox.innerHTML=openAssign(t.id)
+      ?sendDoneHtml(t,"sentByAdmin",
+        '. O dirigente já tem a imagem única e as quadras.')
+        +'<p class="dim">Os botões de envio voltam quando o território '
+        +'for devolvido e designado de novo.</p>'
+      :'<p class="senddone" role="status"><b>Quadras enviadas ✓</b> em '
+        +fmtDateTime(sendDoneAt(t,"sentByAdmin"))+'</p>'}
   var mainBtn=$("#qsend-main");
-  if(mainBtn){
-    if(prox<0){mainBtn.disabled=true;
-      mainBtn.classList.remove("qnext-btn");
-      mainBtn.textContent="Tudo enviado ✓"}
-    else{mainBtn.disabled=false;
-      if(emPartes&&prox>0){
-        mainBtn.textContent="Parte "+prox+" "
-          +(quadraPartMark(t,prox-1)||"enviada")
-          +" ✓ — Toque para enviar a parte "+(prox+1)+" de "+partes.length
-          +" ("+quadraPartRange(partes[prox])+")";
-        mainBtn.classList.add("qnext-btn");
-        if(destacar){
-          mainBtn.scrollIntoView({behavior:"smooth",block:"center"});
-          setTimeout(function(){try{mainBtn.focus()}catch(e){}},350)}}
-      else{mainBtn.classList.remove("qnext-btn");
-        mainBtn.textContent=emPartes
-          ?("Enviar para o dirigente — parte 1 de "+partes.length
-            +" ("+quadraPartRange(partes[0])+")")
-          :quadraPartLabel(partes[0],1,t)}}}
+  if(mainBtn&&!tudoEnviado){
+    mainBtn.disabled=false;
+    if(emPartes&&prox>0){
+      mainBtn.textContent="Parte "+prox+" enviada ✓ — Toque para enviar "
+        +"a parte "+(prox+1)+" de "+partes.length
+        +" ("+quadraPartRange(partes[prox])+")";
+      mainBtn.classList.add("qnext-btn");
+      if(destacar){
+        mainBtn.scrollIntoView({behavior:"smooth",block:"center"});
+        setTimeout(function(){try{mainBtn.focus()}catch(e){}},350)}}
+    else{mainBtn.classList.remove("qnext-btn");
+      mainBtn.textContent=emPartes
+        ?("Enviar para o dirigente — parte 1 de "+partes.length
+          +" ("+quadraPartRange(partes[0])+")")
+        :quadraPartLabel(partes[0],1,t)}}
   var st=$("#qparts-status");
   if(st){
-    st.textContent=prox<0
-      ?"Tudo enviado ✓ O dirigente já tem a imagem única e as quadras."
+    st.textContent=tudoEnviado?""
       :(emPartes
         ?(feitas===0
           ?"Toque no botão acima para enviar a parte 1 de "+partes.length
@@ -2598,21 +2925,26 @@ function sendQuadraPart(t,idx,btn){
   if(ot&&ot.msg)copyText(ot.msg,function(){},function(){},true);
   function baixar(){
     downloadFilesSequential(files,function(){
-      markQuadraPart(t,idx,"baixada");
+      markQuadraPart(t,idx);
       showNotice("Parte "+(idx+1)+" baixada ("+files.length+" imagens). "
         +"Abra o WhatsApp, na conversa do dirigente toque no clipe de "
         +"anexar e escolha estas imagens do território "+t.number+"."
-        +(ot?" A mensagem em texto também ficou copiada neste aparelho.":""))})}
+        +(ot?" A mensagem em texto também ficou copiada neste aparelho.":"")
+        +(nextPendingPart(t)<0
+          ?" Os botões de envio sumiram — eles voltam quando o território "
+            +"for devolvido e designado de novo.":""))})}
   var shareData={files:files},podeCompartilhar=false;
   try{podeCompartilhar=!!(navigator.share&&navigator.canShare
     &&navigator.canShare(shareData))}catch(e){podeCompartilhar=false}
   if(podeCompartilhar){
     navigator.share(shareData).then(function(){
-      markQuadraPart(t,idx,"enviada");
+      markQuadraPart(t,idx);
       showNotice("Parte "+(idx+1)+" de "+partes.length+" enviada ✓ "
-        +(idx+1<partes.length
-          ?"Agora toque de novo no botão destacado para enviar a parte "+(idx+2)+"."
-          :"Pronto: o dirigente já tem a imagem única e as quadras."))})
+        +(nextPendingPart(t)>=0
+          ?"Agora toque de novo no botão destacado para enviar a próxima parte."
+          :"Pronto: o dirigente já tem a imagem única e as quadras. "
+            +"Os botões de envio sumiram — eles voltam quando o território "
+            +"for devolvido e designado de novo."))})
     .catch(function(err){
       /* a pessoa cancelou: não faz nada. Qualquer outra falha
          cai no plano B: baixar as imagens desta parte. */
@@ -2651,23 +2983,31 @@ function leaderWaPrepare(t,parte){
   var ot=a?preloadOneTouch(t,a):null;
   if(ot&&ot.promise)jobs.push(ot.promise);
   return Promise.all(jobs)}
-var leaderWaSent={};
 function leaderWaMark(t,idx){
-  var m=leaderWaSent[String(t.id)];
-  return m?m[idx]:null}
+  var parte=leaderWaParts(t)[idx];
+  return parte?sendMarkAt(t,"sentByLeader",parte):null}
 function leaderWaLabel(t,parte,total){
-  var base=total===1
+  if(leaderWaMark(t,parte.idx))
+    return "Parte "+(parte.idx+1)+" enviada ✓";
+  return total===1
     ?"Enviar o mapa para o meu WhatsApp"
     :("Enviar parte "+(parte.idx+1)+" de "+total
-      +" para o meu WhatsApp ("+quadraPartRange(parte)+")");
-  var marca=leaderWaMark(t,parte.idx);
-  return marca?(base+" — "+marca+" ✓"):base}
+      +" para o meu WhatsApp ("+quadraPartRange(parte)+")")}
 function leaderWaButtonsHtml(t){
+  var a=openAssign(t.id);
+  if(!a)return "";
+  /* "Enviou, o botão some": com o pacote todo enviado, os
+     botões desaparecem e fica só o aviso com data e hora. */
+  if(sendAllDone(t,"sentByLeader"))
+    return sendDoneHtml(t,"sentByLeader",
+      '. O mapa deste território já está no seu WhatsApp.')
+      +'<p class="dim">O botão de envio volta quando o território '
+      +'for devolvido e designado de novo.</p>';
   var partes=leaderWaParts(t);
   var qs=quadrasOf(t);
   var html="";
   if(partes.length>1){
-    html+='<p class="dim" style="margin:8px 0">O mapa vai para o seu '
+    html+='<p class="dim" data-wa-explain="'+t.id+'" style="margin:8px 0">O mapa vai para o seu '
       +'WhatsApp em <b>'+partes.length+' partes</b> (um botão por '
       +'parte), porque o celular aceita no máximo <b>10 imagens '
       +'por envio</b>: '
@@ -2677,44 +3017,61 @@ function leaderWaButtonsHtml(t){
           +' imagens ('+quadraPartRange(parte)+')'}).join('; ')
       +'.</p>'}
   else if(qs.length){
-    html+='<p class="dim" style="margin:8px 0">Um toque só: vão '
+    html+='<p class="dim" data-wa-explain="'+t.id+'" style="margin:8px 0">Um toque só: vão '
       +'<b>'+(1+qs.length)+' imagens</b> para o seu WhatsApp — a '
       +'<b>imagem única</b> (mapa com a mensagem) e <b>todas as '
       +'quadras</b> deste território.</p>'}
   html+=partes.map(function(parte){
+    var enviada=!!leaderWaMark(t,parte.idx);
     return '<button type="button" class="btn whats block" '
-      +'data-leader-wa="'+t.id+'" data-wa-part="'+parte.idx+'">'
+      +'data-leader-wa="'+t.id+'" data-wa-part="'+parte.idx+'"'
+      +(enviada?' disabled':'')+'>'
       +esc(leaderWaLabel(t,parte,partes.length))+'</button>'}).join("");
   html+='<p class="dim" data-wa-status="'+t.id+'" role="status"></p>';
   return html}
 function leaderWaSectionHtml(t){
+  var enviado=sendAllDone(t,"sentByLeader");
   return '<section class="card"><h3 style="margin:0 0 6px">Mapa no seu WhatsApp</h3>'
-    +'<p style="font-size:19px;margin:0">Guarde o mapa deste território '
-    +'no seu WhatsApp para usar no serviço: a <b>imagem única</b> (mapa '
-    +'com a mensagem)'+(quadrasOf(t).length
-      ?' e <b>todos os mapas das quadras</b>':'')+'.</p>'
+    +(enviado
+      ?'<p style="font-size:19px;margin:0">O mapa deste território já '
+        +'está guardado no seu WhatsApp para usar no serviço.</p>'
+      :'<p style="font-size:19px;margin:0">Guarde o mapa deste território '
+        +'no seu WhatsApp para usar no serviço: a <b>imagem única</b> (mapa '
+        +'com a mensagem)'+(quadrasOf(t).length
+          ?' e <b>todos os mapas das quadras</b>':'')+'.</p>')
     +leaderWaButtonsHtml(t)+'</section>'}
 function refreshLeaderWa(t){
   var partes=leaderWaParts(t);
+  var tudoEnviado=sendAllDone(t,"sentByLeader");
   Array.prototype.forEach.call(
     document.querySelectorAll('[data-leader-wa="'+t.id+'"]'),
     function(b){
       var idx=parseInt(b.getAttribute("data-wa-part"),10);
       var parte=partes[idx];if(!parte)return;
+      var enviada=!!leaderWaMark(t,idx);
       b.textContent=leaderWaLabel(t,parte,partes.length);
-      b.classList.toggle("qpart-done",!!leaderWaMark(t,idx))});
+      b.disabled=enviada;
+      b.classList.toggle("qpart-done",enviada);
+      /* tudo enviado: os botões somem da tela */
+      b.hidden=tudoEnviado;
+      b.style.display=tudoEnviado?"none":""});
+  Array.prototype.forEach.call(
+    document.querySelectorAll('[data-wa-explain="'+t.id+'"]'),
+    function(el){el.hidden=tudoEnviado});
   var feitas=partes.filter(function(p){return leaderWaMark(t,p.idx)}).length;
   var st=document.querySelector('[data-wa-status="'+t.id+'"]');
-  if(st)st.textContent=feitas>=partes.length
-    ?"Tudo enviado ✓ O mapa deste território já está no seu WhatsApp."
+  if(st)st.textContent=tudoEnviado
+    ?"Mapa enviado ✓ em "+fmtDateTime(sendDoneAt(t,"sentByLeader"))
+      +". O mapa deste território já está no seu WhatsApp. "
+      +"O botão de envio volta quando o território for devolvido "
+      +"e designado de novo."
     :(partes.length>1&&feitas>0
       ?"Partes enviadas: "+feitas+" de "+partes.length
         +". Toque no botão da próxima parte para terminar."
       :"")}
-function markLeaderWa(t,idx,marca){
-  var k=String(t.id);
-  if(!leaderWaSent[k])leaderWaSent[k]={};
-  leaderWaSent[k][idx]=marca;
+function markLeaderWa(t,idx){
+  var parte=leaderWaParts(t)[idx];if(!parte)return;
+  setSendMark(t,"sentByLeader",parte);
   refreshLeaderWa(t)}
 function sendLeaderWaPart(t,idx,btn){
   var p=leaderPublisher();if(!p)return;
@@ -2744,15 +3101,19 @@ function sendLeaderWaPart(t,idx,btn){
   var msg=ot?ot.msg:oneTouchMessage(t,a);
   var phone=whatsNumber(p.phone);
   var total=partes.length;
-  function pronto(marca,txt){
-    markLeaderWa(t,idx,marca);
-    showNotice(txt+(total>1&&idx+1<total
-      ?" Agora toque no botão da parte "+(idx+2)+" para terminar."
-      :(total>1?" Pronto: o mapa completo já está no seu WhatsApp.":"")))}
+  function pronto(txt){
+    markLeaderWa(t,idx);
+    var falta=leaderWaParts(t).some(function(p){
+      return !leaderWaMark(t,p.idx)});
+    showNotice(txt+(falta
+      ?" Agora toque no botão da próxima parte para terminar."
+      :" Pronto: o mapa completo já está no seu WhatsApp. "
+        +"O botão de envio sumiu — ele volta quando o território "
+        +"for devolvido e designado de novo."))}
   function baixarEAbrir(){
     copyText(msg,function(){},function(){},true);
     downloadFilesSequential(files,function(){
-      pronto("baixada","Imagens baixadas ✓ "
+      pronto("Imagens baixadas ✓ "
         +(phone
           ?"O WhatsApp abriu na sua conversa, com a mensagem já "
             +"escrita: toque no clipe de anexar e escolha as "
@@ -2774,7 +3135,7 @@ function sendLeaderWaPart(t,idx,btn){
   if(pode){
     navigator.share(shareData).then(function(){
       copyText(msg,function(){},function(){},true);
-      pronto("enviada","Mapa enviado ✓ Escolha o WhatsApp e a sua "
+      pronto("Mapa enviado ✓ Escolha o WhatsApp e a sua "
         +"conversa (Mensagem para você mesmo) para guardar as "
         +"imagens. A mensagem em texto também ficou copiada "
         +"neste aparelho.")})
@@ -3129,12 +3490,19 @@ function sendOneTouch(t,a){
   /* arquivo pronto: compartilha AGORA, colado no toque, sem
      nenhuma espera antes do navigator.share */
   var file=entry.file,blob=entry.blob,msg=entry.msg;
+  function marcarEnviado(){
+    /* "Enviou, o botão some": marca na designação e a tela
+       passa a mostrar só o aviso "Mapa enviado ✓". */
+    setSendMark(t,"sentByAdmin",{idx:0,numeros:[],incluiImagemUnica:true});
+    render()}
   function downloaded(){
     copyText(msg,function(){},function(){},true);
-    download(file.name,blob);restore();
+    download(file.name,blob);marcarEnviado();
     showNotice("A imagem foi baixada ("+file.name+"). Abra o WhatsApp, "
       +"na conversa de "+p.name+" toque no clipe de anexar e escolha essa imagem. "
-      +"A mensagem em texto também ficou copiada neste aparelho.")}
+      +"A mensagem em texto também ficou copiada neste aparelho. "
+      +"O botão de envio sumiu — ele volta quando o território for "
+      +"devolvido e designado de novo.")}
   var shareData={files:[file]},podeCompartilhar=false;
   try{podeCompartilhar=!!(navigator.share&&navigator.canShare
     &&navigator.canShare(shareData))}catch(e){podeCompartilhar=false}
@@ -3145,10 +3513,10 @@ function sendOneTouch(t,a){
   catch(err){downloaded();return}
   /* a mensagem em texto continua copiada como reserva */
   copyText(msg,function(){},function(){},true);
-  sharePromise.then(function(){restore();
+  sharePromise.then(function(){marcarEnviado();
     showNotice("Imagem única enviada para "+p.name+" ✓ Cartão e mensagem "
-      +"deste território juntos, sem link. Para editar a mensagem antes "
-      +"de enviar, toque em “Editar mensagem”.")})
+      +"deste território juntos, sem link. O botão de envio sumiu — ele "
+      +"volta quando o território for devolvido e designado de novo.")})
   .catch(function(err){restore();
     if(!err||err.name!=="AbortError")downloaded()})}
 /* Aplicativo instalável (Melhoria 1) */
@@ -3334,12 +3702,19 @@ function viewLeaderPainel(v){
       +iconHtml("territorios","small")
       +(mode==="pegar"?'Ver territórios livres para pegar':'Ver territórios livres para pedir')
       +'</button>')
+  +(leaderGroup()?brothersCardHtml(leaderGroup())
+    :'<section class="card"><h3 style="margin:0 0 6px">Irmãos do meu grupo</h3>'
+      +'<p style="font-size:19px;margin:0">O seu grupo de serviço ainda não foi '
+      +'ligado ao seu cadastro. Fale com o <b>servo de territórios</b> (Jamenson) '
+      +'para ele escolher o seu grupo em Publicadores — aí você cadastra os '
+      +'irmãos do seu grupo aqui e envia as quadras direto para eles.</p></section>')
   +(reqs.length?'<h3 class="sec">Seus pedidos</h3>'
     +reqs.slice(0,10).map(leaderRequestRowHtml).join(""):"")
   +(rets.length?'<h3 class="sec">Suas devoluções</h3>'
     +rets.slice(0,10).map(leaderReturnRowHtml).join(""):"")
   +installCardHtml();
   wireLeaderTerrCards(v);wireInstall();
+  if(leaderGroup())wireBrothersCard(v,leaderGroup());
   var gf=$("#leader-goto-free");
   if(gf)gf.onclick=function(){tab="territorios";render();window.scrollTo(0,0)};
   Array.prototype.forEach.call(v.querySelectorAll("[data-ack-request]"),function(b){
@@ -3925,6 +4300,15 @@ function viewTerritory(v,t){
       +'abaixo: a imagem única (mapa total com a mensagem) vai junto das '
       +'primeiras quadras, num botão só. Para editar a mensagem antes de '
       +'enviar, toque em “Editar mensagem”.</p>'
+    :a&&sendAllDone(t,"sentByAdmin")
+      ?sendDoneHtml(t,"sentByAdmin",
+        '. O mapa deste território já foi enviado para '
+        +esc(firstName(pubNameOf(a)))+'.')
+      +'<p class="dim" style="margin:8px 0 0">O botão de envio volta '
+      +'quando o território for devolvido e designado de novo. Para '
+      +'editar a mensagem, toque em “Editar mensagem”.</p>'
+      +'<button type="button" class="btn bigmain devolvermain" id="returnbtn">'
+      +'Devolver</button>'
     :a?'<button type="button" class="btn whats bigmain" id="waimg">'
       +'Enviar para '+esc(firstName(pubNameOf(a)))+' pelo WhatsApp</button>'
       +'<button type="button" class="btn bigmain devolvermain" id="returnbtn">'
@@ -5981,18 +6365,116 @@ function viewMais(v){
     b.onclick=function(){tab=b.getAttribute("data-mais-tab");
       selTerr=selPub=selCamp=null;render();window.scrollTo(0,0)}});
 }
+/* Cadastro dos irmãos de um grupo (nome + WhatsApp). O dirigente
+   cadastra os irmãos do grupo dele; os administradores cadastram
+   em qualquer grupo. É esta lista que alimenta o seletor de
+   "Enviar quadra para um irmão" na tela do território. */
+function brothersInnerHtml(group){
+  var list=brothersOfGroup(group);
+  return '<p class="dim" style="margin:4px 0">Cadastre o <b>nome</b> e o '
+  +'<b>WhatsApp (com DDD)</b> de cada irmão do '+esc(group)+'. Na hora de '
+  +'enviar uma quadra, você escolhe o irmão pelo nome e o WhatsApp abre '
+  +'direto na conversa dele — sem ficar procurando pessoa por pessoa.</p>'
+  +(list.length?list.map(function(b){
+      return '<div class="bro-row"><div class="bro-info"><b style="font-size:19px">'
+      +esc(b.name)+'</b>'+(b.test?' <span class="pill use">teste</span>':"")
+      +'<br><span class="dim">'+esc(maskBrotherPhone(b.phone))+'</span></div>'
+      +'<button type="button" class="btn" data-bro-edit="'+esc(b.id)+'">Editar</button>'
+      +'<button type="button" class="btn danger" data-bro-del="'+esc(b.id)+'">Excluir</button></div>'}).join("")
+    :'<p class="dim">Nenhum irmão cadastrado ainda neste grupo.</p>')
+  +'<div class="bro-form" data-bro-form="'+esc(group)+'">'
+  +'<input type="text" data-bro-name placeholder="Nome do irmão" aria-label="Nome do irmão" autocomplete="off">'
+  +'<input type="tel" data-bro-phone placeholder="WhatsApp com DDD — ex.: (19) 99999-9999" aria-label="WhatsApp do irmão, com DDD" inputmode="numeric" autocomplete="off">'
+  +'<p class="stepstatus" data-bro-status role="status"></p>'
+  +'<button type="button" class="btn primary block" data-bro-save>Salvar irmão</button>'
+  +'<button type="button" class="btn block" data-bro-cancel hidden>Cancelar a edição</button>'
+  +'</div>'}
+function brothersCardHtml(group){
+  return '<section class="card" data-brothers-card="'+esc(group)+'">'
+  +'<h3 style="margin:0 0 6px">Irmãos do meu grupo — '+esc(group)+'</h3>'
+  +brothersInnerHtml(group)+'</section>'}
+function wireBrothersCard(root,group){
+  var card=root.querySelector('[data-brothers-card="'+group+'"]')
+    ||root.querySelector('[data-bro-form="'+group+'"]');
+  if(!card)return;
+  var scope=card.closest("section")||card;
+  var nameEl=scope.querySelector("[data-bro-name]");
+  var phoneEl=scope.querySelector("[data-bro-phone]");
+  var saveBtn=scope.querySelector("[data-bro-save]");
+  var cancelBtn=scope.querySelector("[data-bro-cancel]");
+  var statusEl=scope.querySelector("[data-bro-status]");
+  var editingId="";
+  function setStatus(txt,cls){
+    if(statusEl){statusEl.textContent=txt;statusEl.className="stepstatus "+(cls||"")}}
+  function limpaForm(){
+    editingId="";nameEl.value="";phoneEl.value="";
+    saveBtn.textContent="Salvar irmão";cancelBtn.hidden=true;setStatus("")}
+  phoneEl.addEventListener("input",function(){
+    phoneEl.value=maskBrotherPhone(phoneEl.value)});
+  saveBtn.onclick=function(){
+    var name=String(nameEl.value||"").trim().replace(/\s+/g," ");
+    var digits=brotherPhoneDigits(phoneEl.value);
+    if(!name){setStatus("Informe o nome do irmão.","err");nameEl.focus();return}
+    if(!validBrotherPhone(digits)){
+      setStatus("Confira o WhatsApp: precisa ter DDD e 10 ou 11 números — ex.: (19) 99999-9999.","err");
+      phoneEl.focus();return}
+    var dup=brothersOfGroup(group).find(function(b){
+      return b.id!==editingId&&brotherPhoneDigits(b.phone)===digits});
+    if(dup){setStatus("Este WhatsApp já está cadastrado para "+dup.name
+      +" neste grupo. Se for a mesma pessoa, toque em Editar no nome dela.","err");return}
+    if(editingId){
+      var b=brotherById(editingId);
+      if(!b||b.group!==group){limpaForm();render();return}
+      b.name=name;b.phone=digits;b.updatedAt=new Date().toISOString();
+      logHistory("irmaos-grupo","Irmão "+name+" editado no cadastro do "+group);
+      save();render();
+      showNotice(name+" atualizado no cadastro do "+group+" ✓");
+      return}
+    state.groupBrothers.push({id:uid(),group:group,name:name,phone:digits,
+      createdBy:sessionEmail(),updatedAt:new Date().toISOString()});
+    logHistory("irmaos-grupo","Irmão "+name+" cadastrado no "+group);
+    save();render();
+    showNotice(name+" cadastrado no "+group+" ✓ Agora ele já aparece na hora de enviar uma quadra.")};
+  cancelBtn.onclick=function(){limpaForm()};
+  Array.prototype.forEach.call(scope.querySelectorAll("[data-bro-edit]"),function(b){
+    b.onclick=function(){
+      var br=brotherById(b.getAttribute("data-bro-edit"));
+      if(!br)return;
+      editingId=br.id;nameEl.value=br.name;
+      phoneEl.value=maskBrotherPhone(br.phone);
+      saveBtn.textContent="Salvar alterações";cancelBtn.hidden=false;
+      setStatus("Editando "+br.name+" — corrija e toque em Salvar alterações.");
+      nameEl.focus()}});
+  Array.prototype.forEach.call(scope.querySelectorAll("[data-bro-del]"),function(b){
+    b.onclick=function(){
+      var br=brotherById(b.getAttribute("data-bro-del"));
+      if(!br)return;
+      confirmModal("Excluir "+br.name+"?",
+        br.name+" vai sair do cadastro do "+group+" e não vai mais aparecer "
+        +"na hora de enviar uma quadra. As quadras já enviadas para ele "
+        +"continuam registradas. Tem certeza?",
+        "Sim, excluir",function(){
+          state.groupBrothers=state.groupBrothers.filter(function(x){return x.id!==br.id});
+          logHistory("irmaos-grupo","Irmão "+br.name+" excluído do cadastro do "+group);
+          save();render();showNotice(br.name+" excluído do cadastro do "+group+".")})}})}
 function viewGroups(v){
   v.innerHTML=backMaisBtn()
   +'<h2 class="tela">Grupos</h2>'
   +'<p class="subtela">Grupos de serviço e seus superintendentes.</p>'
-  +'<section class="card">'+GROUPS.map(function(g){
+  +GROUPS.map(function(g){
       var count=state.publishers.filter(function(p){return p.group===g}).length;
-      return '<div class="listrow"><div><b style="font-size:20px">'+esc(g)+'</b>'
+      return '<section class="card" data-brothers-card="'+esc(g)+'">'
+      +'<div class="listrow"><div><b style="font-size:20px">'+esc(g)+'</b>'
       +' — Superintendente: <b>'+esc(groupSupervisor(g))+'</b>'
       +'<br><span class="dim">'+count+' publicador(es) neste grupo</span></div>'
-      +'<button type="button" class="btn" data-group-open="'+esc(g)+'">Ver grupo</button></div>'}).join("")
-  +'<p class="dim" style="margin:10px 0 0">Toque em “Ver grupo” para ver só os irmãos daquele grupo de serviço, em Publicadores.</p></section>';
+      +'<button type="button" class="btn" data-group-open="'+esc(g)+'">Ver grupo</button></div>'
+      +'<h3 style="margin:12px 0 6px">Irmãos do '+esc(g)+' (para enviar quadras)</h3>'
+      +brothersInnerHtml(g)+'</section>'}).join("")
+  +'<p class="dim" style="margin:10px 0 0">Toque em “Ver grupo” para ver só os publicadores daquele grupo de serviço. '
+  +'O grupo de cada dirigente é escolhido em <b>Publicadores → Editar → Grupo de serviço</b>; '
+  +'é esse grupo que decide quais irmãos ele vê e cadastra.</p>';
   wireBackMais();
+  GROUPS.forEach(function(g){wireBrothersCard(v,g)});
   Array.prototype.forEach.call(v.querySelectorAll("[data-group-open]"),function(b){
     b.onclick=function(){pubGroupFilter=b.getAttribute("data-group-open");
       tab="publicadores";render();window.scrollTo(0,0)}});
@@ -6755,15 +7237,17 @@ function whatsModal(t,a,mode){
       "WhatsApp aberto com a mensagem já escrita — toque em enviar lá.");
     window.open(whatsLink(s.phone,s.msg),"_blank");
     setStep("WhatsApp aberto com a mensagem já escrita — toque em enviar lá. A mensagem também ficou copiada neste aparelho.","ok")};
-  function shareImage(blob,btn,okText,fileName){
+  function shareImage(blob,btn,okText,fileName,onSent){
     var label=btn.textContent;
     var file=new File([blob],fileName,{type:blob.type||"image/jpeg"});
     function done(txt,cls){btn.disabled=false;btn.textContent=label;setStep(txt,cls)}
     function downloaded(){
       download(fileName,blob);
+      if(onSent)onSent();
       done("A imagem foi baixada ("+fileName+"). Abra o WhatsApp, na conversa do irmão toque no clipe de anexar e escolha essa imagem.","warn")}
     if(navigator.canShare&&navigator.canShare({files:[file]})&&navigator.share){
-      navigator.share({files:[file]}).then(function(){done(okText,"ok")},
+      navigator.share({files:[file]}).then(function(){
+        if(onSent)onSent();done(okText,"ok")},
       function(err){
         if(err&&err.name==="AbortError"){
           done("Envio cancelado — nada foi enviado. A prévia continua aqui; toque no botão verde para tentar de novo.","warn");return}
@@ -6785,7 +7269,14 @@ function whatsModal(t,a,mode){
      Com quadras (envio unificado, 20/12/2026): o mesmo botão
      envia a parte 1 (imagem única da prévia + primeiras quadras)
      e depois muda para a parte 2 (o restante das quadras). */
-  var modalParts=quadraParts(t),modalPartIdx=0;
+  var modalParts=quadraParts(t);
+  /* "Enviou, o botão some": a janela abre na primeira parte
+     ainda não enviada; parte já enviada não volta. */
+  function firstPendingModalPart(){
+    for(var i=0;i<modalParts.length;i++)
+      if(!sendMarkAt(t,"sentByAdmin",modalParts[i]))return i;
+    return modalParts.length}
+  var modalPartIdx=firstPendingModalPart();
   var sendBothBtn=$("#w-send-both");
   function modalSendLabel(){
     if(!modalParts.length)return "Enviar imagem única pelo WhatsApp";
@@ -6796,11 +7287,25 @@ function whatsModal(t,a,mode){
       :("Enviar parte "+(modalPartIdx+1)+" de "+modalParts.length
         +" ("+quadraPartRange(parte)+")")}
   function refreshModalSend(){
-    if(!modalParts.length)return;
+    if(!modalParts.length){
+      /* sem quadras: o envio é a imagem única; já enviada, o
+         botão some e fica só o aviso */
+      var jaEnviado=!!sendMarkAt(t,"sentByAdmin",
+        {idx:0,numeros:[],incluiImagemUnica:true});
+      if(sendBothBtn){sendBothBtn.hidden=jaEnviado;
+        sendBothBtn.style.display=jaEnviado?"none":""}
+      if(jaEnviado)setStep("Mapa enviado ✓ em "
+        +fmtDateTime(sendDoneAt(t,"sentByAdmin"))
+        +". O botão de envio volta quando o território for "
+        +"devolvido e designado de novo.","ok");
+      return}
     var ex=$("#w-send-explain");
     if(ex){
       ex.innerHTML=modalPartIdx>=modalParts.length
-        ?"Tudo enviado ✓ O dirigente já tem a imagem única e as quadras."
+        ?"<b>Mapa enviado ✓</b> em "+fmtDateTime(sendDoneAt(t,"sentByAdmin"))
+          +". O dirigente já tem a imagem única e as quadras. "
+          +"O botão de envio volta quando o território for devolvido "
+          +"e designado de novo."
         :modalParts.length===1
           ?"Um toque só: vão <b>"+(1+modalParts[0].numeros.length)
             +" imagens</b> — a <b>imagem única</b> da prévia acima e "
@@ -6808,21 +7313,31 @@ function whatsModal(t,a,mode){
           :"O envio vai em <b>"+modalParts.length+" partes</b>, neste "
             +"mesmo botão (um toque por parte): "
             +modalParts.map(function(parte,i){
+              var enviada=!!sendMarkAt(t,"sentByAdmin",parte);
               return "<b>parte "+(i+1)+"</b> — "
                 +((parte.incluiImagemUnica?1:0)+parte.numeros.length)
-                +" imagens ("+quadraPartRange(parte)+")"}).join("; ")
+                +" imagens ("+quadraPartRange(parte)+")"
+                +(enviada?" ✓ enviada":"")}).join("; ")
             +"."}
     if(sendBothBtn){
+      sendBothBtn.hidden=modalPartIdx>=modalParts.length;
+      sendBothBtn.style.display=
+        modalPartIdx>=modalParts.length?"none":"";
       sendBothBtn.textContent=modalSendLabel();
       sendBothBtn.disabled=modalPartIdx>=modalParts.length;
       sendBothBtn.classList.toggle("qnext-btn",
         modalParts.length>1&&modalPartIdx>0&&modalPartIdx<modalParts.length)}}
   function shareFilesModal(files,btn,okText){
     var label=btn.textContent;
+    var parteEnviada=modalParts[modalPartIdx];
+    function marcarParte(){
+      if(parteEnviada)setSendMark(t,"sentByAdmin",parteEnviada);
+      modalPartIdx=firstPendingModalPart()}
     function done(txt,cls){btn.disabled=false;btn.textContent=label;
       refreshModalSend();setStep(txt,cls)}
     function downloaded(){
       downloadFilesSequential(files,function(){
+        marcarParte();
         done("As "+files.length+" imagens foram baixadas. Abra o WhatsApp, "
           +"na conversa do irmão toque no clipe de anexar e escolha estas "
           +"imagens do território "+t.number+".","warn")})}
@@ -6831,13 +7346,13 @@ function whatsModal(t,a,mode){
       &&navigator.canShare({files:files}))}catch(e){pode=false}
     if(pode){
       navigator.share({files:files}).then(function(){
-        modalPartIdx++;done(okText,"ok")},
+        marcarParte();done(okText,"ok")},
       function(err){
         if(err&&err.name==="AbortError"){
           done("Envio cancelado — nada foi enviado. Toque no botão verde "
             +"para tentar de novo.","warn");return}
-        modalPartIdx++;downloaded()});
-    }else{modalPartIdx++;downloaded()}}
+        downloaded()});
+    }else downloaded()}
   sendBothBtn.onclick=function(){
     var s=prepareSend();if(!s)return;
     var btn=this;
@@ -6848,8 +7363,12 @@ function whatsModal(t,a,mode){
       btn.disabled=true;
       withSingleBlob(function(blob){
         shareImage(blob,btn,
-          "Imagem única enviada ✓ O cartão e a mensagem deste território foram juntos, na mesma imagem. A mensagem em texto também ficou copiada neste aparelho, se precisar colar.",
-          "territorio-"+t.number+".jpg")},
+          "Imagem única enviada ✓ O cartão e a mensagem deste território foram juntos, na mesma imagem. A mensagem em texto também ficou copiada neste aparelho, se precisar colar. O botão de envio sumiu — ele volta quando o território for devolvido e designado de novo.",
+          "territorio-"+t.number+".jpg",
+          function(){
+            setSendMark(t,"sentByAdmin",
+              {idx:0,numeros:[],incluiImagemUnica:true});
+            refreshModalSend()})},
       function(){btn.disabled=false;
         setStep("Não consegui gerar a imagem única. Tente de novo — a prévia continua aqui.","err")});
       return}
@@ -6874,9 +7393,10 @@ function whatsModal(t,a,mode){
       shareFilesModal(files,btn,
         "Parte "+(modalPartIdx+1)+" de "+modalParts.length+" enviada ✓ "
         +(modalPartIdx+1<modalParts.length
-          ?"Agora toque de novo no botão verde para enviar a parte "
-            +(modalPartIdx+2)+"."
-          :"Pronto: o dirigente já tem a imagem única e as quadras."))}
+          ?"Agora toque de novo no botão verde para enviar a próxima parte."
+          :"Pronto: o dirigente já tem a imagem única e as quadras. "
+            +"O botão de envio sumiu — ele volta quando o território "
+            +"for devolvido e designado de novo."))}
     if(parte.incluiImagemUnica){
       withSingleBlob(enviarComBlob,
       function(){btn.disabled=false;refreshModalSend();
@@ -8445,6 +8965,7 @@ function normalizeLoadedState(){
   if(ensureCardGreeting())changed=true;
   if(ensureThemeSetting())changed=true;
   if(applyGroupSuperintendentsOnce())changed=true;
+  if(ensureGroupBrothers())changed=true;
   return changed}
 function applyServerState(row){
   state=row.data;
@@ -8522,7 +9043,7 @@ function leaderSafeSnapshot(snapshot,base,email){
   if(!snapshot||!base)return snapshot;
   email=email||sessionEmail();
   var out=clone(snapshot);
-  var permitidas={requests:1,returnRequests:1,assignments:1,history:1};
+  var permitidas={requests:1,returnRequests:1,assignments:1,history:1,groupBrothers:1};
   Object.keys(out).forEach(function(k){
     if(permitidas[k])return;
     if(Object.prototype.hasOwnProperty.call(base,k))out[k]=clone(base[k]);
@@ -8537,6 +9058,92 @@ function leaderSafeSnapshot(snapshot,base,email){
   out.assignments=clone(base.assignments||[]);
   (snapshot.assignments||[]).forEach(function(a){
     if(a&&a.id&&!baseAssign[a.id])out.assignments.push(clone(a))});
+  /* marca de envio do próprio irmão ("enviou, o botão some"):
+     na designação aberta dele, só o campo sentByLeader pode
+     mudar — marcas novas entram, marcas antigas nunca somem
+     nem mudam (o servidor confere a mesma regra). */
+  function emailDoPub(pubId){
+    var pubs=base.publishers||[];
+    for(var i=0;i<pubs.length;i++)
+      if(pubs[i].id===pubId)
+        return String(pubs[i].email||"").trim().toLowerCase();
+    return ""}
+  function marcasEnvioValidas(novo,antigo){
+    if(!novo||typeof novo!=="object"||Array.isArray(novo))return false;
+    var ok=true;
+    Object.keys(antigo||{}).forEach(function(k){
+      if(novo[k]!==antigo[k])ok=false});
+    Object.keys(novo).forEach(function(k){
+      if(!/^(img|i?[0-9]+(-[0-9]+)*)$/.test(k))ok=false;
+      var v=novo[k];
+      if(typeof v!=="string"||isNaN(Date.parse(v)))ok=false});
+    return ok}
+  /* irmãos do grupo (cadastro do dirigente, 21/12/2026): o
+     dirigente só mexe nos irmãos do PRÓPRIO grupo — os dos
+     outros grupos voltam a ser exatamente os da base. Cada
+     irmão precisa ter nome, grupo certo e WhatsApp válido
+     (DDD + 10 ou 11 números); o servidor confere a mesma regra. */
+  function grupoDoDirigente(){
+    var pubs=base.publishers||[];
+    for(var i=0;i<pubs.length;i++)
+      if(String(pubs[i].email||"").trim().toLowerCase()===email)
+        return GROUPS.indexOf(pubs[i].group)>=0?pubs[i].group:"";
+    return ""}
+  var grupoDir=grupoDoDirigente();
+  function irmaoValido(b){
+    if(!b||typeof b!=="object"||Array.isArray(b))return false;
+    if(typeof b.id!=="string"||!b.id)return false;
+    if(b.group!==grupoDir)return false;
+    if(typeof b.name!=="string"||!b.name.trim()||b.name.length>80)return false;
+    if(!validBrotherPhone(b.phone))return false;
+    var campos={id:1,group:1,name:1,phone:1,test:1,createdBy:1,updatedAt:1};
+    return Object.keys(b).every(function(k){return campos[k]})}
+  out.groupBrothers=clone((base.groupBrothers||[]).filter(function(b){
+    return b&&b.group!==grupoDir}));
+  if(grupoDir){
+    var vistos={};
+    (snapshot.groupBrothers||[]).forEach(function(b){
+      if(!irmaoValido(b)||vistos[b.id])return;
+      vistos[b.id]=1;
+      var c=clone(b);c.phone=brotherPhoneDigits(c.phone);
+      out.groupBrothers.push(c)})}
+  /* marcas de quadra enviada para um irmão do grupo: na própria
+     designação aberta, só o campo quadraSends pode mudar —
+     cada marca precisa apontar para uma quadra existente do
+     território e para um irmão válido do grupo do dirigente;
+     marca antiga só pode ser trocada por uma mais nova (reenvio). */
+  function marcasQuadraValidas(novas,antigas,terrId){
+    if(!novas||typeof novas!=="object"||Array.isArray(novas))return false;
+    var terr=(base.territories||[]).find(function(x){return x.id===terrId});
+    if(!terr)return false;
+    var numeros={};
+    (base.quadras||[]).forEach(function(q){
+      if(q.territoryNumber===terr.number)numeros[String(q.numero)]=1});
+    var ok=true;
+    Object.keys(novas).forEach(function(k){
+      var v=novas[k];
+      if(!numeros[k]){ok=false;return}
+      if(!v||typeof v!=="object"||Array.isArray(v)){ok=false;return}
+      if(typeof v.at!=="string"||isNaN(Date.parse(v.at))){ok=false;return}
+      var irmao=(out.groupBrothers||[]).find(function(b){return b.id===v.brotherId});
+      if(!irmao||irmao.group!==grupoDir){ok=false;return}
+      if(v.brotherName!==irmao.name){ok=false;return}
+      var antiga=antigas&&antigas[k];
+      if(antiga&&Date.parse(v.at)<Date.parse(antiga.at))ok=false});
+    return ok}
+  var snapAssign=porId(snapshot.assignments);
+  out.assignments.forEach(function(a){
+    var s=snapAssign[a.id];
+    if(!s||igual(a,s))return;
+    /* só os campos sentByLeader e quadraSends são copiados da
+       versão do aparelho para a designação da base — qualquer
+       outra diferença continua barrada, porque o resto sai
+       da base */
+    if(!a.returnedDate&&emailDoPub(a.publisherId)===email){
+      if(marcasEnvioValidas(s.sentByLeader,a.sentByLeader))
+        a.sentByLeader=clone(s.sentByLeader);
+      if(marcasQuadraValidas(s.quadraSends,a.quadraSends,a.territoryId))
+        a.quadraSends=clone(s.quadraSends)}});
   /* pedidos e devoluções: antigos só "vi o aviso"/cancelar */
   ["requests","returnRequests"].forEach(function(chave){
     var baseLista=porId(base[chave]);
