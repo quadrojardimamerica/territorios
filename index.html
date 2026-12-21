@@ -1860,6 +1860,59 @@ function pendingReturnRequests(){
     .sort(function(a,b){return String(a.requestedAt||"").localeCompare(String(b.requestedAt||""))})}
 function pendingRequestsCount(){
   return pendingTerritoryRequests().length+pendingReturnRequests().length}
+/* Número no ícone do aplicativo instalado (v47, pedido de Camargo
+   em 21/12/2026): o administrador vê quantas pendências esperam a
+   decisão dele (devoluções aguardando o aval + pedidos aguardando
+   aprovação); o dirigente vê as devoluções dele que não foram
+   aprovadas e precisam ser refeitas (designação ainda aberta).
+   Recalcula a cada render (abrir, sincronizar, decidir) e também
+   chega pelo push. Aparelho sem Badging API: nada acontece, sem
+   erro. */
+function returnDecisionTime(r){
+  return String((r&&r.decidedAt)||(r&&r.requestedAt)||"")}
+function latestDecidedReturnForAssignment(assignmentId){
+  var list=(state.returnRequests||[]).filter(function(r){
+    return r&&r.assignmentId===assignmentId
+      &&(r.status==="confirmada"||r.status==="recusada")})
+    .sort(function(a,b){
+      var d=returnDecisionTime(a).localeCompare(returnDecisionTime(b));
+      return d||String(a.requestedAt||"").localeCompare(String(b.requestedAt||""))});
+  return list.length?list[list.length-1]:null}
+function returnNeedsRedo(r){
+  if(!r||r.status!=="recusada")return false;
+  var a=(state.assignments||[]).find(function(x){return x.id===r.assignmentId});
+  if(!a||a.returnedDate)return false;
+  if(pendingReturnForAssignment(a.id))return false;
+  var latest=latestDecidedReturnForAssignment(a.id);
+  return !!latest&&latest.id===r.id}
+function myReturnsNeedingRedo(){
+  return myReturnRequests().filter(returnNeedsRedo)}
+function myRecentReturnDecisions(){
+  var limite=Date.now()-7*86400000;
+  return myReturnRequests().filter(function(r){
+    if(r.directReturn)return false;
+    if(r.status!=="confirmada"&&r.status!=="recusada")return false;
+    var quando=Date.parse(r.decidedAt||"");
+    return !isNaN(quando)&&quando>=limite})
+    .sort(function(a,b){
+      return returnDecisionTime(b).localeCompare(returnDecisionTime(a))})}
+function badgePendenciasCount(){
+  if(!sessionEmail())return 0;
+  if(isAdminUser())return pendingRequestsCount();
+  var p=leaderPublisher();if(!p)return 0;
+  return myReturnsNeedingRedo().length}
+var lastBadgeShown=null;
+function updateAppBadge(){
+  var n=0;
+  try{n=badgePendenciasCount()}catch(e){n=0}
+  if(n===lastBadgeShown)return;
+  lastBadgeShown=n;
+  try{
+    if(n>0&&navigator.setAppBadge)
+      navigator.setAppBadge(n).catch(function(){});
+    else if(n<=0&&navigator.clearAppBadge)
+      navigator.clearAppBadge().catch(function(){});
+  }catch(e){/* sem Badging API neste aparelho: segue sem número */}}
 function myRequests(){
   var p=leaderPublisher();if(!p)return [];
   return (state.requests||[]).filter(function(r){return r.publisherId===p.id})
@@ -1882,7 +1935,7 @@ function returnDestinoLabel(r){
 function requestStatusPill(r){
   var map={pendente:["Aguardando","pendente"],aprovado:["Aprovado ✓","aprovado"],
     recusado:["Recusado","recusado"],cancelado:["Cancelado","cancelado"],
-    confirmada:["Confirmada ✓","aprovado"],recusada:["Recusada","recusado"],
+    confirmada:["Aprovada ✓","aprovado"],recusada:["Não aprovada","recusado"],
     cancelada:["Cancelada","cancelado"]};
   var m=map[r.status]||[r.status||"—","use"];
   return '<span class="pill '+m[1]+'">'+esc(m[0])+'</span>'}
@@ -2315,6 +2368,7 @@ function renderTabs(){
       clearTerritoryHash();render();window.scrollTo(0,0)}})}
 var lastViewKey="";
 function render(){
+  updateAppBadge();
   var cong=state.settings.congregation||"",loc=state.settings.locality||"";
   $("#subtitle").textContent=loc.indexOf(cong)===0
     ?"Congregação "+loc:(cong+" — "+loc);
@@ -3700,15 +3754,38 @@ function leaderReturnRowHtml(r){
       +'O território continua com você até o aval, e nada entra no S-13 ainda.</p>'
       +'<div class="btnrow"><button type="button" class="btn" data-cancel-return="'+r.id+'">Cancelar a devolução</button></div>'
     :r.status==="recusada"
-    ?'<p style="font-size:18px">O servo de territórios não aprovou esta devolução.'
-      +(r.reason?' Motivo: <b>'+esc(r.reason)+'</b>':"")
-      +' O território continua com você — refaça ou complete o que faltou e devolva de novo.</p>'
+    ?'<p style="font-size:18px"><b>Devolução não aprovada.</b> Motivo: <b>'
+      +esc(r.reason||"não informado")+'</b>. O território continua com você — '
+      +'refaça ou complete o que faltou e devolva de novo.</p>'
+      +(t&&returnNeedsRedo(r)
+        ?'<div class="btnrow"><button type="button" class="btn primary" data-open-terr="'+t.id+'">Ver meu território e refazer</button></div>':"")
     :r.status==="confirmada"
     ?'<p style="font-size:18px">'+(r.directReturn
-      ?'Devolução registrada por você ✓ Já entrou no S-13. Obrigado pelo serviço!'
-      :'Devolução aprovada pelo servo de territórios ✓ Já entrou no S-13. Obrigado pelo serviço!')+'</p>'
+      ?'<b>Devolução registrada ✓</b> — o Território '+esc(t?t.number:"?")
+        +' foi baixado e já entrou no S-13. Obrigado pelo seu trabalho!'
+      :'<b>Devolução aprovada ✓</b> — o Território '+esc(t?t.number:"?")
+        +' foi baixado e já entrou no S-13. Obrigado pelo seu trabalho!')
+      +(r.destino==="fica"?' A nova cobertura já começou para você.':"")+'</p>'
     :'<p style="font-size:18px">Solicitação cancelada.</p>')
   +'</div>'}
+function leaderReturnDecisionCardHtml(r){
+  var t=terrById(r.territoryId);
+  if(r.status==="confirmada"){
+    return '<section class="card"><h2 class="cardtitle" style="margin:0 0 6px;font-size:24px">'
+    +'Devolução aprovada ✓</h2>'
+    +'<p style="font-size:19px">Devolução aprovada ✓ — o <b>Território '
+    +esc(t?t.number:"?")+'</b> foi baixado e já entrou no S-13. '
+    +'Obrigado pelo seu trabalho!'
+    +(r.destino==="fica"?' A nova cobertura já começou para você.':"")
+    +'</p><p class="dim" style="font-size:17px">Aval em '+fmtDateTime(r.decidedAt)+'.</p></section>'}
+  return '<section class="card"><h2 class="cardtitle" style="margin:0 0 6px;font-size:24px">'
+  +'Devolução não aprovada</h2>'
+  +'<p style="font-size:19px">Devolução do <b>Território '+esc(t?t.number:"?")
+  +'</b> não aprovada — motivo: <b>'+esc(r.reason||"não informado")+'</b>. '
+  +'O território continua com você: refaça ou complete o que faltou e devolva de novo.</p>'
+  +'<p class="dim" style="font-size:17px">Aval em '+fmtDateTime(r.decidedAt)+'.</p>'
+  +(t?'<button type="button" class="btn primary bigmain" data-open-terr="'+t.id+'">Ver meu território e refazer</button>':"")
+  +'</section>'}
 function viewLeaderPainel(v){
   var p=leaderPublisher();
   if(!p){v.innerHTML='<h2 class="tela">Territórios</h2>'+leaderNoLinkHtml();return}
@@ -3737,6 +3814,7 @@ function viewLeaderPainel(v){
       +(t?leaderWaButtonsHtml(t):"")
       +(t?'<button type="button" class="btn primary bigmain" data-ack-request="'+r.id+'">Ver meu território</button>':"")
       +'</section>'}).join("")
+  +myRecentReturnDecisions().map(leaderReturnDecisionCardHtml).join("")
   +'<h3 class="sec">Seu território</h3>'
   +(own.length?own.map(function(t){return leaderTerrCardHtml(t,p)}).join("")
     :'<div class="card"><p style="font-size:19px;margin:0">Você não está com nenhum território no momento. '
@@ -3838,6 +3916,8 @@ function viewLeaderTerritory(v,t){
   var a=openAssign(t.id),own=a&&a.publisherId===p.id;
   var pend=pendingRequestFor(p.id,t.id);
   var pendRet=a?pendingReturnForAssignment(a.id):null;
+  var refusedRet=a?latestDecidedReturnForAssignment(a.id):null;
+  if(refusedRet&&!returnNeedsRedo(refusedRet))refusedRet=null;
   var det=String(t.name||"");
   v.innerHTML=backBtn("Voltar")
   +'<h2 class="tela">Território '+esc(t.number)+'</h2>'
@@ -3876,10 +3956,15 @@ function viewLeaderTerritory(v,t){
           +'<p style="font-size:19px">Destino: <b>'+esc(returnDestinoLabel(pendRet))+'</b></p>'
           +(pendRet.returnNotes?'<div class="reqobs">'+esc(pendRet.returnNotes)+'</div>':"")
           +'<button type="button" class="btn block" id="leader-cancel-return">Cancelar a devolução</button></section>' 
-        :'<button type="button" class="btn devolvermain bigmain" id="leader-returnbtn">Devolver o território</button>'
+        :((refusedRet
+          ?'<section class="card"><h3 style="margin:0 0 6px">Devolução não aprovada — falta refazer</h3>'
+            +'<p style="font-size:19px">Motivo: <b>'+esc(refusedRet.reason||"não informado")+'</b>. '
+            +'O território continua com você. Refaça ou complete o que faltou e '
+            +'toque em <b>Devolver o território</b> para enviar de novo.</p></section>':"")
+          +'<button type="button" class="btn devolvermain bigmain" id="leader-returnbtn">Devolver o território</button>'
           +'<p class="dim" style="margin:8px 0 0">Ao tocar em Devolver, você conta se trabalhou '
           +'o território todo ou só uma parte. A devolução vai para o aval do servo de '
-          +'territórios — só depois do aval é que entra no S-13.</p>')
+          +'territórios — só depois do aval é que entra no S-13.</p>'))
       +quadrasSectionHtml(t,true))
     :(leaderMode()==="pegar"
       ?(leaderTakeBlocked(p)
@@ -6144,28 +6229,34 @@ function approveReturnForm(r){
       +(fica?"Ele continua com "+requestPublisherName(r)+" para nova cobertura, até "
           +fmt(addMonths(rdate,months))+"."
         :"Agora ele está livre para designar de novo.")
-      +" O irmão recebe o aviso no aplicativo.")};
+      +" O irmão recebe o aviso de devolução aprovada no celular e no aplicativo.")};
 }
 function rejectReturnRequestForm(r){
   if(!requireAdmin()||!r)return;
   var t=terrById(r.territoryId);
   openModal("Não aprovar a devolução — Território "+(t?t.number:""),
-    '<p style="font-size:19px">O território continua com <b>'
+    '<div id="rr-err"></div>'
+    +'<p style="font-size:19px">O território continua com <b>'
     +esc(requestPublisherName(r))+'</b> e nada muda no S-13. '
     +'Ele recebe o aviso para refazer ou completar o trabalho.</p>'
-    +field("Motivo (opcional)",area("rr-reason","",3),
-      "Ex.: faltou terminar a Quadra 4. O motivo aparece para o dirigente.")
+    +field("Motivo (obrigatório)",area("rr-reason","",3),
+      "Ex.: faltou terminar a Quadra 4. O motivo vai no aviso do dirigente e mostra o que refazer.")
     +'<button type="button" class="btn danger block" id="rr-reject">Não aprovar</button>');
   $("#rr-reject").onclick=function(){
     if(r.status!=="pendente"){closeModal();render();return}
+    var motivo=val("rr-reason").trim();
+    if(!motivo){
+      $("#rr-err").innerHTML='<div class="errorbox" role="alert">Escreva o motivo: '
+        +'o dirigente precisa saber o que refazer.</div>';
+      $("#rr-reason").focus();return}
     r.status="recusada";r.decidedAt=new Date().toISOString();
-    r.decidedBy=sessionEmail();r.reason=val("rr-reason");
+    r.decidedBy=sessionEmail();r.reason=motivo;
     logHistory("devolucao-pedido","Devolução do território "+(t?t.number:"")
       +" enviada por "+requestPublisherName(r)+" não aprovada"
       +(r.reason?" — "+r.reason:""));
     save();closeModal();render();
     showNotice("Devolução não aprovada. O território continua com "
-      +requestPublisherName(r)+", com o motivo registrado.")};
+      +requestPublisherName(r)+"; ele recebe o aviso com o motivo para refazer.")};
 }
 /* Fecha as solicitações de devolução pendentes de uma designação
    quando a devolução é registrada (pela fila ou direto na tela do
@@ -9567,6 +9658,7 @@ function doLogout(){
     "Sair",function(){
       var token=session?session.access_token:"";
       clearSession();syncReady=false;needsInitialSync=true;queuedRemote=false;
+      lastBadgeShown=null;updateAppBadge();
       stopPolling();
       if(token)sbRequest("/auth/v1/logout",{method:"POST",token:token})
         .catch(function(){});
@@ -9628,15 +9720,34 @@ function remindersCardHtml(){
   return '<section class="card"><h3 style="margin:0 0 6px;font-size:23px">Lembretes automáticos</h3>'
   +'<p style="font-size:19px">O aplicativo avisa sozinho neste celular, mesmo fechado: '
   +'<b>7 dias antes</b> de um território vencer, <b>no dia</b> do vencimento, '
-  +'toda semana enquanto estiver <b>vencido</b>, e um <b>resumo toda segunda-feira</b>. '
-  +'Tocando no aviso, o território abre direto.</p>'
+  +'toda semana enquanto estiver <b>vencido</b>, um <b>resumo toda segunda-feira</b> '
+  +'e, na hora, quando um irmão <b>devolver um território</b> ou <b>pedir um território</b>. '
+  +'Se a devolução ou o pedido ficar esperando, o aviso <b>volta de meia em meia hora</b> '
+  +'(das 7h às 21h) até a decisão. Quando o aval sair, o <b>dirigente também recebe</b> '
+  +'o aviso: <b>devolução aprovada</b>, com a baixa feita; ou <b>não aprovada</b>, com o '
+  +'motivo para refazer — e, se faltar refazer, o lembrete volta de meia em meia hora '
+  +'até a nova devolução. O <b>ícone do aplicativo mostra o número</b> de pendências '
+  +'esperando. Tocando no aviso, a tela certa abre direto.</p>'
   +'<p style="margin:4px 0;font-size:19px" id="push-status" role="status">Conferindo…</p>'
   +'<div class="btnrow"><button type="button" class="btn primary" id="push-on">Ativar lembretes neste celular</button>'
   +'<button type="button" class="btn" id="push-test" hidden>Enviar aviso de teste</button>'
-  +'<button type="button" class="btn danger" id="push-off" hidden>Desativar</button></div></section>'}
+  +'<button type="button" class="btn danger" id="push-off" hidden>Desativar</button></div>'
+  +'<h4 style="margin:14px 0 6px;font-size:21px">Ativar som dos avisos</h4>'
+  +'<p style="font-size:19px">Para o aviso de devolução <b>tocar som e vibrar</b> mesmo com o '
+  +'aplicativo fechado, confira uma vez neste celular:</p>'
+  +'<ol style="font-size:19px;margin:4px 0 8px;padding-left:26px">'
+  +'<li>Abra as <b>Configurações</b> do celular → <b>Aplicativos</b> → <b>Territórios</b> → <b>Notificações</b>.</li>'
+  +'<li>Deixe as notificações <b>permitidas</b> e toque na categoria dos avisos.</li>'
+  +'<li>Escolha <b>Som</b> (um toque que você reconheça) e ligue a <b>vibração</b>.</li>'
+  +'<li>Se o celular estiver no <b>Não perturbe</b>, permita o aplicativo Territórios nas exceções.</li>'
+  +'<li>Volte aqui e toque em <b>Enviar aviso de teste com som</b>: o celular tem que tocar e vibrar.</li>'
+  +'</ol>'
+  +'<div class="btnrow"><button type="button" class="btn primary" id="push-test-som" hidden>Enviar aviso de teste com som</button></div>'
+  +'<p style="font-size:17px" class="dim">O som final é o que o celular tem configurado para este '
+  +'aplicativo — por isso o teste com som é a conferência que vale.</p></section>'}
 function refreshRemindersCard(){
   var st=$("#push-status");if(!st)return;
-  var on=$("#push-on"),off=$("#push-off"),test=$("#push-test");
+  var on=$("#push-on"),off=$("#push-off"),test=$("#push-test"),testSom=$("#push-test-som");
   if(on){on.disabled=false;on.textContent="Ativar lembretes neste celular"}
   currentPushSubscription().then(function(sub){
     if(!document.body.contains(st))return;
@@ -9644,13 +9755,16 @@ function refreshRemindersCard(){
        concedida para ela nascer) */
     if(sub){st.innerHTML="Lembretes <b>ativados</b> neste celular ✓ "
         +"Os avisos chegam sozinhos, todo dia às 8h da manhã.";
-      if(on)on.hidden=true;if(off)off.hidden=false;if(test)test.hidden=false;return}
+      if(on)on.hidden=true;if(off)off.hidden=false;if(test)test.hidden=false;
+      if(testSom)testSom.hidden=false;return}
     var blocked=remindersStatusText();
     if(blocked){st.textContent=blocked;
-      if(on)on.hidden=true;if(off)off.hidden=true;if(test)test.hidden=true;return}
+      if(on)on.hidden=true;if(off)off.hidden=true;if(test)test.hidden=true;
+      if(testSom)testSom.hidden=true;return}
     st.textContent="Lembretes desativados neste celular. "
       +"Toque em Ativar e permita as notificações.";
-    if(on)on.hidden=false;if(off)off.hidden=true;if(test)test.hidden=true})}
+    if(on)on.hidden=false;if(off)off.hidden=true;if(test)test.hidden=true;
+    if(testSom)testSom.hidden=true})}
 function wireReminders(){
   refreshRemindersCard();
   var on=$("#push-on"),off=$("#push-off"),test=$("#push-test");
@@ -9687,7 +9801,24 @@ function wireReminders(){
         icon:"assets/pwa/icone-192.png",badge:"assets/pwa/icone-192.png",
         tag:"teste-lembrete",data:{url:"./#territorio-05"}})})
       .then(function(){showNotice("Aviso de teste enviado — olhe a tela do celular.",true)})
-      .catch(function(){showError("Não consegui mostrar o aviso de teste.")})};}
+      .catch(function(){showError("Não consegui mostrar o aviso de teste.")})};
+  var testSom=$("#push-test-som");
+  if(testSom)testSom.onclick=function(){
+    /* Mesmo formato do aviso urgente de devolução: vibração forte
+       e aviso firme na tela. Se o celular não tocar som, o passo
+       guiado acima mostra onde ligar o som da categoria. */
+    if(navigator.vibrate)navigator.vibrate([300,150,300,150,500]);
+    pushRegistration().then(function(reg){
+      if(!reg)return;
+      return reg.showNotification("Devolução aguardando o aval",{
+        body:"O irmão Jamenson Lisboa devolveu o Território 05 — toque para "
+          +"aprovar a devolução. (aviso de teste com som)",
+        icon:"assets/pwa/icone-192.png",badge:"assets/pwa/icone-192.png",
+        tag:"teste-lembrete-som",renotify:true,silent:false,
+        vibrate:[300,150,300,150,500],requireInteraction:true,
+        data:{url:"./#pedidos"}})})
+      .then(function(){showNotice("Aviso de teste com som enviado — o celular tocou e vibrou? Se não tocou, confira o passo \"Ativar som dos avisos\" acima.",true)})
+      .catch(function(){showError("Não consegui mostrar o aviso de teste com som.")})};}
 /* Cartão da conta em Ajustes: quem entrou, estado da sincronização,
    sincronizar agora e Sair. */
 function accountCardHtml(){

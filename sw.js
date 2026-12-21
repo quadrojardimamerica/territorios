@@ -4,7 +4,7 @@
    continuam guardados pelo próprio aplicativo e sincronizam com o
    servidor quando a internet volta — este arquivo nunca guarda nem
    intercepta as chamadas ao servidor de sincronização. */
-var CACHE = "territorios-app-v46";
+var CACHE = "territorios-app-v47";
 /* O manifesto (manifest.webmanifest) NÃO entra no precache: a cor da
    barra de navegação do aplicativo instalado vem do theme_color do
    manifesto gravado na instalação. Se o manifesto velho ficasse no
@@ -61,19 +61,43 @@ self.addEventListener("activate", function (e) {
 });
 /* Lembretes automáticos: o servidor manda o aviso (push) e ele
    aparece na tela do celular mesmo com o aplicativo fechado.
-   Tocando no aviso, abre o território (ou o Painel, no resumo). */
+   Tocando no aviso, abre o território (ou o Painel, no resumo).
+   Avisos urgentes (devolução aguardando o aval, pedido aguardando
+   decisão, devolução não aprovada para o dirigente refazer e os
+   reavisos de 30 em 30 minutos — v47, pedido de Camargo em
+   21/12/2026) vibram forte e ficam na tela até o toque
+   (requireInteraction, onde o aparelho aceita). O som final é o
+   da categoria de notificação do aplicativo no Android: o passo
+   guiado "Ativar som dos avisos" em Ajustes confere isso no
+   celular. O número no ícone (badge) vem no aviso e também é
+   recalculado pelo aplicativo ao abrir/sincronizar. */
+function aplicarBadgeSW(n) {
+  try {
+    if (typeof n !== "number" || isNaN(n)) return;
+    if (n > 0 && navigator.setAppBadge) {
+      navigator.setAppBadge(n).catch(function () {});
+    } else if (n <= 0 && navigator.clearAppBadge) {
+      navigator.clearAppBadge().catch(function () {});
+    }
+  } catch (e) { /* aparelho sem Badging API: segue sem número */ }
+}
 self.addEventListener("push", function (e) {
   var dados = {};
   try { dados = e.data ? e.data.json() : {}; } catch (err) { dados = {}; }
   var titulo = dados.title || "Territórios da Congregação";
+  var urgente = dados.urgente === true;
   var opcoes = {
     body: dados.body || "",
     icon: "./assets/pwa/icone-192.png",
     badge: "./assets/pwa/icone-192.png",
     tag: dados.tag || "lembrete-territorios",
     renotify: true,
+    silent: false,
+    vibrate: urgente ? [300, 150, 300, 150, 500] : [200],
+    requireInteraction: urgente,
     data: { url: dados.url || "./" }
   };
+  aplicarBadgeSW(dados.badge);
   e.waitUntil(self.registration.showNotification(titulo, opcoes));
 });
 self.addEventListener("notificationclick", function (e) {
