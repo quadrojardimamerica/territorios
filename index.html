@@ -1643,6 +1643,25 @@ function leaderCanSeeTerritory(t){
 function requestModes(){
   var m=(state.settings&&state.settings.requestModes)||{};
   return {pedidos:m.pedidos!==false,pegarDireto:m.pegarDireto===true}}
+/* Trava do pegar direto (decisão de Camargo, 20/12/2026
+   22h35): o irmão pode ficar com no máximo 2 territórios em
+   mãos. Contam TODAS as designações abertas dele (designação
+   do administrador, pedido aprovado ou pega direta), inclusive
+   a que está com devolução aguardando o aval — a vaga só
+   libera quando a devolução é aprovada. O limite vale SÓ para
+   o pegar direto: pedidos continuam permitidos, quem decide é
+   o servo de territórios. O servidor confere a mesma trava
+   (sql-limite-pegar-direto.sql). */
+var LIMITE_PEGAR_DIRETO=2;
+function leaderOpenCount(p){
+  if(!p)return 0;
+  return (state.assignments||[]).filter(function(a){
+    return a&&a.publisherId===p.id&&!a.returnedDate}).length}
+function leaderTakeBlocked(p){
+  return leaderOpenCount(p)>=LIMITE_PEGAR_DIRETO}
+function leaderTakeBlockedText(){
+  return "Você já está com 2 territórios. "
+    +"Devolva um para poder pegar outro."}
 function leaderMode(){
   var m=requestModes();
   if(m.pegarDireto)return "pegar";
@@ -1738,9 +1757,12 @@ function fmtDateTime(iso){
   if(!iso)return "—";
   var d=new Date(iso);
   if(isNaN(d.getTime()))return fmt(iso);
-  var hh=String(d.getHours());if(hh.length<2)hh="0"+hh;
-  var mm=String(d.getMinutes());if(mm.length<2)mm="0"+mm;
-  return fmt(iso)+" às "+hh+"h"+mm}
+  /* Data E hora saem do relógio local do aparelho: usar a data
+     do texto ISO (UTC) com a hora local adiantava o dia à
+     noite (20/12 21h49 aparecia como 21/12 21h49). */
+  function pad(n){n=String(n);return n.length<2?"0"+n:n}
+  return pad(d.getDate())+"/"+pad(d.getMonth()+1)+"/"+d.getFullYear()
+    +" às "+pad(d.getHours())+"h"+pad(d.getMinutes())}
 function addMonths(iso,m){var d=new Date(iso+"T12:00:00");d.setMonth(d.getMonth()+m);
   var l=new Date(d.getTime()-d.getTimezoneOffset()*60000);return l.toISOString().slice(0,10)}
 function daysBetween(a,b){return Math.round((new Date(b+"T12:00:00")-new Date(a+"T12:00:00"))/86400000)}
@@ -2408,20 +2430,27 @@ function quadraParts(t){
     if(nums.length<=10){
       partes.push({idx:0,numeros:nums,incluiImagemUnica:false});
       return partes}
-    var naPrimeira=Math.ceil(nums.length/2);
-    partes.push({idx:0,numeros:nums.slice(0,naPrimeira),incluiImagemUnica:false});
-    partes.push({idx:1,numeros:nums.slice(naPrimeira),incluiImagemUnica:false});
+    var soQuadras=nums.slice();
+    while(soQuadras.length){
+      partes.push({idx:partes.length,numeros:soQuadras.slice(0,6),
+        incluiImagemUnica:false});
+      soQuadras=soQuadras.slice(6)}
     return partes}
   /* com designação: envio unificado com a imagem única */
   if(1+nums.length<=10){
     partes.push({idx:0,numeros:nums,incluiImagemUnica:true});
     return partes}
+  /* Regra firme (Camargo, 20/12/2026): a quantidade de quadras
+     NUNCA é amarrada — cada território tem o seu número (0, 3,
+     11, 15...). O agrupamento segue só o limite de arquivos do
+     navegador: parte 1 = imagem única + até 5 quadras; partes
+     seguintes de até 6 quadras, quantas forem necessárias. */
   partes.push({idx:0,numeros:nums.slice(0,5),incluiImagemUnica:true});
   var resto=nums.slice(5);
   while(resto.length){
-    partes.push({idx:partes.length,numeros:resto.slice(0,10),
+    partes.push({idx:partes.length,numeros:resto.slice(0,6),
       incluiImagemUnica:false});
-    resto=resto.slice(10)}
+    resto=resto.slice(6)}
   return partes}
 function quadraPartRange(parte){
   var nums=parte.numeros;
@@ -2447,15 +2476,14 @@ function quadrasSendExplainHtml(t){
       +' imagens</b> — a <b>imagem única</b> (mapa total com a mensagem deste '
       +'território) e <b>todas as quadras</b>. Escolha o WhatsApp e o '
       +'dirigente; ele repassa a cada dupla só as quadras dela.</p>'}
-  var p1=partes[0],p2=partes[1];
   return '<p class="dim">O envio vai num <b>botão só, em '+partes.length
-    +' partes</b>. <b>Primeiro toque (parte 1 de '+partes.length+'):</b> '
-    +(1+p1.numeros.length)+' imagens — a <b>imagem única</b> (mapa total '
-    +'com a mensagem deste território) e as <b>'+quadraPartRange({numeros:p1.numeros})
-    +'</b>. <b>Segundo toque (parte 2 de '+partes.length+'):</b> '
-    +p2.numeros.length+' imagens — as <b>'+quadraPartRange(p2)
-    +'</b>. O celular aceita no máximo <b>10 imagens por envio</b>, por '
-    +'isso são dois toques no mesmo botão. O dirigente repassa a cada '
+    +' partes</b> (um toque por parte): '
+    +partes.map(function(parte,i){
+      return '<b>parte '+(i+1)+'</b> — '
+        +((parte.incluiImagemUnica?1:0)+parte.numeros.length)+' imagens ('
+        +quadraPartRange(parte)+')'}).join('; ')
+    +'. O celular aceita no máximo <b>10 imagens por envio</b>, por '
+    +'isso o envio se divide em partes. O dirigente repassa a cada '
     +'dupla só as quadras dela.</p>'}
 var quadraPartsSent={};
 function quadraPartMark(t,idx){
@@ -2591,6 +2619,181 @@ function sendQuadraPart(t,idx,btn){
       if(err&&err.name==="AbortError")return;
       baixar()});
   }else baixar()}
+/* ===== Envio do mapa para o WhatsApp do próprio irmão =====
+   Decisão de Camargo em 20/12/2026 22h31: ao pegar o território
+   direto (ou ter o pedido aprovado), o irmão recebe o pacote
+   completo no WhatsApp dele — a imagem única (mapa + mensagem)
+   e TODAS as quadras cadastradas daquele território. A
+   quantidade de quadras é sempre dinâmica (quadraParts lê o
+   cadastro do território; nenhum número fica amarrado no
+   código) e o agrupamento segue o limite de arquivos do
+   navegador: parte 1 = imagem única + até 5 quadras; partes
+   seguintes de até 6 quadras, um botão por parte. Destino: com
+   o WhatsApp do irmão cadastrado, as imagens são baixadas e a
+   conversa dele mesmo abre com a mensagem escrita, para ele
+   anexar as imagens; sem número cadastrado, abre o
+   compartilhamento do aparelho com os arquivos. */
+function leaderWaParts(t){
+  var partes=quadraParts(t);
+  if(partes.length)return partes;
+  /* sem quadras: só a imagem única, num envio só */
+  return [{idx:0,numeros:[],incluiImagemUnica:true}]}
+function leaderWaFiles(t,parte){
+  if(quadrasOf(t).length)return quadraPartFiles(t,parte);
+  var a=openAssign(t.id);if(!a)return null;
+  var ot=preloadOneTouch(t,a);
+  return (ot&&ot.ready&&ot.file)?[ot.file]:null}
+function leaderWaPrepare(t,parte){
+  var jobs=[];
+  var entry=preloadQuadraFiles(t);
+  if(entry&&entry.promise)jobs.push(entry.promise);
+  var a=openAssign(t.id);
+  var ot=a?preloadOneTouch(t,a):null;
+  if(ot&&ot.promise)jobs.push(ot.promise);
+  return Promise.all(jobs)}
+var leaderWaSent={};
+function leaderWaMark(t,idx){
+  var m=leaderWaSent[String(t.id)];
+  return m?m[idx]:null}
+function leaderWaLabel(t,parte,total){
+  var base=total===1
+    ?"Enviar o mapa para o meu WhatsApp"
+    :("Enviar parte "+(parte.idx+1)+" de "+total
+      +" para o meu WhatsApp ("+quadraPartRange(parte)+")");
+  var marca=leaderWaMark(t,parte.idx);
+  return marca?(base+" — "+marca+" ✓"):base}
+function leaderWaButtonsHtml(t){
+  var partes=leaderWaParts(t);
+  var qs=quadrasOf(t);
+  var html="";
+  if(partes.length>1){
+    html+='<p class="dim" style="margin:8px 0">O mapa vai para o seu '
+      +'WhatsApp em <b>'+partes.length+' partes</b> (um botão por '
+      +'parte), porque o celular aceita no máximo <b>10 imagens '
+      +'por envio</b>: '
+      +partes.map(function(parte,i){
+        return '<b>parte '+(i+1)+'</b> — '
+          +((parte.incluiImagemUnica?1:0)+parte.numeros.length)
+          +' imagens ('+quadraPartRange(parte)+')'}).join('; ')
+      +'.</p>'}
+  else if(qs.length){
+    html+='<p class="dim" style="margin:8px 0">Um toque só: vão '
+      +'<b>'+(1+qs.length)+' imagens</b> para o seu WhatsApp — a '
+      +'<b>imagem única</b> (mapa com a mensagem) e <b>todas as '
+      +'quadras</b> deste território.</p>'}
+  html+=partes.map(function(parte){
+    return '<button type="button" class="btn whats block" '
+      +'data-leader-wa="'+t.id+'" data-wa-part="'+parte.idx+'">'
+      +esc(leaderWaLabel(t,parte,partes.length))+'</button>'}).join("");
+  html+='<p class="dim" data-wa-status="'+t.id+'" role="status"></p>';
+  return html}
+function leaderWaSectionHtml(t){
+  return '<section class="card"><h3 style="margin:0 0 6px">Mapa no seu WhatsApp</h3>'
+    +'<p style="font-size:19px;margin:0">Guarde o mapa deste território '
+    +'no seu WhatsApp para usar no serviço: a <b>imagem única</b> (mapa '
+    +'com a mensagem)'+(quadrasOf(t).length
+      ?' e <b>todos os mapas das quadras</b>':'')+'.</p>'
+    +leaderWaButtonsHtml(t)+'</section>'}
+function refreshLeaderWa(t){
+  var partes=leaderWaParts(t);
+  Array.prototype.forEach.call(
+    document.querySelectorAll('[data-leader-wa="'+t.id+'"]'),
+    function(b){
+      var idx=parseInt(b.getAttribute("data-wa-part"),10);
+      var parte=partes[idx];if(!parte)return;
+      b.textContent=leaderWaLabel(t,parte,partes.length);
+      b.classList.toggle("qpart-done",!!leaderWaMark(t,idx))});
+  var feitas=partes.filter(function(p){return leaderWaMark(t,p.idx)}).length;
+  var st=document.querySelector('[data-wa-status="'+t.id+'"]');
+  if(st)st.textContent=feitas>=partes.length
+    ?"Tudo enviado ✓ O mapa deste território já está no seu WhatsApp."
+    :(partes.length>1&&feitas>0
+      ?"Partes enviadas: "+feitas+" de "+partes.length
+        +". Toque no botão da próxima parte para terminar."
+      :"")}
+function markLeaderWa(t,idx,marca){
+  var k=String(t.id);
+  if(!leaderWaSent[k])leaderWaSent[k]={};
+  leaderWaSent[k][idx]=marca;
+  refreshLeaderWa(t)}
+function sendLeaderWaPart(t,idx,btn){
+  var p=leaderPublisher();if(!p)return;
+  var a=openAssign(t.id);
+  if(!a||a.publisherId!==p.id){
+    showError("Este território não está com você.");return}
+  var partes=leaderWaParts(t),parte=partes[idx];if(!parte)return;
+  var files=leaderWaFiles(t,parte);
+  if(!files){
+    /* imagens ainda não prontas: prepara e pede um novo toque —
+       compartilhar depois da espera não funciona no Android */
+    var label0=btn.textContent;btn.disabled=true;
+    btn.textContent="Preparando as imagens…";
+    leaderWaPrepare(t,parte).then(function(){
+      btn.disabled=false;btn.textContent=label0;
+      if(leaderWaFiles(t,parte)){
+        showNotice("Imagens prontas ✓ Toque de novo no botão verde "
+          +"para enviar "+(partes.length>1
+            ?("a parte "+(idx+1)+" de "+partes.length)
+            :"o mapa")+" para o seu WhatsApp.")}
+      else showError("Não consegui preparar as imagens do mapa. Tente de novo.")})
+    .catch(function(){btn.disabled=false;btn.textContent=label0;
+      showError("Não consegui preparar as imagens do mapa. Tente de novo.")});
+    return}
+  /* arquivos prontos: envia AGORA, colado no toque */
+  var ot=preloadOneTouch(t,a);
+  var msg=ot?ot.msg:oneTouchMessage(t,a);
+  var phone=whatsNumber(p.phone);
+  var total=partes.length;
+  function pronto(marca,txt){
+    markLeaderWa(t,idx,marca);
+    showNotice(txt+(total>1&&idx+1<total
+      ?" Agora toque no botão da parte "+(idx+2)+" para terminar."
+      :(total>1?" Pronto: o mapa completo já está no seu WhatsApp.":"")))}
+  function baixarEAbrir(){
+    copyText(msg,function(){},function(){},true);
+    downloadFilesSequential(files,function(){
+      pronto("baixada","Imagens baixadas ✓ "
+        +(phone
+          ?"O WhatsApp abriu na sua conversa, com a mensagem já "
+            +"escrita: toque no clipe de anexar e escolha as "
+            +files.length+" imagens do território "+t.number
+            +", depois envie."
+          :"Abra o WhatsApp, na sua conversa (Mensagem para você "
+            +"mesmo) toque no clipe de anexar e escolha as "
+            +files.length+" imagens do território "+t.number
+            +". A mensagem em texto ficou copiada neste aparelho, "
+            +"é só colar."));
+      window.open(whatsLink(p.phone,msg),"_blank")})}
+  if(phone){
+    /* número cadastrado: abre a conversa do próprio irmão */
+    baixarEAbrir();return}
+  /* sem número cadastrado: compartilhamento do aparelho */
+  var shareData={files:files},pode=false;
+  try{pode=!!(navigator.share&&navigator.canShare
+    &&navigator.canShare(shareData))}catch(e){pode=false}
+  if(pode){
+    navigator.share(shareData).then(function(){
+      copyText(msg,function(){},function(){},true);
+      pronto("enviada","Mapa enviado ✓ Escolha o WhatsApp e a sua "
+        +"conversa (Mensagem para você mesmo) para guardar as "
+        +"imagens. A mensagem em texto também ficou copiada "
+        +"neste aparelho.")})
+    .catch(function(err){
+      if(err&&err.name==="AbortError")return;
+      baixarEAbrir()});
+  }else baixarEAbrir()}
+function wireLeaderWa(root){
+  Array.prototype.forEach.call(
+    root.querySelectorAll("[data-leader-wa]"),function(b){
+      var t=terrById(b.getAttribute("data-leader-wa"));
+      if(!t)return;
+      b.onclick=function(){
+        sendLeaderWaPart(t,parseInt(b.getAttribute("data-wa-part"),10),b)};
+      /* pré-gera a imagem única e as quadras já na abertura da
+         tela: no toque, o envio precisa sair na hora */
+      var a=openAssign(t.id);
+      if(a){preloadOneTouch(t,a);preloadQuadraFiles(t)}
+      refreshLeaderWa(t)})}
 /* Envio das quadras UMA A UMA (pedido de Camargo, 19/12/2026):
    a imagem única continua exatamente como está; logo abaixo do
    envio, cada quadra pode ser enviada separada, para depois
@@ -3016,12 +3219,15 @@ function leaderTerrCardHtml(t,p){
   +'</div></div>'
   +'<div class="ltbtns">'
   +'<button type="button" class="btn" data-open-terr="'+t.id+'">Ver o mapa</button>'
+  +(own?leaderWaButtonsHtml(t):"")
   +(own
     ?(pendRet
       ?'<button type="button" class="btn" data-cancel-return="'+pendRet.id+'">Cancelar a devolução</button>'
       :'<button type="button" class="btn devolvermain" data-leader-return="'+t.id+'">Devolver o território</button>')
     :(leaderMode()==="pegar"
-      ?'<button type="button" class="btn primary" data-take-terr="'+t.id+'">Pegar este território</button>'
+      ?(leaderTakeBlocked(p)
+        ?'<span class="quem"><b>'+leaderTakeBlockedText()+'</b></span>'
+        :'<button type="button" class="btn primary" data-take-terr="'+t.id+'">Pegar este território</button>')
       :leaderMode()==="pedir"
       ?(pend
         ?'<button type="button" class="btn" data-cancel-request="'+pend.id+'">Cancelar o pedido</button>'
@@ -3030,6 +3236,7 @@ function leaderTerrCardHtml(t,p){
   +'</div></div>'}
 function wireLeaderTerrCards(root){
   wireTerrCards(root);
+  wireLeaderWa(root);
   Array.prototype.forEach.call(root.querySelectorAll("[data-request-terr]"),function(b){
     b.onclick=function(){createTerritoryRequest(terrById(b.getAttribute("data-request-terr")))}});
   Array.prototype.forEach.call(root.querySelectorAll("[data-take-terr]"),function(b){
@@ -3048,6 +3255,7 @@ function leaderRequestRowHtml(r){
   +'<p class="reqmeta">'+esc(t?(t.locality||""):"")+' · pedido em '+fmtDateTime(r.requestedAt)+'</p>'
   +(r.status==="aprovado"
     ?'<p style="font-size:18px">Aprovado pelo servo de territórios. Devolver até <b>'+fmt(r.dueDate)+'</b>.</p>'
+      +(t?leaderWaButtonsHtml(t):"")
       +(t?'<div class="btnrow"><button type="button" class="btn primary" data-open-terr="'+t.id+'">Ver meu território</button></div>':"")
     :r.status==="recusado"
     ?'<p style="font-size:18px">O servo de territórios não aprovou desta vez.'
@@ -3107,6 +3315,7 @@ function viewLeaderPainel(v){
       +'<p style="font-size:19px">O servo de territórios aprovou o <b>Território '
       +esc(t?t.number:"?")+'</b>'+(t?" ("+esc(t.locality||"")+")":"")
       +' para você. Devolver até <b>'+fmt(r.dueDate)+'</b>. Bom serviço!</p>'
+      +(t?leaderWaButtonsHtml(t):"")
       +(t?'<button type="button" class="btn primary bigmain" data-ack-request="'+r.id+'">Ver meu território</button>':"")
       +'</section>'}).join("")
   +'<h3 class="sec">Seu território</h3>'
@@ -3226,6 +3435,7 @@ function viewLeaderTerritory(v,t){
           +'<p style="font-size:19px;margin:0">'+esc(territoryFixedObs(t))+'</p></section>':"")
       +lastReturnObsHtml(t,"detalhe")
       +designationObsHtml(a)
+      +leaderWaSectionHtml(t)
       +(pendRet
         ?'<section class="card"><h3 style="margin:0 0 6px">Devolução enviada — aguardando o aval do servo de territórios</h3>'
           +'<p style="font-size:19px">Você devolveu em '
@@ -3241,10 +3451,18 @@ function viewLeaderTerritory(v,t){
           +'territórios — só depois do aval é que entra no S-13.</p>')
       +quadrasSectionHtml(t,true))
     :(leaderMode()==="pegar"
-      ?'<button type="button" class="btn primary bigmain" id="leader-takebtn">Pegar este território</button>'
-        +'<p class="dim" style="margin:8px 0 0">Ao pegar, o território fica designado '
-        +'para você na hora, com prazo de '+(state.settings.defaultMonths||4)+' meses, '
-        +'registrado no S-13. O servo de territórios recebe o aviso.</p>'
+      ?(leaderTakeBlocked(p)
+        ?'<section class="card"><h3 style="margin:0 0 6px">Você já está com 2 territórios</h3>'
+          +'<p style="font-size:19px;margin:0">'+leaderTakeBlockedText()+' '
+          +'A vaga libera quando a devolução de um deles for aprovada '
+          +'pelo servo de territórios. Enquanto isso, você continua '
+          +'podendo <b>pedir</b> território quando os pedidos estiverem '
+          +'abertos — quem decide é o servo de territórios.</p></section>'
+        :'<button type="button" class="btn primary bigmain" id="leader-takebtn">Pegar este território</button>'
+          +'<p class="dim" style="margin:8px 0 0">Ao pegar, o território fica designado '
+          +'para você na hora, com prazo de '+(state.settings.defaultMonths||4)+' meses, '
+          +'registrado no S-13. O servo de territórios recebe o aviso. '
+          +'Você pode ficar com no máximo <b>2 territórios</b> em mãos.</p>')
       :leaderMode()==="fechado"
       ?'<section class="card"><h3 style="margin:0 0 6px">Pedidos fechados no momento</h3>'
         +'<p style="font-size:19px;margin:0">A função de pedir território pelo aplicativo '
@@ -3270,7 +3488,7 @@ function viewLeaderTerritory(v,t){
   if(rb)rb.onclick=function(){leaderReturnForm(t,a)};
   var crt=$("#leader-cancel-return");
   if(crt)crt.onclick=function(){cancelReturnRequest(pendRet.id)};
-  if(own)wireQuadras(t,true);
+  if(own){wireQuadras(t,true);wireLeaderWa(v)}
   /* abrir o próprio território conta como "vi o aviso de aprovado" */
   if(own){
     var ap=myRequests().find(function(r){
@@ -3312,6 +3530,8 @@ function takeTerritory(t){
   if(!t)return;
   if(openAssign(t.id)){
     showError("Este território já está em uso. Escolha um território livre.");return}
+  if(leaderTakeBlocked(p)){
+    showError(leaderTakeBlockedText());return}
   var td=todayStr(),months=state.settings.defaultMonths||4;
   var due=addMonths(td,months);
   confirmModal("Pegar o Território "+t.number+"?",
@@ -3326,13 +3546,16 @@ function takeTerritory(t){
         kind:"pessoal",assignedDate:td,dueDate:due,
         returnedDate:null,returnKind:null,returnNotes:"",keepNotes:"",
         campaignId:null,notes:"Pegou direto pelo aplicativo.",
-        sendObservation:"",selfTaken:true};
+        sendObservation:"",selfTaken:true,quadrasFeitas:[]};
       state.assignments.push(a);
       logHistory("pegar-direto",p.name+" pegou o território "+t.number
         +" direto pelo aplicativo — designado até "+fmt(due));
       save();render();
+      openTerritory(t.id);
       showNotice("Território "+t.number+" é seu ✓ Devolver até "+fmt(due)
-        +". Bom serviço! O servo de territórios já recebeu o aviso.")})}
+        +". Bom serviço! O servo de territórios já recebeu o aviso. "
+        +"Toque no botão verde “Enviar o mapa para o meu WhatsApp” "
+        +"para guardar o mapa no seu celular.")})}
 function cancelTerritoryRequest(id){
   var r=requestById(id);if(!r||r.status!=="pendente")return;
   var t=terrById(r.territoryId);
@@ -5379,7 +5602,7 @@ function approveRequestForm(r){
       dueDate:val("rq-due")||addMonths(td,months),
       returnedDate:null,returnKind:null,returnNotes:"",keepNotes:"",
       campaignId:null,notes:"Pedido aprovado pelo servo de territórios.",
-      sendObservation:"",requestId:r.id};
+      sendObservation:"",requestId:r.id,quadrasFeitas:[]};
     state.assignments.push(a);
     r.status="aprovado";r.decidedAt=new Date().toISOString();
     r.decidedBy=sessionEmail();r.dueDate=a.dueDate;r.assignmentId=a.id;
@@ -5545,7 +5768,8 @@ function assignForm(t){
       publisherName:(pubById(val("f-pub"))||{}).name||"",kind:val("f-kind"),
       assignedDate:val("f-date")||td,dueDate:val("f-due")||addMonths(td,months),
       returnedDate:null,returnKind:null,returnNotes:"",keepNotes:"",
-      campaignId:val("f-camp")||null,notes:val("f-notes"),sendObservation:""};
+      campaignId:val("f-camp")||null,notes:val("f-notes"),sendObservation:"",
+      quadrasFeitas:[]};
     var infoAntes=lastReturnInfo(t.id);
     state.assignments.push(a);
     logHistory("designar","Território "+t.number+" designado para "
@@ -6582,11 +6806,12 @@ function whatsModal(t,a,mode){
             +" imagens</b> — a <b>imagem única</b> da prévia acima e "
             +"<b>todas as quadras</b>. Escolha o WhatsApp e o irmão."
           :"O envio vai em <b>"+modalParts.length+" partes</b>, neste "
-            +"mesmo botão. <b>Parte 1:</b> a <b>imagem única</b> da prévia "
-            +"acima + as <b>"+quadraPartRange({numeros:modalParts[0].numeros})
-            +"</b> ("+(1+modalParts[0].numeros.length)+" imagens). "
-            +"<b>Parte 2:</b> as <b>"+quadraPartRange(modalParts[1])
-            +"</b> ("+modalParts[1].numeros.length+" imagens)."}
+            +"mesmo botão (um toque por parte): "
+            +modalParts.map(function(parte,i){
+              return "<b>parte "+(i+1)+"</b> — "
+                +((parte.incluiImagemUnica?1:0)+parte.numeros.length)
+                +" imagens ("+quadraPartRange(parte)+")"}).join("; ")
+            +"."}
     if(sendBothBtn){
       sendBothBtn.textContent=modalSendLabel();
       sendBothBtn.disabled=modalPartIdx>=modalParts.length;
@@ -8273,6 +8498,82 @@ function adoptMergedState(merged){
   if(selPub&&!pubById(selPub))selPub=null;
   if(selCamp&&!campById(selCamp))selCamp=null;
   if(!editingBlocked()&&!$("#app").hidden)render()}
+/* Salvamento do dirigente sem tropeço (correção de 20/12/2026):
+   o servidor só aceita do dirigente pedidos, devoluções,
+   designações novas dele e histórico dele — qualquer outra
+   diferença é recusada inteira. Mas o aplicativo "completa"
+   campos que faltam ao abrir os dados (ex.: quadrasFeitas numa
+   designação criada pelo administrador), e essas completagens
+   iam junto no salvamento do dirigente, que era recusado com
+   "Não consegui salvar no servidor" — o trabalho só subia
+   quando um administrador entrava no mesmo aparelho.
+   Antes de enviar, o pacote do dirigente é montado assim:
+   tudo fora do permitido volta a ser exatamente o que o
+   servidor já tem (a base sincronizada); designações antigas
+   vão intactas; pedidos/devoluções antigos só mudam no
+   "vi o aviso" ou no cancelamento; o histórico antigo vai
+   intacto, com os registros novos dele no fim. */
+function leaderSafeSnapshot(snapshot,base,email){
+  function clone(v){return v==null?v:JSON.parse(JSON.stringify(v))}
+  function semCampos(obj,campos){
+    var c={};Object.keys(obj||{}).forEach(function(k){
+      if(campos.indexOf(k)<0)c[k]=obj[k]});return c}
+  function igual(a,b){return JSON.stringify(a)===JSON.stringify(b)}
+  if(!snapshot||!base)return snapshot;
+  email=email||sessionEmail();
+  var out=clone(snapshot);
+  var permitidas={requests:1,returnRequests:1,assignments:1,history:1};
+  Object.keys(out).forEach(function(k){
+    if(permitidas[k])return;
+    if(Object.prototype.hasOwnProperty.call(base,k))out[k]=clone(base[k]);
+    else delete out[k]});
+  Object.keys(base).forEach(function(k){
+    if(!permitidas[k]&&!Object.prototype.hasOwnProperty.call(out,k))
+      out[k]=clone(base[k])});
+  function porId(lista){
+    var m={};(lista||[]).forEach(function(x){if(x&&x.id)m[x.id]=x});return m}
+  /* designações: antigas intactas + novas do dirigente */
+  var baseAssign=porId(base.assignments);
+  out.assignments=clone(base.assignments||[]);
+  (snapshot.assignments||[]).forEach(function(a){
+    if(a&&a.id&&!baseAssign[a.id])out.assignments.push(clone(a))});
+  /* pedidos e devoluções: antigos só "vi o aviso"/cancelar */
+  ["requests","returnRequests"].forEach(function(chave){
+    var baseLista=porId(base[chave]);
+    var resultado=clone(base[chave]||[]);
+    var pos={};resultado.forEach(function(x,i){if(x&&x.id)pos[x.id]=i});
+    (snapshot[chave]||[]).forEach(function(novo){
+      if(!novo||!novo.id)return;
+      var antigo=baseLista[novo.id];
+      if(!antigo){resultado.push(clone(novo));return}
+      if(igual(antigo,novo))return;
+      var soAviso=igual(semCampos(antigo,["acknowledgedAt"]),
+        semCampos(novo,["acknowledgedAt"]));
+      var cancelou=antigo.status==="pendente"
+        &&(novo.status==="cancelado"||novo.status==="cancelada")
+        &&novo.decidedBy===email
+        &&igual(semCampos(antigo,["status","decidedAt","decidedBy","acknowledgedAt"]),
+          semCampos(novo,["status","decidedAt","decidedBy","acknowledgedAt"]));
+      if(soAviso||cancelou)resultado[pos[novo.id]]=clone(novo)});
+    out[chave]=resultado});
+  /* histórico: antigo intacto + registros novos */
+  var baseHist=porId(base.history);
+  out.history=clone(base.history||[]);
+  (snapshot.history||[]).forEach(function(h){
+    if(h&&h.id&&!baseHist[h.id])out.history.push(clone(h))});
+  if(out.history.length>200)
+    out.history=out.history.slice(out.history.length-200);
+  return out}
+/* Motivo curto da recusa do servidor, para o aviso não ficar
+   genérico quando algo for recusado de verdade. */
+function syncErrorReason(err){
+  try{
+    var b=err&&err.body;
+    var msg=(b&&typeof b==="object")?(b.message||b.hint||""):"";
+    msg=String(msg||"").replace(/^alteracao nao permitida para dirigente\s*/,"");
+    if(msg)return " Motivo do servidor: "+msg.slice(0,140)+".";
+  }catch(e){}
+  return ""}
 /* Uma tentativa de gravação com trava otimista. Se o outro aparelho
    gravou no meio do caminho, baixa a versão nova, junta (merge por
    registro/campo) e tenta de novo — nenhum trabalho é descartado. */
@@ -8281,6 +8582,8 @@ function pushAttempt(attempt,versionAtStart){
     var meta=syncMeta();
     function gravar(expected){
       var snapshot=cleanStateClone(state);
+      if(isLeaderUser())
+        snapshot=leaderSafeSnapshot(snapshot,loadSyncBase());
       if(!expected&&isLeaderUser())
         return Promise.reject({syncConflict:true});
       var grava=expected?conditionalPush(expected,snapshot)
@@ -8338,6 +8641,8 @@ function initialSync(){
       return true}
     if(decision==="upload-local"){
       var snapshot=cleanStateClone(state);
+      if(isLeaderUser())
+        snapshot=leaderSafeSnapshot(snapshot,loadSyncBase());
       var grava=row?conditionalPush(row.updated_at,snapshot)
         :insertPush(snapshot);
       return grava.then(function(pushed){
@@ -8376,7 +8681,8 @@ function initialSync(){
     if(err&&err.authExpired)return false;
     if(err&&err.network)setSyncStatus("warn",offlineText());
     else setSyncStatus("err","Não consegui sincronizar agora. "
-      +"Os dados deste aparelho estão salvos e eu tento de novo sozinho.");
+      +"Os dados deste aparelho estão salvos e eu tento de novo sozinho."
+      +syncErrorReason(err));
     return false;
   }).then(function(ok){syncBusy=false;
     if(ok&&syncMeta().pending&&syncReady)schedulePush();
@@ -8403,7 +8709,8 @@ function pushNow(){
     if(err&&err.authExpired)return false;
     if(err&&err.network)setSyncStatus("warn",offlineText());
     else setSyncStatus("err","Não consegui salvar no servidor agora. "
-      +"Está salvo neste aparelho e eu tento de novo sozinho.");
+      +"Está salvo neste aparelho e eu tento de novo sozinho."
+      +syncErrorReason(err));
     return false;
   }).then(function(ok){syncBusy=false;
     if(pushQueued||syncMeta().pending&&localChangeVersion!==versionAtStart)
