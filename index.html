@@ -1680,7 +1680,10 @@ function normalizeRequests(){
     if(r.returnNotes==null){r.returnNotes="";changed=true}
     if(!Array.isArray(r.quadrasFeitas)){r.quadrasFeitas=[];changed=true}
     if(r.decidedAt===undefined){r.decidedAt=null;changed=true}
-    if(r.decidedBy==null){r.decidedBy="";changed=true}});
+    if(r.decidedBy==null){r.decidedBy="";changed=true}
+    if(r.destino!=="fica"&&r.destino!=="arquivo"){r.destino="arquivo";changed=true}
+    if(r.keepNotes==null){r.keepNotes="";changed=true}
+    if(r.returnDate===undefined){r.returnDate=null;changed=true}});
   return changed}
 function requestById(id){
   return (state.requests||[]).find(function(r){return r.id===id})||null}
@@ -1709,6 +1712,10 @@ function pendingRequestFor(publisherId,territoryId){
 function pendingReturnForAssignment(assignmentId){
   return (state.returnRequests||[]).find(function(r){
     return r.assignmentId===assignmentId&&r.status==="pendente"})||null}
+function returnDestinoLabel(r){
+  return (r&&r.destino==="fica")
+    ?"Permanece com o irmão para nova cobertura"
+    :"Volta para o arquivo — fica livre"}
 function requestStatusPill(r){
   var map={pendente:["Aguardando","pendente"],aprovado:["Aprovado ✓","aprovado"],
     recusado:["Recusado","recusado"],cancelado:["Cancelado","cancelado"],
@@ -3002,7 +3009,7 @@ function leaderTerrCardHtml(t,p){
   +'<div class="ltinfo"><span class="ltnum">Território '+esc(t.number)+'</span> '
   +bairroPill(t)+' '
   +(own?'<span class="pill aprovado">Com você</span>':pill(t))
-  +(pendRet?' <span class="pill pendente">Devolução aguardando</span>':"")
+  +(pendRet?' <span class="pill pendente">Devolução aguardando o aval</span>':"")
   +(det?'<span class="det">'+esc(det)+'</span>':"")
   +(own?'<span class="quem">Devolver até '+fmt(a.dueDate)+'</span>':"")
   +(pend?'<span class="quem">Pedido enviado em '+fmtDateTime(pend.requestedAt)+' — aguardando o servo de territórios.</span>':"")
@@ -3057,18 +3064,22 @@ function leaderReturnRowHtml(r){
   +'<p class="reqmeta">Solicitada em '+fmtDateTime(r.requestedAt)
   +' · '+(r.returnKind==="completo"?"completa":"parcial")+'</p>'
   +(r.returnNotes?'<div class="reqobs">'+esc(r.returnNotes)+'</div>':"")
+  +(Array.isArray(r.quadrasFeitas)&&r.quadrasFeitas.length
+    ?'<p style="font-size:18px">Quadras trabalhadas: <b>'
+      +esc(r.quadrasFeitas.slice().sort(function(m,n){return m-n}).join(", "))+'</b></p>':"")
+  +'<p style="font-size:18px">Destino: <b>'+esc(returnDestinoLabel(r))+'</b></p>'
   +(r.status==="pendente"
-    ?'<p style="font-size:18px">Aguardando o servo de territórios confirmar. '
-      +'O território continua com você até a confirmação.</p>'
+    ?'<p style="font-size:18px"><b>Devolução enviada — aguardando o aval do servo de territórios.</b> '
+      +'O território continua com você até o aval, e nada entra no S-13 ainda.</p>'
       +'<div class="btnrow"><button type="button" class="btn" data-cancel-return="'+r.id+'">Cancelar a devolução</button></div>'
     :r.status==="recusada"
-    ?'<p style="font-size:18px">O servo de territórios não confirmou esta devolução.'
+    ?'<p style="font-size:18px">O servo de territórios não aprovou esta devolução.'
       +(r.reason?' Motivo: <b>'+esc(r.reason)+'</b>':"")
-      +' O território continua com você.</p>'
+      +' O território continua com você — refaça ou complete o que faltou e devolva de novo.</p>'
     :r.status==="confirmada"
     ?'<p style="font-size:18px">'+(r.directReturn
       ?'Devolução registrada por você ✓ Já entrou no S-13. Obrigado pelo serviço!'
-      :'Devolução confirmada pelo servo de territórios. Obrigado pelo serviço!')+'</p>'
+      :'Devolução aprovada pelo servo de territórios ✓ Já entrou no S-13. Obrigado pelo serviço!')+'</p>'
     :'<p style="font-size:18px">Solicitação cancelada.</p>')
   +'</div>'}
 function viewLeaderPainel(v){
@@ -3216,16 +3227,18 @@ function viewLeaderTerritory(v,t){
       +lastReturnObsHtml(t,"detalhe")
       +designationObsHtml(a)
       +(pendRet
-        ?'<section class="card"><h3 style="margin:0 0 6px">Devolução aguardando confirmação</h3>'
-          +'<p style="font-size:19px">Você solicitou a devolução em '
+        ?'<section class="card"><h3 style="margin:0 0 6px">Devolução enviada — aguardando o aval do servo de territórios</h3>'
+          +'<p style="font-size:19px">Você devolveu em '
           +fmtDateTime(pendRet.requestedAt)+' ('+(pendRet.returnKind==="completo"?"completa":"parcial")+'). '
-          +'O servo de territórios confirma e registra no S-13. '
-          +'Até lá, o território continua com você.</p>'
-          +'<button type="button" class="btn block" id="leader-cancel-return">Cancelar a devolução</button></section>'
+          +'O servo de territórios confere e dá o aval — só então a baixa entra no S-13. '
+          +'Até o aval, o território continua com você.</p>'
+          +'<p style="font-size:19px">Destino: <b>'+esc(returnDestinoLabel(pendRet))+'</b></p>'
+          +(pendRet.returnNotes?'<div class="reqobs">'+esc(pendRet.returnNotes)+'</div>':"")
+          +'<button type="button" class="btn block" id="leader-cancel-return">Cancelar a devolução</button></section>' 
         :'<button type="button" class="btn devolvermain bigmain" id="leader-returnbtn">Devolver o território</button>'
           +'<p class="dim" style="margin:8px 0 0">Ao tocar em Devolver, você conta se trabalhou '
-          +'o território todo ou só uma parte e dá a baixa na hora — já entra no S-13. '
-          +'O servo de territórios recebe o aviso.</p>')
+          +'o território todo ou só uma parte. A devolução vai para o aval do servo de '
+          +'territórios — só depois do aval é que entra no S-13.</p>')
       +quadrasSectionHtml(t,true))
     :(leaderMode()==="pegar"
       ?'<button type="button" class="btn primary bigmain" id="leader-takebtn">Pegar este território</button>'
@@ -3305,7 +3318,7 @@ function takeTerritory(t){
     "Ao confirmar, o Território "+t.number+" ("+(t.locality||"")+") fica "
     +"designado para você na hora, com prazo até "+fmt(due)
     +". Já entra no S-13, e o servo de territórios recebe o aviso. "
-    +"Quando terminar, você mesmo devolve e dá a baixa aqui no aplicativo.",
+    +"Quando terminar, você devolve aqui e o servo de territórios dá o aval da devolução.",
     "Pegar o território",function(){
       if(openAssign(t.id)){
         showError("Este território acabou de ser designado. Escolha outro livre.");render();return}
@@ -3343,8 +3356,9 @@ function leaderReturnForm(t,a){
     '<p style="font-size:19px">Você está com este território desde '
     +fmt(a.assignedDate)+', com prazo até <b>'+fmt(a.dueDate)+'</b>.</p>'
     +'<p style="font-size:19px">Conte como foi o trabalho e toque em '
-    +'<b>Confirmar devolução</b>. A baixa é sua: já entra no S-13 na hora, '
-    +'e o servo de territórios recebe o aviso.</p>'
+    +'<b>Enviar devolução</b>. Ela vai para o <b>aval do servo de territórios</b> '
+    +'(Jamenson): ele confere e, aprovando, a baixa entra no S-13. '
+    +'Até o aval, o território continua com você.</p>' 
     +'<div class="privfield"><span class="privtitle">1. O território foi trabalhado por completo?</span>'
     +'<small>“Completo” entra como última data concluída no S-13.</small>'
     +'<div class="privchecks">'
@@ -3375,7 +3389,7 @@ function leaderReturnForm(t,a){
     +field("Por que o território fica com você? (opcional)",area("lr-keepnotes","",3),
       "Ex.: vou terminar a parte que faltou, conheço bem as quadras…")
     +'</div></div>'
-    +'<button type="button" class="btn returnbtn block" id="lr-save">Confirmar devolução</button>');
+    +'<button type="button" class="btn returnbtn block" id="lr-save">Enviar devolução para o aval</button>');
   function lrPicked(name){
     var el=document.querySelector('input[name="'+name+'"]:checked');
     return el?el.value:""}
@@ -3387,49 +3401,39 @@ function leaderReturnForm(t,a){
   lrSyncKeep();
   $("#lr-save").onclick=function(){
     if(a.returnedDate){closeModal();render();return}
+    if(pendingReturnForAssignment(a.id)){
+      closeModal();render();
+      showError("Você já enviou a devolução deste território. Aguarde o aval do servo de territórios.");return}
     var kind=lrPicked("lr-kind")||"completo";
     var fica=lrPicked("lr-dest")==="fica";
-    var td=todayStr(),months=state.settings.defaultMonths||4;
+    var td=todayStr();
     var quadrasFeitas=kind==="completo"
       ?quadrasOf(t).map(function(q){return q.numero})
       :Array.prototype.map.call(
           document.querySelectorAll('input[name="lr-quadra"]:checked'),
           function(el){return Number(el.value)});
-    /* baixa direta do dirigente: aplica a devolução na designação,
-       como a devolução comum — entra no S-13 na hora */
-    a.returnedDate=td;a.returnKind=kind;
-    a.returnNotes=val("lr-notes");
-    if(quadrasOf(t).length)a.quadrasFeitas=quadrasFeitas;
-    a.keepNotes=fica?val("lr-keepnotes"):"";
-    if(kind==="completo"&&a.campaignId){var c=campById(a.campaignId);
-      if(c){c.covered=c.covered||{};c.covered[t.id]=td}}
-    if(fica){state.assignments.push({id:uid(),territoryId:t.id,publisherId:p.id,
-      publisherName:p.name,kind:a.kind,assignedDate:td,
-      dueDate:addMonths(td,months),returnedDate:null,
-      returnKind:null,returnNotes:"",keepNotes:"",
-      campaignId:a.campaignId,notes:"Nova cobertura",sendObservation:"",
-      quadrasFeitas:quadrasFeitas.slice()})}
-    closePendingReturnRequests(a.id);
-    /* registro da devolução para o histórico dos administradores */
+    /* devolução do dirigente: fica aguardando o aval do servo de
+       territórios — a designação continua aberta e nada entra no
+       S-13 até o aval (decisão de Camargo em 20/12/2026) */
     if(!Array.isArray(state.returnRequests))state.returnRequests=[];
     state.returnRequests.push({id:uid(),territoryId:t.id,assignmentId:a.id,
       publisherId:p.id,publisherName:p.name,
-      requestedAt:new Date().toISOString(),status:"confirmada",
-      returnKind:kind,returnNotes:a.returnNotes,
+      requestedAt:new Date().toISOString(),status:"pendente",
+      returnKind:kind,returnNotes:val("lr-notes"),
       quadrasFeitas:quadrasFeitas,
-      decidedAt:new Date().toISOString(),decidedBy:sessionEmail(),reason:"",
-      directReturn:true});
-    logHistory("devolver","Território "+t.number+" devolvido por "+p.name
+      destino:fica?"fica":"arquivo",
+      keepNotes:fica?val("lr-keepnotes"):"",
+      returnDate:td,
+      decidedAt:null,decidedBy:"",reason:""});
+    logHistory("devolucao-pedido","Território "+t.number+" devolvido por "+p.name
       +" em "+fmt(td)+" ("+(kind==="completo"?"completo":"parcial")+")"
-      +(fica?" — continua com "+p.name+" para nova cobertura":"")
-      +" — baixa direta do dirigente");
+      +(fica?" — pede para continuar com "+p.name+" para nova cobertura":"")
+      +" — aguardando o aval do servo de territórios");
     save();closeModal();render();
-    showNotice("Território "+t.number+" devolvido ✓ "
-      +"("+(kind==="completo"?"completo":"parcial")+"), já registrado no S-13. "
-      +(fica?"Ele continua com você para nova cobertura, até "
-          +fmt(addMonths(td,months))+"."
-        :"Agora ele está livre para o próximo irmão.")
-      +" O servo de territórios recebeu o aviso. Obrigado pelo serviço!")};
+    showNotice("Devolução enviada ✓ Aguardando o aval do servo de territórios. "
+      +"O território "+t.number+" continua com você até o aval — "
+      +"só então a baixa entra no S-13. "
+      +"O servo de territórios recebe o aviso para aprovar. Obrigado pelo serviço!")};
 }
 function cancelReturnRequest(id){
   var r=returnRequestById(id);if(!r||r.status!=="pendente")return;
@@ -3459,12 +3463,12 @@ function viewLeaderMais(v){
     ?'<p style="font-size:19px;margin:0"><b>1.</b> Você pega um território livre — ele fica designado para você na hora, com o prazo.<br>'
       +'<b>2.</b> O servo de territórios recebe o aviso.<br>'
       +'<b>3.</b> Você trabalha o território.<br>'
-      +'<b>4.</b> Ao devolver, você mesmo dá a baixa aqui — já entra no S-13.</p>'
+      +'<b>4.</b> Ao devolver, você envia a devolução e o servo de territórios dá o aval — só então entra no S-13.</p>'
     :leaderMode()==="pedir"
     ?'<p style="font-size:19px;margin:0"><b>1.</b> Você pede um território livre.<br>'
       +'<b>2.</b> O servo de territórios aprova (com o prazo) ou recusa.<br>'
       +'<b>3.</b> Você recebe o aviso aqui e trabalha o território.<br>'
-      +'<b>4.</b> Ao devolver, você mesmo dá a baixa aqui — já entra no S-13.</p>'
+      +'<b>4.</b> Ao devolver, você envia a devolução e o servo de territórios dá o aval — só então entra no S-13.</p>'
     :'<p style="font-size:19px;margin:0">Os pedidos de território pelo aplicativo '
       +'estão fechados no momento. Quando precisar de um território, fale com o '
       +'servo de territórios (Jamenson). O território que está com você continua '
@@ -3649,8 +3653,8 @@ function adminTerritoryRequestsHtml(t){
       +'</b> pediu este território em '+fmtDateTime(r.requestedAt)+'.</p>'}).join("")
   +prr.map(function(r){
       return '<p style="font-size:19px;margin:6px 0"><b>'+esc(requestPublisherName(r))
-      +'</b> solicitou a devolução ('+(r.returnKind==="completo"?"completa":"parcial")
-      +') em '+fmtDateTime(r.requestedAt)+'.</p>'}).join("")
+      +'</b> devolveu este território ('+(r.returnKind==="completo"?"completa":"parcial")
+      +') em '+fmtDateTime(r.requestedAt)+' — aguardando o seu aval.</p>'}).join("")
   +'<button type="button" class="btn primary block" id="terr-open-requests">Abrir pedidos e decidir</button></section>'}
 function viewTerritory(v,t){
   if(!t){selTerr=null;return render()}
@@ -5141,8 +5145,9 @@ function val(id){var e=document.getElementById(id);return e?e.value.trim():""}
    dirigente só entra no S-13 depois da confirmação aqui. */
 /* Interruptores dos modos (só administradores veem esta tela):
    ligam/desligam como os irmãos recebem território. A devolução
-   é sempre do próprio irmão, que dá a baixa direto; você e o
-   Jamenson veem tudo no histórico e no S-13. */
+   é do próprio irmão, mas só vale com o aval do servo de
+   territórios (Jamenson) ou do Camargo: até o aval, o território
+   continua com o irmão e nada entra no S-13. */
 function switchHtml(id,on,label){
   return '<button type="button" class="switch" id="'+id+'" role="switch" '
   +'aria-checked="'+(on?"true":"false")+'" aria-label="'+esc(label)+'">'
@@ -5165,8 +5170,8 @@ function requestModesCardHtml(){
   +'Como os irmãos recebem território</h2>'
   +'<p style="font-size:17px;margin:0 0 6px">Estes dois interruptores só '
   +'aparecem para você e para o Jamenson. Em todos os jeitos, quem devolve '
-  +'e dá a baixa é o próprio irmão — e tudo fica registrado no histórico '
-  +'e no S-13.</p>'
+  +'é o próprio irmão — e a devolução só entra no S-13 depois do aval '
+  +'do servo de territórios.</p>' 
   +'<div class="moderow"><div class="modeinfo">'
   +'<span class="modename">Pedidos de território pelos irmãos</span>'
   +'<span class="modedesc">Ligado: o dirigente vê os territórios livres e '
@@ -5234,7 +5239,7 @@ function requestsCardHtml(){
   var pr=pendingTerritoryRequests(),prr=pendingReturnRequests();
   if(!pr.length&&!prr.length)return "";
   return '<section class="card"><h2 class="cardtitle" style="margin:0 0 6px;font-size:24px">'
-  +iconHtml("pedidos","small")+'Pedidos aguardando'
+  +iconHtml("pedidos","small")+'Pedidos e devoluções aguardando'
   +'<span class="reqcount">'+(pr.length+prr.length)+'</span></h2>'
   +'<p style="font-size:17px;margin:0 0 6px">Jeito atual: <b>'+esc(leaderModeLabel())+'</b>. '
   +'Os interruptores ficam na tela de Pedidos.</p>'
@@ -5246,9 +5251,9 @@ function requestsCardHtml(){
   +prr.map(function(r){
       var t=terrById(r.territoryId);
       return '<p style="font-size:19px;margin:6px 0"><b>'+esc(requestPublisherName(r))
-      +'</b> solicitou a devolução do <b>Território '+esc(t?t.number:"?")+'</b>'
+      +'</b> devolveu o <b>Território '+esc(t?t.number:"?")+'</b>'
       +' ('+(r.returnKind==="completo"?"completa":"parcial")+') em '
-      +fmtDateTime(r.requestedAt)+'.</p>'}).join("")
+      +fmtDateTime(r.requestedAt)+' — <b>aguardando o seu aval</b>.</p>'}).join("")
   +'<button type="button" class="btn primary bigmain" id="open-requests">Abrir pedidos e decidir</button></section>'}
 function wireRequestsCard(){
   var b=$("#open-requests");
@@ -5289,21 +5294,25 @@ function returnRequestCardHtml(r){
   +(Array.isArray(r.quadrasFeitas)&&r.quadrasFeitas.length
     ?'<p style="font-size:18px">Quadras trabalhadas: <b>'
       +esc(r.quadrasFeitas.slice().sort(function(m,n){return m-n}).join(", "))+'</b></p>':"")
+  +'<p style="font-size:18px">Destino escolhido pelo irmão: <b>'+esc(returnDestinoLabel(r))+'</b></p>'
+  +((r.destino==="fica"&&r.keepNotes)
+    ?'<div class="reqobs"><b>Por que fica com ele:</b> '+esc(r.keepNotes)+'</div>':"")
   +(r.status==="pendente"
     ?(stillOpen
-      ?'<p style="font-size:18px">Nada muda no S-13 até você confirmar. Ao confirmar, '
-        +'você escolhe a data e o destino, como numa devolução comum.</p>'
-        +'<div class="btnrow"><button type="button" class="btn primary" data-confirm-return="'+r.id+'">Confirmar devolução</button>'
-        +'<button type="button" class="btn danger" data-reject-return="'+r.id+'">Não confirmar</button></div>'
+      ?'<p style="font-size:18px"><b>Aguardando o seu aval.</b> Confira como ficou: '
+        +'aprovando, a baixa entra no S-13'+(r.destino==="fica"?' e a nova cobertura começa para o irmão':"")
+        +'. Não aprovando, o território continua com o irmão, com o motivo registrado.</p>'
+        +'<div class="btnrow"><button type="button" class="btn primary" data-confirm-return="'+r.id+'">Aprovar a devolução</button>'
+        +'<button type="button" class="btn danger" data-reject-return="'+r.id+'">Não aprovar</button></div>'
       :'<p style="font-size:18px">Esta designação já foi devolvida por outro caminho. '
-        +'Recuse a solicitação para fechar a fila.</p>'
+        +'Feche a solicitação para limpar a fila.</p>'
         +'<div class="btnrow"><button type="button" class="btn danger" data-reject-return="'+r.id+'">Fechar solicitação</button></div>')
     :r.status==="confirmada"
     ?'<p style="font-size:18px">'+(r.directReturn
       ?'Baixa dada pelo próprio irmão em '+fmtDateTime(r.decidedAt)+' e registrada no S-13.'
-      :'Confirmada em '+fmtDateTime(r.decidedAt)+' e registrada no S-13.')+'</p>'
+      :'Aprovada em '+fmtDateTime(r.decidedAt)+' e registrada no S-13.')+'</p>'
     :r.status==="recusada"
-    ?'<p style="font-size:18px">Não confirmada em '+fmtDateTime(r.decidedAt)+'.'
+    ?'<p style="font-size:18px">Não aprovada em '+fmtDateTime(r.decidedAt)+'.'
       +(r.reason?' Motivo: <b>'+esc(r.reason)+'</b>':"")+'</p>'
     :'<p style="font-size:18px">Cancelada pelo dirigente em '+fmtDateTime(r.decidedAt)+'.</p>')
   +'</div>'}
@@ -5319,18 +5328,18 @@ function viewRequests(v){
   v.innerHTML=backMaisBtn()
   +'<h2 class="sec">'+iconHtml("pedidos","title")+'Pedidos</h2>'
   +'<p class="dim">Os dirigentes pedem; <b>você decide</b>. Aprovar cria a designação '
-  +'normal e registra no S-13. A devolução é do próprio irmão: ele devolve e '
-  +'dá a baixa direto, e você vê tudo aqui, no histórico e no S-13. '
-  +'Solicitações antigas de devolução, de antes desta mudança, continuam '
-  +'esperando a sua confirmação abaixo.</p>'
+  +'normal e registra no S-13. A devolução também é do irmão, mas <b>só vale '
+  +'com o seu aval</b>: ele devolve, você confere e aprova — só então a baixa '
+  +'entra no S-13. Não aprovando, o território continua com o irmão, com o '
+  +'motivo registrado para ele refazer ou completar.</p>' 
   +requestModesCardHtml()
   +selfTakenRecentHtml()
   +'<h3 class="sec">Pedidos de território aguardando ('+pr.length+')</h3>'
   +(pr.length?pr.map(territoryRequestCardHtml).join("")
     :'<div class="card">Nenhum pedido de território aguardando.</div>')
-  +'<h3 class="sec">Devoluções aguardando confirmação ('+prr.length+')</h3>'
+  +'<h3 class="sec">Devoluções aguardando o aval ('+prr.length+')</h3>'
   +(prr.length?prr.map(returnRequestCardHtml).join("")
-    :'<div class="card">Nenhuma devolução aguardando confirmação.</div>')
+    :'<div class="card">Nenhuma devolução aguardando o aval.</div>')
   +(decided.length?'<h3 class="sec">Decisões recentes</h3>'
     +decided.map(function(d){
         return d.kind==="pedido"?territoryRequestCardHtml(d.r):returnRequestCardHtml(d.r)}).join(""):"");
@@ -5341,12 +5350,7 @@ function viewRequests(v){
     b.onclick=function(){rejectRequestForm(requestById(b.getAttribute("data-reject-request")))}});
   Array.prototype.forEach.call(v.querySelectorAll("[data-confirm-return]"),function(b){
     b.onclick=function(){
-      var r=returnRequestById(b.getAttribute("data-confirm-return"));
-      if(!r)return;
-      var t=terrById(r.territoryId);
-      var a=(state.assignments||[]).find(function(x){return x.id===r.assignmentId});
-      if(t&&a&&!a.returnedDate)returnForm(t,a,{returnRequest:r});
-      else showError("Esta designação já foi devolvida. Feche a solicitação recusando.")}});
+      approveReturnForm(returnRequestById(b.getAttribute("data-confirm-return")))}});
   Array.prototype.forEach.call(v.querySelectorAll("[data-reject-return]"),function(b){
     b.onclick=function(){rejectReturnRequestForm(returnRequestById(b.getAttribute("data-reject-return")))}});
 }
@@ -5405,25 +5409,100 @@ function rejectRequestForm(r){
     save();closeModal();render();
     showNotice("Pedido recusado. O dirigente recebe o aviso no aplicativo.")};
 }
+/* Aval da devolução: o dirigente devolveu e aguarda; o servo de
+   territórios (ou o Camargo) confere os dados como foram enviados
+   e aprova — só então a baixa entra no S-13 e, se o destino for
+   "fica", a nova cobertura começa. Não aprovar mantém o território
+   com o irmão, com o motivo registrado. */
+function approveReturnForm(r){
+  if(!requireAdmin()||!r)return;
+  var t=terrById(r.territoryId);
+  var a=(state.assignments||[]).find(function(x){return x.id===r.assignmentId});
+  if(!t||!a){showError("Território ou designação não encontrados.");return}
+  if(a.returnedDate){showError("Esta designação já foi devolvida. Feche a solicitação não aprovando.");return}
+  var td=todayStr(),months=state.settings.defaultMonths||4;
+  var fica=r.destino==="fica";
+  openModal("Aprovar a devolução — Território "+t.number,
+    '<div id="ar-err"></div>'
+    +'<p style="font-size:19px"><b>'+esc(requestPublisherName(r))+'</b> devolveu o '
+    +'Território <b>'+esc(t.number)+'</b> ('+esc(t.locality||"")+') em '
+    +fmtDateTime(r.requestedAt)+', devolução <b>'
+    +(r.returnKind==="completo"?"completa":"parcial")+'</b>.</p>'
+    +(Array.isArray(r.quadrasFeitas)&&r.quadrasFeitas.length
+      ?'<p style="font-size:19px">Quadras trabalhadas: <b>'
+        +esc(r.quadrasFeitas.slice().sort(function(m,n){return m-n}).join(", "))+'</b></p>':"")
+    +(r.returnNotes?'<div class="reqobs"><b>Observação do irmão:</b> '+esc(r.returnNotes)+'</div>':"")
+    +'<p style="font-size:19px">Destino escolhido por ele: <b>'+esc(returnDestinoLabel(r))+'</b></p>'
+    +((fica&&r.keepNotes)?'<div class="reqobs"><b>Por que fica com ele:</b> '+esc(r.keepNotes)+'</div>':"")
+    +'<p style="font-size:19px">Aprovando, a baixa entra no S-13'
+    +(fica?' e a nova cobertura dele começa, com prazo de '+months+' meses':"")+'.</p>'
+    +field("Data da devolução",txt("ar-date",r.returnDate||td,"","date"),
+      "Data em que o irmão devolveu. Pode ajustar, se precisar.")
+    +'<button type="button" class="btn primary block" id="ar-approve">Aprovar e registrar no S-13</button>'
+    +'<div class="btnrow"><button type="button" class="btn danger" id="ar-reject">Não aprovar</button></div>');
+  $("#ar-reject").onclick=function(){closeModal();rejectReturnRequestForm(r)};
+  $("#ar-approve").onclick=function(){
+    if(r.status!=="pendente"){closeModal();render();return}
+    if(a.returnedDate){closeModal();render();
+      showError("Esta designação já foi devolvida por outro caminho.");return}
+    var rdate=val("ar-date")||td;
+    if(rdate<a.assignedDate){
+      $("#ar-err").innerHTML='<div class="errorbox" role="alert">A data da devolução '
+        +'não pode ser antes da data da designação ('+fmt(a.assignedDate)+'). '
+        +'Confira a data e tente de novo.</div>';
+      return}
+    var kind=r.returnKind==="parcial"?"parcial":"completo";
+    a.returnedDate=rdate;a.returnKind=kind;
+    a.returnNotes=r.returnNotes||"";
+    if(quadrasOf(t).length){
+      a.quadrasFeitas=kind==="completo"
+        ?quadrasOf(t).map(function(q){return q.numero})
+        :(r.quadrasFeitas||[]).slice()}
+    a.keepNotes=fica?(r.keepNotes||""):"";
+    if(kind==="completo"&&a.campaignId){var c=campById(a.campaignId);
+      if(c){c.covered=c.covered||{};c.covered[t.id]=rdate}}
+    if(fica){state.assignments.push({id:uid(),territoryId:t.id,publisherId:a.publisherId,
+      publisherName:requestPublisherName(r),
+      kind:a.kind,assignedDate:rdate,dueDate:addMonths(rdate,months),returnedDate:null,
+      returnKind:null,returnNotes:"",keepNotes:"",
+      campaignId:a.campaignId,notes:"Nova cobertura",sendObservation:"",
+      quadrasFeitas:(a.quadrasFeitas||[]).slice()})}
+    r.status="confirmada";r.decidedAt=new Date().toISOString();
+    r.decidedBy=sessionEmail();r.returnDate=rdate;
+    (state.returnRequests||[]).forEach(function(x){
+      if(x.assignmentId===a.id&&x.status==="pendente"&&x.id!==r.id){
+        x.status="confirmada";x.decidedAt=r.decidedAt;x.decidedBy=r.decidedBy}});
+    logHistory("devolver","Território "+t.number+" devolvido por "+requestPublisherName(r)
+      +" em "+fmt(rdate)+" ("+(kind==="completo"?"completo":"parcial")+")"
+      +(fica?" — continua com "+requestPublisherName(r)+" para nova cobertura":"")
+      +" — devolução aprovada pelo servo de territórios");
+    save();closeModal();render();
+    showNotice("Devolução aprovada ✓ Território "+t.number+" registrado no S-13. "
+      +(fica?"Ele continua com "+requestPublisherName(r)+" para nova cobertura, até "
+          +fmt(addMonths(rdate,months))+"."
+        :"Agora ele está livre para designar de novo.")
+      +" O irmão recebe o aviso no aplicativo.")};
+}
 function rejectReturnRequestForm(r){
   if(!requireAdmin()||!r)return;
   var t=terrById(r.territoryId);
-  openModal("Não confirmar a devolução — Território "+(t?t.number:""),
+  openModal("Não aprovar a devolução — Território "+(t?t.number:""),
     '<p style="font-size:19px">O território continua com <b>'
-    +esc(requestPublisherName(r))+'</b> e nada muda no S-13.</p>'
+    +esc(requestPublisherName(r))+'</b> e nada muda no S-13. '
+    +'Ele recebe o aviso para refazer ou completar o trabalho.</p>'
     +field("Motivo (opcional)",area("rr-reason","",3),
       "Ex.: faltou terminar a Quadra 4. O motivo aparece para o dirigente.")
-    +'<button type="button" class="btn danger block" id="rr-reject">Não confirmar</button>');
+    +'<button type="button" class="btn danger block" id="rr-reject">Não aprovar</button>');
   $("#rr-reject").onclick=function(){
     if(r.status!=="pendente"){closeModal();render();return}
     r.status="recusada";r.decidedAt=new Date().toISOString();
     r.decidedBy=sessionEmail();r.reason=val("rr-reason");
     logHistory("devolucao-pedido","Devolução do território "+(t?t.number:"")
-      +" solicitada por "+requestPublisherName(r)+" não confirmada"
+      +" enviada por "+requestPublisherName(r)+" não aprovada"
       +(r.reason?" — "+r.reason:""));
     save();closeModal();render();
-    showNotice("Devolução não confirmada. O território continua com "
-      +requestPublisherName(r)+".")};
+    showNotice("Devolução não aprovada. O território continua com "
+      +requestPublisherName(r)+", com o motivo registrado.")};
 }
 /* Fecha as solicitações de devolução pendentes de uma designação
    quando a devolução é registrada (pela fila ou direto na tela do
@@ -5492,9 +5571,9 @@ function returnForm(t,a,opts){
   openModal(rr?"Confirmar devolução — Território "+t.number:"Devolver território "+t.number,
     '<div id="f-err"></div>'
     +(rr?'<p style="font-size:19px"><b>'+esc(requestPublisherName(rr))
-      +'</b> solicitou esta devolução em '+fmtDateTime(rr.requestedAt)
-      +' ('+(rr.returnKind==="completo"?"completa":"parcial")+'). '
-      +'Confira abaixo, escolha a data e o destino, e confirme — '
+      +'</b> devolveu este território em '+fmtDateTime(rr.requestedAt)
+      +' ('+(rr.returnKind==="completo"?"completa":"parcial")+') e aguarda o seu aval. '
+      +'Confira abaixo — os dados vieram como ele enviou — e aprove: '
       +'só então o S-13 é atualizado.</p>':"")
     +'<p style="font-size:19px">Este território está com <b>'+esc(nome)+'</b> desde '
     +fmt(a.assignedDate)+', com prazo até <b>'+fmt(a.dueDate)+'</b>.</p>'
@@ -5531,11 +5610,11 @@ function returnForm(t,a,opts){
     +'<div class="privfield"><span class="privtitle">2. Para onde vai o território?</span>'
     +'<small>Escolha uma das duas opções.</small>'
     +'<div class="privchecks">'
-    +choice("f-rdest","arquivo","Volta para o arquivo — fica livre (disponível)",true)
-    +choice("f-rdest","fica","Permanece com "+nome+" para nova cobertura",false)
+    +choice("f-rdest","arquivo","Volta para o arquivo — fica livre (disponível)",!(rr&&rr.destino==="fica"))
+    +choice("f-rdest","fica","Permanece com "+nome+" para nova cobertura",!!(rr&&rr.destino==="fica"))
     +'</div>'
     +'<div class="keepbox" id="f-keepbox" hidden>'
-    +field("Por que o território fica com o irmão? (opcional)",area("f-keepnotes","",3),
+    +field("Por que o território fica com o irmão? (opcional)",area("f-keepnotes",rr?rr.keepNotes:"",3),
       "Ex.: vai terminar a parte que faltou, conhece bem as quadras…")
     +'</div></div>'
     +'<button type="button" class="btn returnbtn block" id="f-save">Confirmar devolução</button>');
@@ -5580,7 +5659,7 @@ function returnForm(t,a,opts){
     logHistory("devolver","Território "+t.number+" devolvido por "+nome
       +" em "+fmt(rdate)+" ("+(a.returnKind==="completo"?"completo":"parcial")+")"
       +(fica?" — continua com "+nome+" para nova cobertura":"")
-      +(rr?" — devolução solicitada pelo dirigente e confirmada":""));
+      +(rr?" — devolução do dirigente aprovada pelo servo de territórios":""));
     save();closeModal();render();
     showNotice("Território "+t.number+" devolvido por "+nome+" em "+fmt(rdate)
       +" ("+(a.returnKind==="completo"?"completo":"parcial")+"), registrado no S-13. "
