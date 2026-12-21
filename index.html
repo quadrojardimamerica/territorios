@@ -1001,26 +1001,23 @@ function isGroupSupervisor(pub){
   return !!(pub&&pub.group&&supervisorGroupForName(pub.name)===pub.group)}
 function supervisorTitle(pub){
   return isGroupSupervisor(pub)?"Superintendente do "+pub.group:""}
-/* ===== irmãos do grupo: cadastro do dirigente + envio por quadra =====
-   Pedido de Camargo em 21/12/2026: na área exclusiva do dirigente,
-   ele cadastra nome e WhatsApp de todos os irmãos do grupo dele; na
-   tela do território, embaixo de cada quadra, escolhe o irmão pelo
-   nome e toca em Enviar — o WhatsApp abre direto na conversa dele,
-   sem ficar procurando pessoa por pessoa. Cada dirigente só vê e
-   edita os irmãos do próprio grupo (o grupo vem do cadastro do
-   publicador, editado pelos administradores em Publicadores);
-   administradores veem e editam todos os grupos. Os números são
-   dados pessoais: ficam no estado sincronizado com as mesmas
-   travas de salvamento por papel (leaderSafeSnapshot + gatilho no
-   servidor, ver sql-cadastro-irmaos.sql). */
-function brothersOfGroup(g){
-  return (state.groupBrothers||[]).filter(function(b){return b.group===g})
-    .sort(function(a,b){return String(a.name).localeCompare(String(b.name),"pt-BR")})}
-function brotherById(id){
-  return (state.groupBrothers||[]).find(function(b){return b.id===id})||null}
-function leaderGroup(){
-  var p=leaderPublisher();
-  return p&&GROUPS.indexOf(p.group)>=0?p.group:""}
+/* ===== lista única de publicadores + envio por quadra =====
+   Modelo final de Camargo (21/12/2026, v46): existe UMA
+   lista de todos os publicadores (nome + WhatsApp) — é o
+   cadastro de Publicadores. Só Camargo e Jamenson
+   (administradores) adicionam, editam e removem publicadores
+   dessa lista. O dirigente NÃO cadastra: na tela do
+   território dele, embaixo de cada quadra, ele recebe a lista
+   completa, escolhe quem recebe a quadra e toca Enviar — o
+   WhatsApp abre direto na conversa do irmão, sem ficar
+   procurando pessoa por pessoa. Sem duplicidade: o mesmo
+   WhatsApp não pode estar em dois cadastros (recusado com
+   aviso); nome igual com número diferente pede confirmação
+   explícita (pode ser homônimo). As travas valem na tela, no
+   salvamento seguro e no servidor (ver
+   sql-irmaos-do-dirigente.sql). Os números são dados
+   pessoais: ficam no estado sincronizado, com escrita só dos
+   administradores. */
 function brotherPhoneDigits(phone){
   var n=String(phone||"").replace(/\D/g,"");
   if(n.length>11&&n.slice(0,2)==="55")n=n.slice(2);
@@ -1035,22 +1032,64 @@ function maskBrotherPhone(phone){
   if(rest.length<=4)return "("+ddd+") "+rest;
   if(rest.length<=8)return "("+ddd+") "+rest.slice(0,4)+"-"+rest.slice(4);
   return "("+ddd+") "+rest.slice(0,5)+"-"+rest.slice(5)}
-function ensureGroupBrothers(){
+function normBrotherName(name){
+  var n=String(name||"").trim().replace(/\s+/g," ").toLowerCase();
+  try{n=n.normalize("NFD").replace(/[\u0300-\u036f]/g,"")}catch(e){}
+  return n}
+function quadraRecipients(){
+  /* a lista única de envio: publicadores com WhatsApp válido,
+     em ordem alfabética */
+  return (state.publishers||[]).filter(function(p){
+    return validBrotherPhone(p.phone)})
+    .sort(function(a,b){return String(a.name).localeCompare(String(b.name),"pt-BR")})}
+function publisherPhoneOwner(digits,exceptId){
+  if(!digits)return null;
+  return (state.publishers||[]).find(function(p){
+    return p.id!==exceptId&&brotherPhoneDigits(p.phone)===digits})||null}
+function publisherNameMatches(name,exceptId){
+  var n=normBrotherName(name);
+  if(!n)return [];
+  return (state.publishers||[]).filter(function(p){
+    return p.id!==exceptId&&normBrotherName(p.name)===n})}
+function ensureQuadraRecipients(){
+  /* Migração dos cadastros antigos de irmãos (por grupo, v45,
+     e por dirigente, prévia descartada) para a lista única:
+     o número entra no cadastro do publicador de mesmo nome;
+     sem publicador correspondente, um cadastro novo nasce com
+     nome e WhatsApp. Registro em conflito de número fica
+     guardado no cadastro antigo, nunca apagado. Na publicação
+     da v45 os grupos estavam vazios, então em geral nada há
+     para migrar. */
   var changed=false;
-  if(!Array.isArray(state.groupBrothers)){state.groupBrothers=[];changed=true}
-  var antes=state.groupBrothers.length;
-  state.groupBrothers=state.groupBrothers.filter(function(b){
-    return b&&b.id&&GROUPS.indexOf(b.group)>=0&&String(b.name||"").trim()});
-  if(state.groupBrothers.length!==antes)changed=true;
-  state.groupBrothers.forEach(function(b){
-    var d=brotherPhoneDigits(b.phone);
-    if(b.phone!==d){b.phone=d;changed=true}});
+  var legados=[];
+  if(Array.isArray(state.groupBrothers))legados=legados.concat(state.groupBrothers);
+  if(Array.isArray(state.leaderBrothers))legados=legados.concat(state.leaderBrothers);
+  if(legados.length){
+    var restantes=[];
+    legados.forEach(function(b){
+      if(!b||!String(b.name||"").trim())return;
+      var digits=brotherPhoneDigits(b.phone);
+      if(!validBrotherPhone(digits)){restantes.push(b);return}
+      var dono=publisherPhoneOwner(digits,"");
+      if(dono){
+        if(normBrotherName(dono.name)===normBrotherName(b.name))return;
+        restantes.push(b);return}
+      var mesmoNome=publisherNameMatches(b.name,"")[0];
+      if(mesmoNome&&!brotherPhoneDigits(mesmoNome.phone)){
+        mesmoNome.phone=maskBrotherPhone(digits);changed=true;return}
+      if(mesmoNome){restantes.push(b);return}
+      state.publishers.push({id:uid(),name:String(b.name).trim(),
+        phone:maskBrotherPhone(digits),email:"",privilege:"",
+        privileges:[],group:(b.group&&GROUPS.indexOf(b.group)>=0)?b.group:"",
+        notes:""});
+      changed=true});
+    state.groupBrothers=restantes;
+    changed=true}
+  if(Array.isArray(state.leaderBrothers)&&state.leaderBrothers.length){
+    state.leaderBrothers=[];changed=true}
   if(!state.settings)state.settings={};
-  if(!state.settings.groupBrothersSeedV1){
-    /* Publicação v45 (21/12/2026): os irmãos de teste da prévia
-       foram removidos — os grupos começam vazios para o cadastro
-       real dos irmãos, feito com o servo de territórios. */
-    state.settings.groupBrothersSeedV1=true;changed=true}
+  if(!state.settings.listaUnicaV46){
+    state.settings.listaUnicaV46=true;changed=true}
   return changed}
 /* "Enviou, o botão some" também por quadra: depois de enviar a
    quadra para um irmão, o botão dela some (fica o aviso com nome
@@ -1661,11 +1700,11 @@ function load(){
         if(t.notes&&t.notes.indexOf("Casa do Gesaías")>=0){
           t.notes=t.notes.replace("Casa do Gesaías","Casa do Gesaias");changed=true;}});
       if(applyGroupSuperintendentsOnce())changed=true;
-      if(ensureGroupBrothers())changed=true;
+      if(ensureQuadraRecipients())changed=true;
       if(changed)saveLocalOnly();
       return}}
   }catch(e){}
-  state=seedState(); hadLocalData=false; normalizeTerritoryData(); ensureGroupBrothers(); saveLocalOnly();
+  state=seedState(); hadLocalData=false; normalizeTerritoryData(); ensureQuadraRecipients(); saveLocalOnly();
 }
 /* Salva só o cache deste aparelho (abertura, migração e dados que
    acabaram de vir do servidor — nada disso é uma alteração nova). */
@@ -2464,40 +2503,28 @@ function quadrasSectionHtml(t,readOnly){
   +(readOnly?"":'<p class="dim" id="qparts-status" role="status"></p>')
   +quadraBrotherSendHtml(t)
   +'</section>'}
-/* Enviar uma quadra direto para um irmão do grupo (Camargo,
-   21/12/2026): embaixo de cada quadra, o seletor com os irmãos
-   cadastrados e o botão Enviar — a imagem da quadra baixa neste
-   aparelho e o WhatsApp abre já na conversa do irmão escolhido.
-   O dirigente só vê os irmãos do grupo dele; o administrador vê
-   todos os grupos. Depois de enviar, vale a regra "enviou, o
-   botão some" também por quadra (interruptor do administrador
-   pode desligar o sumiço). */
-function canQuadraBrotherSend(t){
-  if(isAdminUser())return true;
-  if(!isLeaderUser())return false;
-  var p=leaderPublisher();if(!p)return false;
+/* Enviar uma quadra direto para um publicador da lista única
+   (Camargo, 21/12/2026; modelo final v46): embaixo de cada
+   quadra, o seletor com TODOS os publicadores com WhatsApp e
+   o botão Enviar — a imagem da quadra baixa neste aparelho e
+   o WhatsApp abre já na conversa do irmão escolhido. Só o
+   dirigente dono do território envia; ele não cadastra
+   ninguém (quem cadastra são Camargo e Jamenson, em
+   Publicadores). Administrador vendo o território de outro
+   dirigente só confere as marcas de envio, sem seletor nem
+   botão. Depois de enviar, vale a regra "enviou, o botão
+   some" também por quadra (interruptor do administrador pode
+   desligar o sumiço). */
+function quadraBrotherOwner(t){
   var a=openAssign(t.id);
-  return !!(a&&a.publisherId===p.id)}
+  return a?a.publisherId:""}
+function canQuadraBrotherSend(t){
+  var p=currentPublisher();if(!p)return false;
+  return quadraBrotherOwner(t)===p.id}
 function quadraBrotherOptionsHtml(){
-  var placeholder='<option value="">Escolher o irmão…</option>';
-  if(isAdminUser()){
-    return placeholder+GROUPS.map(function(g){
-      var list=brothersOfGroup(g);
-      if(!list.length)return "";
-      return '<optgroup label="'+esc(g)+'">'
-        +list.map(function(b){
-          return '<option value="'+esc(b.id)+'">'+esc(b.name)
-            +(b.test?" (teste)":"")+'</option>'}).join("")
-        +'</optgroup>'}).join("")}
-  var g=leaderGroup();
-  return placeholder+brothersOfGroup(g).map(function(b){
-    return '<option value="'+esc(b.id)+'">'+esc(b.name)
-      +(b.test?" (teste)":"")+'</option>'}).join("")}
-function quadraBrotherAvailable(){
-  if(isAdminUser())
-    return GROUPS.some(function(g){return brothersOfGroup(g).length>0});
-  var g=leaderGroup();
-  return !!g&&brothersOfGroup(g).length>0}
+  return '<option value="">Escolher o irmão…</option>'
+    +quadraRecipients().map(function(p){
+      return '<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>'}).join("")}
 function quadraBrotherRowHtml(t,q){
   var mark=quadraSendMark(t,q.numero);
   var hide=hideQuadraSendAfterSend();
@@ -2513,42 +2540,61 @@ function quadraBrotherRowHtml(t,q){
   +'<span class="qname">Quadra '+q.numero+'</span>'
   +(mark&&hide?sentLine:controls+sentLine)
   +'</div>'}
+function quadraBrotherReadonlyRowHtml(t,q){
+  var mark=quadraSendMark(t,q.numero);
+  return '<div class="qbro-row" data-qbro-row="'+q.numero+'">'
+  +'<img src="'+esc(q.imagem)+'" alt="Quadra '+q.numero+' do território '+esc(t.number)+'">'
+  +'<span class="qname">Quadra '+q.numero+'</span>'
+  +(mark
+    ?'<span class="qbro-sent">Quadra '+q.numero+' enviada ✓ para '
+      +esc(mark.brotherName||"o irmão")+' em '+fmtDateTime(mark.at)+'</span>'
+    :'<span class="dim">Ainda não enviada pelo dirigente.</span>')
+  +'</div>'}
 function quadraBrotherRowsHtml(t){
   return quadrasOf(t).map(function(q){return quadraBrotherRowHtml(t,q)}).join("")}
+function quadraHideToggleHtml(){
+  return '<label style="display:flex;gap:10px;align-items:flex-start;font-size:17px;margin:8px 0">'
+  +'<input type="checkbox" id="qbro-hide-toggle"'
+  +(hideQuadraSendAfterSend()?" checked":"")
+  +' style="width:24px;height:24px;margin-top:2px">'
+  +'<span><b>Esconder o botão da quadra depois de enviar</b> '
+  +'(regra “enviou, o botão some” — o botão volta numa designação nova). '
+  +'Desmarque se preferir o botão sempre visível.</span></label>'}
 function quadraBrotherSendHtml(t){
-  if(!canQuadraBrotherSend(t))return "";
   var qs=quadrasOf(t);if(!qs.length)return "";
-  var admin=isAdminUser();
-  var g=leaderGroup();
   var head='<h3 style="margin:14px 0 6px">Enviar quadra para um irmão</h3>';
-  if(!admin&&!g){
-    return head+'<p class="dim">O seu grupo de serviço ainda não foi ligado '
-    +'ao seu cadastro, por isso a lista de irmãos não aparece. Fale com o '
-    +'<b>servo de territórios</b> (Jamenson) para ele escolher o seu grupo '
-    +'em Publicadores.</p>'}
-  if(!quadraBrotherAvailable()){
-    return head+'<p class="dim">Ainda não há irmãos cadastrados '
-    +(admin?"em nenhum grupo":"no seu grupo ("+esc(g)+")")
-    +'. Cadastre o nome e o WhatsApp de cada irmão e ele já aparece aqui, '
-    +'embaixo de cada quadra.</p>'
-    +'<button type="button" class="btn primary block" id="qbro-goto-cadastro">'
-    +'Cadastrar os irmãos do grupo</button>'}
-  return head
-  +'<p class="dim">Escolha o irmão e toque em <b>Enviar</b>: a imagem da '
-  +'quadra baixa neste aparelho e o <b>WhatsApp abre direto na conversa '
-  +'dele</b> — é só tocar no clipe de anexar, escolher a imagem e enviar. '
-  +'Sem ficar procurando pessoa por pessoa.</p>'
-  +(admin
-    ?'<label style="display:flex;gap:10px;align-items:flex-start;font-size:17px;margin:8px 0">'
-      +'<input type="checkbox" id="qbro-hide-toggle"'
-      +(hideQuadraSendAfterSend()?" checked":"")
-      +' style="width:24px;height:24px;margin-top:2px">'
-      +'<span><b>Esconder o botão da quadra depois de enviar</b> '
-      +'(regra “enviou, o botão some” — o botão volta numa designação nova). '
-      +'Desmarque se preferir o botão sempre visível.</span></label>'
-    :"")
-  +'<div class="qbro-list" id="qbro-list">'+quadraBrotherRowsHtml(t)+'</div>'
-  +'<p class="stepstatus" id="qbro-status" role="status"></p>'}
+  if(canQuadraBrotherSend(t)){
+    if(!quadraRecipients().length){
+      return head+'<p class="dim">Ainda não há publicadores com WhatsApp '
+      +'cadastrado na lista. Quem cadastra os números é o <b>servo de '
+      +'territórios</b> (Jamenson), em Publicadores — assim que ele '
+      +'cadastrar, a lista completa aparece aqui, embaixo de cada quadra.</p>'
+      +(isAdminUser()
+        ?'<button type="button" class="btn primary block" id="qbro-goto-cadastro">'
+          +'Cadastrar os WhatsApps em Publicadores</button>'
+        :"")}
+    return head
+    +'<p class="dim">Escolha o irmão e toque em <b>Enviar</b>: a imagem da '
+    +'quadra baixa neste aparelho e o <b>WhatsApp abre direto na conversa '
+    +'dele</b> — é só tocar no clipe de anexar, escolher a imagem e enviar. '
+    +'Sem ficar procurando pessoa por pessoa.</p>'
+    +(isAdminUser()?quadraHideToggleHtml():"")
+    +'<div class="qbro-list" id="qbro-list">'+quadraBrotherRowsHtml(t)+'</div>'
+    +'<p class="stepstatus" id="qbro-status" role="status"></p>'}
+  if(isAdminUser()){
+    /* administrador só confere: marcas de envio, sem seletor nem botão */
+    var dono=quadraBrotherOwner(t);
+    var donoPub=dono?pubById(dono):null;
+    return head
+    +'<p class="dim">O envio de quadra é função do <b>dirigente dono</b> '
+    +'do território'+(donoPub?" (<b>"+esc(donoPub.name)+"</b>)":"")
+    +', escolhendo na lista única de publicadores. Aqui você só confere '
+    +'o que já foi enviado. A lista é cuidada em <b>Publicadores</b>.</p>'
+    +quadraHideToggleHtml()
+    +'<div class="qbro-list" id="qbro-list">'
+    +qs.map(function(q){return quadraBrotherReadonlyRowHtml(t,q)}).join("")
+    +'</div>'}
+  return ""}
 function refreshQuadraBrotherRows(t){
   var list=$("#qbro-list");if(!list)return;
   list.innerHTML=quadraBrotherRowsHtml(t);
@@ -2561,14 +2607,20 @@ function sendQuadraToBrother(t,numero,btn){
   var st=$("#qbro-status");
   function setSt(txt,cls){if(st){st.textContent=txt;st.className="stepstatus "+(cls||"")}}
   var sel=document.querySelector('[data-qbro-select="'+numero+'"]');
-  var brother=sel?brotherById(sel.value):null;
+  var brother=sel?pubById(sel.value):null;
+  if(brother&&!validBrotherPhone(brother.phone)){
+    setSt("O WhatsApp de "+brother.name+" ainda não está cadastrado. "
+      +"Peça ao servo de territórios (Jamenson) para cadastrar o número "
+      +"em Publicadores.","err");
+    return}
   if(!brother){
     setSt("Escolha o irmão que vai receber a Quadra "+numero
       +" — toque no campo ao lado do botão Enviar e escolha o nome.","err");
     if(sel)sel.focus();return}
   if(!validBrotherPhone(brother.phone)){
     setSt("O WhatsApp de "+brother.name+" está incompleto no cadastro. "
-      +"Corrija o número (DDD + 10 ou 11 números) e tente de novo.","err");
+      +"Peça ao servo de territórios para corrigir o número "
+      +"(DDD + 10 ou 11 números) em Publicadores.","err");
     return}
   var entry=preloadQuadraFiles(t);
   var f=entry&&entry.ready?entry.byNumero[numero]:null;
@@ -2591,7 +2643,7 @@ function sendQuadraToBrother(t,numero,btn){
   download(f.name,f);
   setQuadraSendMark(t,numero,brother);
   logHistory("quadra-enviada","Quadra "+numero+" do território "+t.number
-    +" enviada para "+brother.name+" ("+brother.group+") pelo WhatsApp");
+    +" enviada para "+brother.name+" pelo WhatsApp");
   save();
   refreshQuadraBrotherRows(t);
   setSt("Quadra "+numero+" pronta ✓ A imagem baixou neste aparelho e o "
@@ -2608,8 +2660,7 @@ function wireQuadras(t,readOnly){
   wireQuadraBrotherRows(t);
   var gotoCad=$("#qbro-goto-cadastro");
   if(gotoCad)gotoCad.onclick=function(){
-    if(isAdminUser()){tab="grupos";selTerr=null;render();window.scrollTo(0,0)}
-    else{tab="painel";selTerr=null;render();window.scrollTo(0,0)}};
+    tab="publicadores";selTerr=null;selPub=null;render();window.scrollTo(0,0)};
   var hideToggle=$("#qbro-hide-toggle");
   if(hideToggle)hideToggle.onchange=function(){
     state.settings.hideQuadraSendAfterSend=!!hideToggle.checked;
@@ -3702,19 +3753,24 @@ function viewLeaderPainel(v){
       +iconHtml("territorios","small")
       +(mode==="pegar"?'Ver territórios livres para pegar':'Ver territórios livres para pedir')
       +'</button>')
-  +(leaderGroup()?brothersCardHtml(leaderGroup())
-    :'<section class="card"><h3 style="margin:0 0 6px">Irmãos do meu grupo</h3>'
-      +'<p style="font-size:19px;margin:0">O seu grupo de serviço ainda não foi '
-      +'ligado ao seu cadastro. Fale com o <b>servo de territórios</b> (Jamenson) '
-      +'para ele escolher o seu grupo em Publicadores — aí você cadastra os '
-      +'irmãos do seu grupo aqui e envia as quadras direto para eles.</p></section>')
+  +'<section class="card"><h3 style="margin:0 0 6px">Publicadores com WhatsApp</h3>'
+  +'<p style="font-size:19px;margin:0 0 6px">Esta é a lista completa de '
+  +'irmãos para quem você pode enviar quadras. Quem cadastra os números '
+  +'é o <b>servo de territórios</b> (Jamenson) — se faltar alguém, fale '
+  +'com ele.</p>'
+  +(quadraRecipients().length
+    ?quadraRecipients().map(function(p){
+      return '<div class="bro-row"><div class="bro-info"><b style="font-size:19px">'
+      +esc(p.name)+'</b><br><span class="dim">'+esc(maskBrotherPhone(p.phone))
+      +'</span></div></div>'}).join("")
+    :'<p class="dim">Nenhum WhatsApp cadastrado ainda.</p>')
+  +'</section>'
   +(reqs.length?'<h3 class="sec">Seus pedidos</h3>'
     +reqs.slice(0,10).map(leaderRequestRowHtml).join(""):"")
   +(rets.length?'<h3 class="sec">Suas devoluções</h3>'
     +rets.slice(0,10).map(leaderReturnRowHtml).join(""):"")
   +installCardHtml();
   wireLeaderTerrCards(v);wireInstall();
-  if(leaderGroup())wireBrothersCard(v,leaderGroup());
   var gf=$("#leader-goto-free");
   if(gf)gf.onclick=function(){tab="territorios";render();window.scrollTo(0,0)};
   Array.prototype.forEach.call(v.querySelectorAll("[data-ack-request]"),function(b){
@@ -6365,116 +6421,44 @@ function viewMais(v){
     b.onclick=function(){tab=b.getAttribute("data-mais-tab");
       selTerr=selPub=selCamp=null;render();window.scrollTo(0,0)}});
 }
-/* Cadastro dos irmãos de um grupo (nome + WhatsApp). O dirigente
-   cadastra os irmãos do grupo dele; os administradores cadastram
-   em qualquer grupo. É esta lista que alimenta o seletor de
-   "Enviar quadra para um irmão" na tela do território. */
-function brothersInnerHtml(group){
-  var list=brothersOfGroup(group);
-  return '<p class="dim" style="margin:4px 0">Cadastre o <b>nome</b> e o '
-  +'<b>WhatsApp (com DDD)</b> de cada irmão do '+esc(group)+'. Na hora de '
-  +'enviar uma quadra, você escolhe o irmão pelo nome e o WhatsApp abre '
-  +'direto na conversa dele — sem ficar procurando pessoa por pessoa.</p>'
-  +(list.length?list.map(function(b){
-      return '<div class="bro-row"><div class="bro-info"><b style="font-size:19px">'
-      +esc(b.name)+'</b>'+(b.test?' <span class="pill use">teste</span>':"")
-      +'<br><span class="dim">'+esc(maskBrotherPhone(b.phone))+'</span></div>'
-      +'<button type="button" class="btn" data-bro-edit="'+esc(b.id)+'">Editar</button>'
-      +'<button type="button" class="btn danger" data-bro-del="'+esc(b.id)+'">Excluir</button></div>'}).join("")
-    :'<p class="dim">Nenhum irmão cadastrado ainda neste grupo.</p>')
-  +'<div class="bro-form" data-bro-form="'+esc(group)+'">'
-  +'<input type="text" data-bro-name placeholder="Nome do irmão" aria-label="Nome do irmão" autocomplete="off">'
-  +'<input type="tel" data-bro-phone placeholder="WhatsApp com DDD — ex.: (19) 99999-9999" aria-label="WhatsApp do irmão, com DDD" inputmode="numeric" autocomplete="off">'
-  +'<p class="stepstatus" data-bro-status role="status"></p>'
-  +'<button type="button" class="btn primary block" data-bro-save>Salvar irmão</button>'
-  +'<button type="button" class="btn block" data-bro-cancel hidden>Cancelar a edição</button>'
-  +'</div>'}
-function brothersCardHtml(group){
-  return '<section class="card" data-brothers-card="'+esc(group)+'">'
-  +'<h3 style="margin:0 0 6px">Irmãos do meu grupo — '+esc(group)+'</h3>'
-  +brothersInnerHtml(group)+'</section>'}
-function wireBrothersCard(root,group){
-  var card=root.querySelector('[data-brothers-card="'+group+'"]')
-    ||root.querySelector('[data-bro-form="'+group+'"]');
-  if(!card)return;
-  var scope=card.closest("section")||card;
-  var nameEl=scope.querySelector("[data-bro-name]");
-  var phoneEl=scope.querySelector("[data-bro-phone]");
-  var saveBtn=scope.querySelector("[data-bro-save]");
-  var cancelBtn=scope.querySelector("[data-bro-cancel]");
-  var statusEl=scope.querySelector("[data-bro-status]");
-  var editingId="";
-  function setStatus(txt,cls){
-    if(statusEl){statusEl.textContent=txt;statusEl.className="stepstatus "+(cls||"")}}
-  function limpaForm(){
-    editingId="";nameEl.value="";phoneEl.value="";
-    saveBtn.textContent="Salvar irmão";cancelBtn.hidden=true;setStatus("")}
-  phoneEl.addEventListener("input",function(){
-    phoneEl.value=maskBrotherPhone(phoneEl.value)});
-  saveBtn.onclick=function(){
-    var name=String(nameEl.value||"").trim().replace(/\s+/g," ");
-    var digits=brotherPhoneDigits(phoneEl.value);
-    if(!name){setStatus("Informe o nome do irmão.","err");nameEl.focus();return}
-    if(!validBrotherPhone(digits)){
-      setStatus("Confira o WhatsApp: precisa ter DDD e 10 ou 11 números — ex.: (19) 99999-9999.","err");
-      phoneEl.focus();return}
-    var dup=brothersOfGroup(group).find(function(b){
-      return b.id!==editingId&&brotherPhoneDigits(b.phone)===digits});
-    if(dup){setStatus("Este WhatsApp já está cadastrado para "+dup.name
-      +" neste grupo. Se for a mesma pessoa, toque em Editar no nome dela.","err");return}
-    if(editingId){
-      var b=brotherById(editingId);
-      if(!b||b.group!==group){limpaForm();render();return}
-      b.name=name;b.phone=digits;b.updatedAt=new Date().toISOString();
-      logHistory("irmaos-grupo","Irmão "+name+" editado no cadastro do "+group);
-      save();render();
-      showNotice(name+" atualizado no cadastro do "+group+" ✓");
-      return}
-    state.groupBrothers.push({id:uid(),group:group,name:name,phone:digits,
-      createdBy:sessionEmail(),updatedAt:new Date().toISOString()});
-    logHistory("irmaos-grupo","Irmão "+name+" cadastrado no "+group);
-    save();render();
-    showNotice(name+" cadastrado no "+group+" ✓ Agora ele já aparece na hora de enviar uma quadra.")};
-  cancelBtn.onclick=function(){limpaForm()};
-  Array.prototype.forEach.call(scope.querySelectorAll("[data-bro-edit]"),function(b){
-    b.onclick=function(){
-      var br=brotherById(b.getAttribute("data-bro-edit"));
-      if(!br)return;
-      editingId=br.id;nameEl.value=br.name;
-      phoneEl.value=maskBrotherPhone(br.phone);
-      saveBtn.textContent="Salvar alterações";cancelBtn.hidden=false;
-      setStatus("Editando "+br.name+" — corrija e toque em Salvar alterações.");
-      nameEl.focus()}});
-  Array.prototype.forEach.call(scope.querySelectorAll("[data-bro-del]"),function(b){
-    b.onclick=function(){
-      var br=brotherById(b.getAttribute("data-bro-del"));
-      if(!br)return;
-      confirmModal("Excluir "+br.name+"?",
-        br.name+" vai sair do cadastro do "+group+" e não vai mais aparecer "
-        +"na hora de enviar uma quadra. As quadras já enviadas para ele "
-        +"continuam registradas. Tem certeza?",
-        "Sim, excluir",function(){
-          state.groupBrothers=state.groupBrothers.filter(function(x){return x.id!==br.id});
-          logHistory("irmaos-grupo","Irmão "+br.name+" excluído do cadastro do "+group);
-          save();render();showNotice(br.name+" excluído do cadastro do "+group+".")})}})}
+/* Lista única de envio das quadras, somente leitura: os
+   publicadores com WhatsApp cadastrado. Quem cadastra, edita
+   e remove é o administrador, em Publicadores. */
+function recipientsReadonlyHtml(){
+  var list=quadraRecipients();
+  if(!list.length)return '<p class="dim">Nenhum publicador com WhatsApp cadastrado ainda. '
+    +'Cadastre os números em <b>Publicadores → Editar → WhatsApp</b> e a '
+    +'lista completa aparece aqui e no seletor das quadras.</p>';
+  return list.map(function(p){
+    return '<div class="bro-row"><div class="bro-info"><b style="font-size:19px">'
+    +esc(p.name)+'</b><br><span class="dim">'+esc(maskBrotherPhone(p.phone))
+    +'</span></div></div>'}).join("")}
 function viewGroups(v){
   v.innerHTML=backMaisBtn()
   +'<h2 class="tela">Grupos</h2>'
-  +'<p class="subtela">Grupos de serviço e seus superintendentes.</p>'
+  +'<p class="subtela">Grupos de serviço, superintendentes e a lista única de envio das quadras.</p>'
   +GROUPS.map(function(g){
       var count=state.publishers.filter(function(p){return p.group===g}).length;
-      return '<section class="card" data-brothers-card="'+esc(g)+'">'
+      return '<section class="card">'
       +'<div class="listrow"><div><b style="font-size:20px">'+esc(g)+'</b>'
       +' — Superintendente: <b>'+esc(groupSupervisor(g))+'</b>'
       +'<br><span class="dim">'+count+' publicador(es) neste grupo</span></div>'
       +'<button type="button" class="btn" data-group-open="'+esc(g)+'">Ver grupo</button></div>'
-      +'<h3 style="margin:12px 0 6px">Irmãos do '+esc(g)+' (para enviar quadras)</h3>'
-      +brothersInnerHtml(g)+'</section>'}).join("")
-  +'<p class="dim" style="margin:10px 0 0">Toque em “Ver grupo” para ver só os publicadores daquele grupo de serviço. '
-  +'O grupo de cada dirigente é escolhido em <b>Publicadores → Editar → Grupo de serviço</b>; '
-  +'é esse grupo que decide quais irmãos ele vê e cadastra.</p>';
+      +'</section>'}).join("")
+  +'<h3 class="sec">Lista única para enviar quadras</h3>'
+  +'<section class="card">'
+  +'<p class="dim" style="margin:0 0 6px">Estes são os publicadores com '
+  +'WhatsApp cadastrado — é esta lista completa que o dirigente vê '
+  +'embaixo de cada quadra. Para adicionar, editar ou remover alguém, '
+  +'use <b>Publicadores</b>. O mesmo WhatsApp não pode estar em dois '
+  +'cadastros.</p>'
+  +recipientsReadonlyHtml()
+  +'<button type="button" class="btn primary block" id="grupos-goto-pubs">'
+  +'Abrir Publicadores</button></section>'
+  +'<p class="dim" style="margin:10px 0 0">Toque em “Ver grupo” para ver só os publicadores daquele grupo de serviço.</p>';
   wireBackMais();
-  GROUPS.forEach(function(g){wireBrothersCard(v,g)});
+  var gp=$("#grupos-goto-pubs");
+  if(gp)gp.onclick=function(){tab="publicadores";selPub=null;render();window.scrollTo(0,0)};
   Array.prototype.forEach.call(v.querySelectorAll("[data-group-open]"),function(b){
     b.onclick=function(){pubGroupFilter=b.getAttribute("data-group-open");
       tab="publicadores";render();window.scrollTo(0,0)}});
@@ -6599,8 +6583,10 @@ function publisherForm(p){
   openModal(isNew?"Adicionar novo publicador":"Editar publicador",
     '<div id="f-err"></div>'
     +field("Nome do publicador",txt("f-name",p.name,"Nome do irmão"))
-    +field("WhatsApp (com DDD)",txt("f-phone",p.phone,"Ex.: 19 99999-9999","tel"),
-      "Com o número cadastrado, o envio abre direto na conversa do irmão.")
+    +field("WhatsApp (com DDD)",txt("f-phone",p.phone,"Ex.: (19) 99999-9999","tel"),
+      "É este número que entra na lista única de envio das quadras: o "
+      +"dirigente escolhe o irmão pelo nome e o WhatsApp abre direto na "
+      +"conversa dele. O mesmo WhatsApp não pode estar em dois cadastros.")
     +field("E-mail de acesso (login do dirigente)",txt("f-email",p.email,"Ex.: nome@gmail.com","email"),
       "É o e-mail do convite de entrada no aplicativo. Com este e-mail ligado, "
       +"o irmão entra como dirigente: vê os territórios livres e o dele, pede "
@@ -6628,26 +6614,22 @@ function publisherForm(p){
     +(isNew?"Adicionar publicador":"Salvar alterações")+'</button>'
     +(!isNew?'<div class="btnrow"><button type="button" class="btn danger" id="f-del">Excluir publicador</button></div>':""));
   function formError(t){$("#f-err").innerHTML='<div class="errorbox" role="alert">'+esc(t)+'</div>'}
-  $("#f-save").onclick=function(){
-    var name=val("f-name");
-    if(!name){formError("Informe o nome do irmão.");return}
-    var norm=function(x){return x.trim().toLowerCase().replace(/\s+/g," ")};
-    var dup=state.publishers.find(function(x){return x!==p&&norm(x.name)===norm(name)});
-    if(dup){formError("Já existe um publicador chamado "+dup.name+" na lista. "
-      +"Se for a mesma pessoa, feche esta janela e toque em Editar no nome dele para arrumar.");return}
-    var email=val("f-email").toLowerCase();
-    if(email&&email.indexOf("@")<0){
-      formError("Confira o e-mail de acesso: ele precisa ter @, igual ao convite.");return}
-    var dupEmail=email?state.publishers.find(function(x){
-      return x!==p&&String(x.email||"").trim().toLowerCase()===email}):null;
-    if(dupEmail){formError("Este e-mail já está ligado a "+dupEmail.name
-      +". Cada login pertence a um irmão só — confira o e-mail.");return}
-    p.name=name;p.phone=val("f-phone");p.email=email;
-    p.privileges=sortPrivileges(Array.prototype.map.call(
-      document.querySelectorAll('input[name="f-privilege"]:checked'),
-      function(el){return el.value}));
+  var fPhone=$("#f-phone");
+  if(fPhone)fPhone.addEventListener("input",function(){
+    fPhone.value=maskBrotherPhone(fPhone.value)});
+  function coletar(){
+    return {name:val("f-name"),
+      digits:brotherPhoneDigits(val("f-phone")),
+      email:val("f-email").toLowerCase(),
+      privileges:sortPrivileges(Array.prototype.map.call(
+        document.querySelectorAll('input[name="f-privilege"]:checked'),
+        function(el){return el.value})),
+      group:val("f-group"),notes:val("f-notes")}}
+  function doSave(v){
+    p.name=v.name;p.phone=v.digits?maskBrotherPhone(v.digits):"";p.email=v.email;
+    p.privileges=v.privileges;
     p.privilege=p.privileges.join(" · ");
-    p.group=val("f-group");p.notes=val("f-notes");
+    p.group=v.group;p.notes=v.notes;
     if(isNew){p.id=uid();state.publishers.push(p);pubSearch=""}
     logHistory("publicador",isNew
       ?"Publicador "+p.name+" adicionado"
@@ -6655,7 +6637,40 @@ function publisherForm(p){
     save();closeModal();render();
     var pg=pubPrivGroup(p);
     showNotice(isNew?p.name+" adicionado à lista de publicadores"+(pg?" ("+pg+")":"")+" e salvo neste aparelho."
-      :"Alterações de "+p.name+(pg?" ("+pg+")":"")+" salvas neste aparelho.")};
+      :"Alterações de "+p.name+(pg?" ("+pg+")":"")+" salvas neste aparelho.")}
+  $("#f-save").onclick=function(){
+    var v=coletar();
+    var name=v.name,digits=v.digits,email=v.email;
+    if(!name){formError("Informe o nome do irmão.");return}
+    if(digits&&!validBrotherPhone(digits)){
+      formError("Confira o WhatsApp: precisa ter DDD e 10 ou 11 números — ex.: (19) 99999-9999.");return}
+    /* sem duplicidade: o mesmo WhatsApp não entra em dois cadastros */
+    var donoFone=publisherPhoneOwner(digits,p.id);
+    if(donoFone){
+      formError("Este WhatsApp já está cadastrado para "+donoFone.name
+        +". O mesmo irmão fica uma vez só na lista — se for a mesma pessoa, "
+        +"feche esta janela e toque em Editar no cadastro dele; se o número "
+        +"trocou de dono, corrija o cadastro antigo primeiro.");return}
+    if(email&&email.indexOf("@")<0){
+      formError("Confira o e-mail de acesso: ele precisa ter @, igual ao convite.");return}
+    var dupEmail=email?state.publishers.find(function(x){
+      return x!==p&&String(x.email||"").trim().toLowerCase()===email}):null;
+    if(dupEmail){formError("Este e-mail já está ligado a "+dupEmail.name
+      +". Cada login pertence a um irmão só — confira o e-mail.");return}
+    /* nome igual com número diferente: pode ser homônimo */
+    var iguais=publisherNameMatches(name,p.id);
+    if(iguais.length){
+      var outro=iguais[0];
+      confirmModal("Já existe um publicador chamado "+outro.name,
+        "Já existe "+outro.name+" na lista"
+        +(brotherPhoneDigits(outro.phone)
+          ?" com o WhatsApp "+maskBrotherPhone(outro.phone)
+          :" sem WhatsApp cadastrado")
+        +". Pode ser homônimo ou o mesmo irmão com número trocado. "
+        +"Salvar mesmo assim como outra pessoa?",
+        "Sim, é outra pessoa",function(){doSave(v)});
+      return}
+    doSave(v)};
   var del=$("#f-del");if(del)del.onclick=function(){deletePublisher(p)};
 }
 function deletePublisher(p){
@@ -7209,7 +7224,14 @@ function whatsModal(t,a,mode){
       setStep("Escreva a mensagem deste território antes de enviar.","err");
       bodyEl.focus();return null}
     var phone=val("w-phone");
-    if(p.id&&phone&&phone!==p.phone)p.phone=phone;
+    if(p.id&&phone&&phone!==p.phone){
+      var donoW=publisherPhoneOwner(brotherPhoneDigits(phone),p.id);
+      if(donoW){
+        setStatus("Este WhatsApp já está cadastrado para "+donoW.name
+          +". O mesmo número não pode ficar em dois cadastros — confira "
+          +"em Publicadores antes de enviar.","err");
+        return null}
+      p.phone=phone}
     saveTerritoryFields();
     saveDesignationObs();
     if(greetingEl){greetingEl.value=saveCardGreeting(currentGreetingRaw());
@@ -8965,7 +8987,7 @@ function normalizeLoadedState(){
   if(ensureCardGreeting())changed=true;
   if(ensureThemeSetting())changed=true;
   if(applyGroupSuperintendentsOnce())changed=true;
-  if(ensureGroupBrothers())changed=true;
+  if(ensureQuadraRecipients())changed=true;
   return changed}
 function applyServerState(row){
   state=row.data;
@@ -9043,7 +9065,7 @@ function leaderSafeSnapshot(snapshot,base,email){
   if(!snapshot||!base)return snapshot;
   email=email||sessionEmail();
   var out=clone(snapshot);
-  var permitidas={requests:1,returnRequests:1,assignments:1,history:1,groupBrothers:1};
+  var permitidas={requests:1,returnRequests:1,assignments:1,history:1,groupBrothers:1,leaderBrothers:1};
   Object.keys(out).forEach(function(k){
     if(permitidas[k])return;
     if(Object.prototype.hasOwnProperty.call(base,k))out[k]=clone(base[k]);
@@ -9078,40 +9100,19 @@ function leaderSafeSnapshot(snapshot,base,email){
       var v=novo[k];
       if(typeof v!=="string"||isNaN(Date.parse(v)))ok=false});
     return ok}
-  /* irmãos do grupo (cadastro do dirigente, 21/12/2026): o
-     dirigente só mexe nos irmãos do PRÓPRIO grupo — os dos
-     outros grupos voltam a ser exatamente os da base. Cada
-     irmão precisa ter nome, grupo certo e WhatsApp válido
-     (DDD + 10 ou 11 números); o servidor confere a mesma regra. */
-  function grupoDoDirigente(){
-    var pubs=base.publishers||[];
-    for(var i=0;i<pubs.length;i++)
-      if(String(pubs[i].email||"").trim().toLowerCase()===email)
-        return GROUPS.indexOf(pubs[i].group)>=0?pubs[i].group:"";
-    return ""}
-  var grupoDir=grupoDoDirigente();
-  function irmaoValido(b){
-    if(!b||typeof b!=="object"||Array.isArray(b))return false;
-    if(typeof b.id!=="string"||!b.id)return false;
-    if(b.group!==grupoDir)return false;
-    if(typeof b.name!=="string"||!b.name.trim()||b.name.length>80)return false;
-    if(!validBrotherPhone(b.phone))return false;
-    var campos={id:1,group:1,name:1,phone:1,test:1,createdBy:1,updatedAt:1};
-    return Object.keys(b).every(function(k){return campos[k]})}
-  out.groupBrothers=clone((base.groupBrothers||[]).filter(function(b){
-    return b&&b.group!==grupoDir}));
-  if(grupoDir){
-    var vistos={};
-    (snapshot.groupBrothers||[]).forEach(function(b){
-      if(!irmaoValido(b)||vistos[b.id])return;
-      vistos[b.id]=1;
-      var c=clone(b);c.phone=brotherPhoneDigits(c.phone);
-      out.groupBrothers.push(c)})}
-  /* marcas de quadra enviada para um irmão do grupo: na própria
-     designação aberta, só o campo quadraSends pode mudar —
-     cada marca precisa apontar para uma quadra existente do
-     território e para um irmão válido do grupo do dirigente;
-     marca antiga só pode ser trocada por uma mais nova (reenvio). */
+  /* lista única de publicadores (modelo final v46): o
+     dirigente não escreve nela — publicadores já voltam a
+     ser os da base pelo "resto", e os cadastros antigos de
+     irmãos também ficam exatamente como o servidor tem. */
+  out.groupBrothers=clone(base.groupBrothers||[]);
+  out.leaderBrothers=clone(base.leaderBrothers||[]);
+  /* marcas de quadra enviada para um publicador da lista
+     única: na própria designação aberta, só o campo
+     quadraSends pode mudar — cada marca precisa apontar para
+     uma quadra existente do território e para um publicador
+     existente com WhatsApp válido; marca antiga só pode ser
+     trocada por uma mais nova (reenvio). O servidor confere
+     as mesmas regras. */
   function marcasQuadraValidas(novas,antigas,terrId){
     if(!novas||typeof novas!=="object"||Array.isArray(novas))return false;
     var terr=(base.territories||[]).find(function(x){return x.id===terrId});
@@ -9125,8 +9126,8 @@ function leaderSafeSnapshot(snapshot,base,email){
       if(!numeros[k]){ok=false;return}
       if(!v||typeof v!=="object"||Array.isArray(v)){ok=false;return}
       if(typeof v.at!=="string"||isNaN(Date.parse(v.at))){ok=false;return}
-      var irmao=(out.groupBrothers||[]).find(function(b){return b.id===v.brotherId});
-      if(!irmao||irmao.group!==grupoDir){ok=false;return}
+      var irmao=(base.publishers||[]).find(function(p){return p.id===v.brotherId});
+      if(!irmao||!validBrotherPhone(irmao.phone)){ok=false;return}
       if(v.brotherName!==irmao.name){ok=false;return}
       var antiga=antigas&&antigas[k];
       if(antiga&&Date.parse(v.at)<Date.parse(antiga.at))ok=false});
