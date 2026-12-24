@@ -1289,7 +1289,7 @@ function paletteCardHtml(){
   +'<div class="paleta" role="group" aria-label="Escolher a cor do aplicativo">'
   +PALETTES.map(function(c){
       return '<button type="button" class="corbtn'+(c.id===atual?" on":"")+'" '
-      +'data-palette-option="'+c.id+'" '
+      +'data-palette-option="'+esc(c.id)+'" '
       +'aria-label="Cor '+esc(c.nome)+'" aria-pressed="'+(c.id===atual?"true":"false")+'">'
       +'<span class="amostra" style="background:linear-gradient(140deg,'+c.c1+','+c.c2+')"></span>'
       +esc(c.nome)+'<span class="check" aria-hidden="true">'+(c.id===atual?"✓":"")+'</span></button>'}).join("")
@@ -2421,7 +2421,7 @@ function terrRow(t){
   var det=String(t.name||"").replace(/^[^—]*—\s*/,"");
   var src=mapSrc(t);
   return '<button type="button" class="tcardv '+bairroClass(t.locality)+'" '
-  +'data-open-terr="'+t.id+'" aria-label="Abrir o território '+esc(t.number)+'">'
+  +'data-open-terr="'+esc(t.id)+'" aria-label="Abrir o território '+esc(t.number)+'">'
   +(src?'<img src="'+esc(src)+'" alt="Mapa do território '+esc(t.number)+'" '
       +'loading="lazy" decoding="async" onerror="this.style.display=\'none\'">':"")
   +'<span class="tin"><span class="ttitle">Território '+esc(t.number)+'</span>'
@@ -3182,7 +3182,7 @@ function leaderWaButtonsHtml(t){
   var qs=quadrasOf(t);
   var html="";
   if(partes.length>1){
-    html+='<p class="dim" data-wa-explain="'+t.id+'" style="margin:8px 0">O mapa vai para o seu '
+    html+='<p class="dim" data-wa-explain="'+esc(t.id)+'" style="margin:8px 0">O mapa vai para o seu '
       +'WhatsApp em <b>'+partes.length+' partes</b> (um botão por '
       +'parte), porque o celular aceita no máximo <b>10 imagens '
       +'por envio</b>: '
@@ -3192,17 +3192,17 @@ function leaderWaButtonsHtml(t){
           +' imagens ('+quadraPartRange(parte)+')'}).join('; ')
       +'.</p>'}
   else if(qs.length){
-    html+='<p class="dim" data-wa-explain="'+t.id+'" style="margin:8px 0">Um toque só: vão '
+    html+='<p class="dim" data-wa-explain="'+esc(t.id)+'" style="margin:8px 0">Um toque só: vão '
       +'<b>'+(1+qs.length)+' imagens</b> para o seu WhatsApp — a '
       +'<b>imagem única</b> (mapa com a mensagem) e <b>todas as '
       +'quadras</b> deste território.</p>'}
   html+=partes.map(function(parte){
     var enviada=!!leaderWaMark(t,parte.idx);
     return '<button type="button" class="btn whats block" '
-      +'data-leader-wa="'+t.id+'" data-wa-part="'+parte.idx+'"'
+      +'data-leader-wa="'+esc(t.id)+'" data-wa-part="'+parte.idx+'"'
       +(enviada?' disabled':'')+'>'
       +esc(leaderWaLabel(t,parte,partes.length))+'</button>'}).join("");
-  html+='<p class="dim" data-wa-status="'+t.id+'" role="status"></p>';
+  html+='<p class="dim" data-wa-status="'+esc(t.id)+'" role="status"></p>';
   return html}
 function leaderWaSectionHtml(t){
   var enviado=sendAllDone(t,"sentByLeader");
@@ -3761,20 +3761,20 @@ function leaderTerrCardHtml(t,p){
   +(pend?'<span class="quem">Pedido enviado em '+fmtDateTime(pend.requestedAt)+' — aguardando o servo de territórios.</span>':"")
   +'</div></div>'
   +'<div class="ltbtns">'
-  +'<button type="button" class="btn" data-open-terr="'+t.id+'">Ver o mapa</button>'
+  +'<button type="button" class="btn" data-open-terr="'+esc(t.id)+'">Ver o mapa</button>'
   +(own?leaderWaButtonsHtml(t):"")
   +(own
     ?(pendRet
-      ?'<button type="button" class="btn" data-cancel-return="'+pendRet.id+'">Cancelar a devolução</button>'
-      :'<button type="button" class="btn devolvermain" data-leader-return="'+t.id+'">Devolver o território</button>')
+      ?'<button type="button" class="btn" data-cancel-return="'+esc(pendRet.id)+'">Cancelar a devolução</button>'
+      :'<button type="button" class="btn devolvermain" data-leader-return="'+esc(t.id)+'">Devolver o território</button>')
     :(leaderMode()==="pegar"
       ?(leaderTakeBlocked(p)
         ?'<span class="quem"><b>'+leaderTakeBlockedText()+'</b></span>'
-        :'<button type="button" class="btn primary" data-take-terr="'+t.id+'">Pegar este território</button>')
+        :'<button type="button" class="btn primary" data-take-terr="'+esc(t.id)+'">Pegar este território</button>')
       :leaderMode()==="pedir"
       ?(pend
-        ?'<button type="button" class="btn" data-cancel-request="'+pend.id+'">Cancelar o pedido</button>'
-        :'<button type="button" class="btn primary" data-request-terr="'+t.id+'">Pedir este território</button>')
+        ?'<button type="button" class="btn" data-cancel-request="'+esc(pend.id)+'">Cancelar o pedido</button>'
+        :'<button type="button" class="btn primary" data-request-terr="'+esc(t.id)+'">Pedir este território</button>')
       :""))
   +'</div></div>'}
 function wireLeaderTerrCards(root){
@@ -3799,13 +3799,13 @@ function leaderRequestRowHtml(r){
   +(r.status==="aprovado"
     ?'<p style="font-size:18px">Aprovado pelo servo de territórios. Devolver até <b>'+fmt(r.dueDate)+'</b>.</p>'
       +(t?leaderWaButtonsHtml(t):"")
-      +(t?'<div class="btnrow"><button type="button" class="btn primary" data-open-terr="'+t.id+'">Ver meu território</button></div>':"")
+      +(t?'<div class="btnrow"><button type="button" class="btn primary" data-open-terr="'+esc(t.id)+'">Ver meu território</button></div>':"")
     :r.status==="recusado"
     ?'<p style="font-size:18px">O servo de territórios não aprovou desta vez.'
       +(r.reason?' Motivo: <b>'+esc(r.reason)+'</b>':"")+'</p>'
     :r.status==="pendente"
     ?'<p style="font-size:18px">Aguardando a decisão do servo de territórios.</p>'
-      +'<div class="btnrow"><button type="button" class="btn" data-cancel-request="'+r.id+'">Cancelar o pedido</button></div>'
+      +'<div class="btnrow"><button type="button" class="btn" data-cancel-request="'+esc(r.id)+'">Cancelar o pedido</button></div>'
     :'<p style="font-size:18px">Pedido cancelado.</p>')
   +'</div>'}
 function leaderReturnRowHtml(r){
@@ -3822,13 +3822,13 @@ function leaderReturnRowHtml(r){
   +(r.status==="pendente"
     ?'<p style="font-size:18px"><b>Devolução enviada — aguardando o aval do servo de territórios.</b> '
       +'O território continua com você até o aval, e nada entra no S-13 ainda.</p>'
-      +'<div class="btnrow"><button type="button" class="btn" data-cancel-return="'+r.id+'">Cancelar a devolução</button></div>'
+      +'<div class="btnrow"><button type="button" class="btn" data-cancel-return="'+esc(r.id)+'">Cancelar a devolução</button></div>'
     :r.status==="recusada"
     ?'<p style="font-size:18px"><b>Devolução não aprovada.</b> Motivo: <b>'
       +esc(r.reason||"não informado")+'</b>. O território continua com você — '
       +'refaça ou complete o que faltou e devolva de novo.</p>'
       +(t&&returnNeedsRedo(r)
-        ?'<div class="btnrow"><button type="button" class="btn primary" data-open-terr="'+t.id+'">Ver meu território e refazer</button></div>':"")
+        ?'<div class="btnrow"><button type="button" class="btn primary" data-open-terr="'+esc(t.id)+'">Ver meu território e refazer</button></div>':"")
     :r.status==="confirmada"
     ?'<p style="font-size:18px">'+(r.directReturn
       ?'<b>Devolução registrada ✓</b> — o Território '+esc(t?t.number:"?")
@@ -3854,7 +3854,7 @@ function leaderReturnDecisionCardHtml(r){
   +'</b> não aprovada — motivo: <b>'+esc(r.reason||"não informado")+'</b>. '
   +'O território continua com você: refaça ou complete o que faltou e devolva de novo.</p>'
   +'<p class="dim" style="font-size:17px">Aval em '+fmtDateTime(r.decidedAt)+'.</p>'
-  +(t?'<button type="button" class="btn primary bigmain" data-open-terr="'+t.id+'">Ver meu território e refazer</button>':"")
+  +(t?'<button type="button" class="btn primary bigmain" data-open-terr="'+esc(t.id)+'">Ver meu território e refazer</button>':"")
   +'</section>'}
 function viewLeaderPainel(v){
   var p=leaderPublisher();
@@ -3882,7 +3882,7 @@ function viewLeaderPainel(v){
       +esc(t?t.number:"?")+'</b>'+(t?" ("+esc(t.locality||"")+")":"")
       +' para você. Devolver até <b>'+fmt(r.dueDate)+'</b>. Bom serviço!</p>'
       +(t?leaderWaButtonsHtml(t):"")
-      +(t?'<button type="button" class="btn primary bigmain" data-ack-request="'+r.id+'">Ver meu território</button>':"")
+      +(t?'<button type="button" class="btn primary bigmain" data-ack-request="'+esc(r.id)+'">Ver meu território</button>':"")
       +'</section>'}).join("")
   +myRecentReturnDecisions().map(leaderReturnDecisionCardHtml).join("")
   +'<h3 class="sec">Seu território</h3>'
@@ -4382,7 +4382,7 @@ function campSummary(c){var pr=campProgress(c);
   +'<p class="dim" style="margin:2px 0">'+fmt(c.start)+(c.end?" a "+fmt(c.end):"")+'</p>'
   +'<div class="progress" role="progressbar" aria-valuenow="'+pr.pct+'" aria-valuemin="0" aria-valuemax="100"><i style="width:'+pr.pct+'%"></i></div>'
   +'<p style="margin:8px 0"><b>'+pr.covered+' de '+pr.goal+'</b> territórios cobertos ('+pr.pct+'%)</p>'
-  +'<button type="button" class="btn" data-open-camp="'+c.id+'">Abrir campanha</button></section>'}
+  +'<button type="button" class="btn" data-open-camp="'+esc(c.id)+'">Abrir campanha</button></section>'}
 function wireCampSummaries(root){
   Array.prototype.forEach.call(root.querySelectorAll("[data-open-camp]"),function(b){
     b.onclick=function(){selCamp=b.getAttribute("data-open-camp");render();window.scrollTo(0,0)}})}
@@ -4983,7 +4983,7 @@ function viewProgramacao(v){
   +'<div class="chips" id="fs-type-chips">'
   +'<button type="button" data-fs-type="" class="'+(!fsFilterType?"on":"")+'">Todos os tipos</button>'
   +FS_TYPES.map(function(t){
-      return '<button type="button" data-fs-type="'+t.id+'" class="'+(fsFilterType===t.id?"on":"")+'">'+esc(t.label)+'</button>'}).join("")
+      return '<button type="button" data-fs-type="'+esc(t.id)+'" class="'+(fsFilterType===t.id?"on":"")+'">'+esc(t.label)+'</button>'}).join("")
   +'</div>'
   +field("Local",'<select id="fs-place"><option value="">Todos os locais</option>'
     +places.map(function(p){
@@ -5073,7 +5073,7 @@ function fsDayOptions(sel,includeConferir){
   return out}
 function fsTypeOptions(sel){
   return FS_TYPES.map(function(t){
-    return '<option value="'+t.id+'"'+(sel===t.id?" selected":"")+'>'+esc(t.label)+'</option>'}).join("")}
+    return '<option value="'+esc(t.id)+'"'+(sel===t.id?" selected":"")+'>'+esc(t.label)+'</option>'}).join("")}
 function fsNamesDatalist(id){
   return '<datalist id="'+id+'">'+fsAllNames().map(function(n){
     return '<option value="'+esc(n)+'">'}).join("")+'</datalist>'}
@@ -6088,9 +6088,9 @@ function territoryRequestCardHtml(r){
       +'recuse o pedido ou aguarde a devolução.</p>':"")
   +(!p?'<p style="font-size:18px">O publicador deste pedido não está mais na lista. Recuse o pedido.</p>':"")
   +(r.status==="pendente"
-    ?'<div class="btnrow"><button type="button" class="btn primary" data-approve-request="'+r.id+'"'
+    ?'<div class="btnrow"><button type="button" class="btn primary" data-approve-request="'+esc(r.id)+'"'
       +(busy||!p?" disabled":"")+'>Aprovar e designar</button>'
-      +'<button type="button" class="btn danger" data-reject-request="'+r.id+'">Recusar</button></div>'
+      +'<button type="button" class="btn danger" data-reject-request="'+esc(r.id)+'">Recusar</button></div>'
     :r.status==="aprovado"
     ?'<p style="font-size:18px">Aprovado em '+fmtDateTime(r.decidedAt)
       +' · devolver até <b>'+fmt(r.dueDate)+'</b>.</p>'
@@ -6120,11 +6120,11 @@ function returnRequestCardHtml(r){
       ?'<p style="font-size:18px"><b>Aguardando o seu aval.</b> Confira como ficou: '
         +'aprovando, a baixa entra no S-13'+(r.destino==="fica"?' e a nova cobertura começa para o irmão':"")
         +'. Não aprovando, o território continua com o irmão, com o motivo registrado.</p>'
-        +'<div class="btnrow"><button type="button" class="btn primary" data-confirm-return="'+r.id+'">Aprovar a devolução</button>'
-        +'<button type="button" class="btn danger" data-reject-return="'+r.id+'">Não aprovar</button></div>'
+        +'<div class="btnrow"><button type="button" class="btn primary" data-confirm-return="'+esc(r.id)+'">Aprovar a devolução</button>'
+        +'<button type="button" class="btn danger" data-reject-return="'+esc(r.id)+'">Não aprovar</button></div>'
       :'<p style="font-size:18px">Esta designação já foi devolvida por outro caminho. '
         +'Feche a solicitação para limpar a fila.</p>'
-        +'<div class="btnrow"><button type="button" class="btn danger" data-reject-return="'+r.id+'">Fechar solicitação</button></div>')
+        +'<div class="btnrow"><button type="button" class="btn danger" data-reject-return="'+esc(r.id)+'">Fechar solicitação</button></div>')
     :r.status==="confirmada"
     ?'<p style="font-size:18px">'+(r.directReturn
       ?'Baixa dada pelo próprio irmão em '+fmtDateTime(r.decidedAt)+' e registrada no S-13.'
@@ -6192,6 +6192,8 @@ function approveRequestForm(r){
     if(r.status!=="pendente"){closeModal();render();return}
     if(openAssign(t.id)){
       showError("Este território acabou de ser designado. Feche e recuse o pedido ou aguarde.");return}
+    if((val("rq-due")||"")<(val("rq-date")||td)){
+      showError("A data de devolver não pode ser antes da data da designação.");return}
     var a={id:uid(),territoryId:t.id,publisherId:p.id,publisherName:p.name,
       kind:"pessoal",assignedDate:val("rq-date")||td,
       dueDate:val("rq-due")||addMonths(td,months),
@@ -6350,7 +6352,7 @@ function assignForm(t){
     +field("Publicador que vai comandar o território",
       '<select id="f-pub">'+state.publishers.slice()
         .sort(function(a,b){return a.name.localeCompare(b.name,"pt-BR")})
-        .map(function(p){var pg=pubPrivGroup(p);return '<option value="'+p.id+'">'+esc(p.name+(pg?' — '+pg:''))+'</option>'}).join("")+'</select>')
+        .map(function(p){var pg=pubPrivGroup(p);return '<option value="'+esc(p.id)+'">'+esc(p.name+(pg?' — '+pg:''))+'</option>'}).join("")+'</select>')
     +field("Tipo de designação",
       '<select id="f-kind"><option value="pessoal">Pessoal</option>'
       +'<option value="grupo">Grupo (saída de campo)</option></select>')
@@ -6359,12 +6361,16 @@ function assignForm(t){
       "Prazo padrão: "+months+" meses. Pode mudar.")
     +(camps.length?field("Campanha especial (se for para uma campanha)",
       '<select id="f-camp"><option value="">Não é de campanha</option>'
-      +camps.map(function(c){return '<option value="'+c.id+'">'+esc(c.name)+'</option>'}).join("")
+      +camps.map(function(c){return '<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>'}).join("")
       +'</select>'):'<input type="hidden" id="f-camp" value="">')
     +field("Observações",area("f-notes","",2))
     +'<button type="button" class="btn primary block" id="f-save">Designar e registrar no S-13</button>');
   $("#f-date").onchange=function(e){$("#f-due").value=addMonths(e.target.value,months)};
   $("#f-save").onclick=function(){
+    if(openAssign(t.id)){closeModal();render();
+      showError("Este território acabou de ser designado. Confira antes de designar de novo.");return}
+    if((val("f-due")||"")<(val("f-date")||td)){
+      showError("A data de devolver não pode ser antes da data da designação.");return}
     var a={id:uid(),territoryId:t.id,publisherId:val("f-pub"),
       publisherName:(pubById(val("f-pub"))||{}).name||"",kind:val("f-kind"),
       assignedDate:val("f-date")||td,dueDate:val("f-due")||addMonths(td,months),
@@ -6677,9 +6683,9 @@ function viewPublishers(v){
       +' · '+held.length+' território(s) em mãos'
       +(late.length?' · <span class="donot">'+late.length+' vencido(s)</span>':"")+'</span></div>'
       +'<div class="btnrow tight" style="margin-bottom:0">'
-      +'<button type="button" class="btn primary" data-open-pub="'+p.id+'">Abrir</button>'
-      +'<button type="button" class="btn" data-edit-pub="'+p.id+'">Editar</button>'
-      +'<button type="button" class="btn danger" data-del-pub="'+p.id+'">Excluir</button>'
+      +'<button type="button" class="btn primary" data-open-pub="'+esc(p.id)+'">Abrir</button>'
+      +'<button type="button" class="btn" data-edit-pub="'+esc(p.id)+'">Editar</button>'
+      +'<button type="button" class="btn danger" data-del-pub="'+esc(p.id)+'">Excluir</button>'
       +'</div></div>'}).join("")
     :'<p class="dim">Nenhum publicador encontrado com esses filtros.</p>')+'</section>'
   +'<button type="button" class="btn primary block copylink" id="newpub2">+ Adicionar novo publicador</button>';
@@ -6910,8 +6916,8 @@ function viewCampaign(v,c){
       var done=c.covered[t.id];
       return '<div class="listrow"><div><b>Território '+esc(t.number)+'</b> '+pill(t)
       +'<br><span class="dim">'+esc(t.name)+(done?' · coberto em <b>'+fmt(done)+'</b>':"")+'</span></div>'
-      +(done?'<button type="button" class="btn" data-uncov="'+t.id+'">Desmarcar</button>'
-             :'<button type="button" class="btn primary" data-cov="'+t.id+'">Marcar coberto</button>')
+      +(done?'<button type="button" class="btn" data-uncov="'+esc(t.id)+'">Desmarcar</button>'
+             :'<button type="button" class="btn primary" data-cov="'+esc(t.id)+'">Marcar coberto</button>')
       +'</div>'}).join("")+'</section>';
   wireBack();
   $("#editcamp").onclick=function(){campaignForm(c)};
@@ -7124,7 +7130,7 @@ function whatsModal(t,a,mode){
     +lastReturnObsHtml(t,"envio")
     +field("Modelo de mensagem (ponto de partida)",
       '<select id="w-tpl">'+state.templates.map(function(x,i){
-        return '<option value="'+x.id+'"'+(i===0?" selected":"")+'>'+esc(x.name)+'</option>'}).join("")
+        return '<option value="'+esc(x.id)+'"'+(i===0?" selected":"")+'>'+esc(x.name)+'</option>'}).join("")
       +'</select>',"O modelo só serve para começar. A mensagem que vale é a do campo abaixo, editada para este território.")
     +'<p class="tplstatus '+(hasSaved?"ok":"warn")+'" id="w-saved-status" role="status">'
     +(hasSaved
@@ -7316,7 +7322,7 @@ function whatsModal(t,a,mode){
     state.templates=[tpl].concat(state.templates.filter(function(x){return x.id!==tpl.id}));
     save();
     selEl.innerHTML=state.templates.map(function(x){
-      return '<option value="'+x.id+'"'+(x.id===tpl.id?" selected":"")+'>'+esc(x.name)+'</option>'}).join("");
+      return '<option value="'+esc(x.id)+'"'+(x.id===tpl.id?" selected":"")+'>'+esc(x.name)+'</option>'}).join("");
     setStatus("Modelo padrão salvo ✓ O texto editado virou o modelo “"+tpl.name
       +"”, com nome, território e datas trocados pelas variáveis para o próximo irmão. "
       +"A mensagem própria deste território não mudou.","ok")};
@@ -7385,6 +7391,10 @@ function whatsModal(t,a,mode){
       setStep("Escreva a mensagem deste território antes de enviar.","err");
       bodyEl.focus();return null}
     var phone=val("w-phone");
+    if(phone&&!validBrotherPhone(phone)){
+      setStatus("Confira o WhatsApp do irmão: precisa ter DDD e 10 ou 11 números — ex.: (19) 99999-9999.","err");
+      setStep("Confira o WhatsApp do irmão antes de enviar.","err");return null}
+    if(phone)phone=maskBrotherPhone(phone);
     if(p.id&&phone&&phone!==p.phone){
       var donoW=publisherPhoneOwner(brotherPhoneDigits(phone),p.id);
       if(donoW){
@@ -7743,7 +7753,7 @@ function s13LastCompleted(tid,yearStart){
       &&a.returnedDate<start})
     .sort(function(a,b){return a.returnedDate<b.returnedDate?1:-1});
   if(before.length)return before[0].returnedDate;
-  return lastCompleted(tid);
+  return null;
 }
 function s13Rows(yearStart){
   var start=yearStart+"-09-01",end=(yearStart+1)+"-08-31";
@@ -8582,18 +8592,18 @@ function viewSettings(v){
       +'<p style="margin:0 0 6px"><b>Prévia</b> <span class="dim">(exemplo com o território '+esc(ctx.t.number)+' para '+esc(ctx.p.name)+' — sem link)</span></p>'
       +'<div class="msgpreview" id="tpl-preview-'+t.id+'">'+esc(messageFromTemplate(t.body,ctx.t,ctx.p,ctx.a))+'</div>'
       +'<p class="tplstatus" id="tpl-status-'+t.id+'" role="status"></p>'
-      +'<div class="btnrow"><button type="button" class="btn primary" data-tpl-save="'+t.id+'">Salvar “'+esc(t.name)+'”</button>'
+      +'<div class="btnrow"><button type="button" class="btn primary" data-tpl-save="'+esc(t.id)+'">Salvar “'+esc(t.name)+'”</button>'
       +((t.id==="tpl1"||t.id==="tpl2")
-        ?'<button type="button" class="btn" data-tpl-restore="'+t.id+'">Restaurar modelo original</button>':"")
+        ?'<button type="button" class="btn" data-tpl-restore="'+esc(t.id)+'">Restaurar modelo original</button>':"")
       +((t.id!=="tpl1"&&t.id!=="tpl2"&&state.templates.length>1)
-        ?'<button type="button" class="btn danger" data-tpl-del="'+t.id+'">Excluir modelo</button>':"")
+        ?'<button type="button" class="btn danger" data-tpl-del="'+esc(t.id)+'">Excluir modelo</button>':"")
       +'</div></div>'}).join("")
   +'<div class="btnrow"><button type="button" class="btn" id="tpl-new">+ Novo modelo</button></div></section>'
   +'<section class="card"><h3 style="margin:0 0 6px;font-size:23px">Cantinho de ideias</h3>'
   +'<p class="dim">Anote aqui as ideias de melhoria (suas e do Jamenson) para não esquecer.</p>'
   +(state.ideas.length?'<ul class="hist">'+state.ideas.slice().reverse().map(function(i){
       return '<li>'+esc(i.text)+'<br><span class="dim">'+fmt(i.date)+'</span> '
-      +'<button type="button" class="btn" style="min-height:44px;padding:6px 14px" data-idea-del="'+i.id+'">Apagar</button></li>'}).join("")+'</ul>'
+      +'<button type="button" class="btn" style="min-height:44px;padding:6px 14px" data-idea-del="'+esc(i.id)+'">Apagar</button></li>'}).join("")+'</ul>'
     :'<p class="dim">Nenhuma ideia anotada ainda.</p>')
   +field("Nova ideia",area("idea-text","",2))
   +'<button type="button" class="btn primary block" id="idea-add">Anotar ideia</button></section>'
@@ -9329,7 +9339,13 @@ function leaderSafeSnapshot(snapshot,base,email){
   var baseHist=porId(base.history);
   out.history=clone(base.history||[]);
   (snapshot.history||[]).forEach(function(h){
-    if(h&&h.id&&!baseHist[h.id])out.history.push(clone(h))});
+    /* o servidor so aceita do dirigente estas acoes no historico;
+       registro fora da lista (ex.: "quadra-enviada") recusava o
+       salvamento inteiro e travava todos os seguintes */
+    if(h&&h.id&&!baseHist[h.id]
+      &&["pegar-direto","pedido","devolucao-pedido"].indexOf(h.action)>=0
+      &&String(h.by||"").toLowerCase()===email)
+      out.history.push(clone(h))});
   if(out.history.length>200)
     out.history=out.history.slice(out.history.length-200);
   return out}
