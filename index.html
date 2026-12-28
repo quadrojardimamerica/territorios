@@ -9049,7 +9049,7 @@ function loadSession(){
   try{var s=JSON.parse(localStorage.getItem(AUTH_KEY)||"null");
     var antiga=JSON.parse(localStorage.getItem(AUTH_KEY_ANTIGA)||"null");
     if(antiga&&antiga.access_token&&(!s||(antiga.expires_at||0)>(s.expires_at||0)))s=antiga;
-    if(s&&s.access_token)return s}catch(e){}
+    if(s&&s.access_token){try{localStorage.setItem(AUTH_KEY,JSON.stringify(s));localStorage.setItem(AUTH_KEY_ANTIGA,JSON.stringify(s))}catch(e){}return s}}catch(e){}
   return null}
 function clearSession(){
   session=null;
