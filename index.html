@@ -8781,7 +8781,13 @@ function applyHash(){
    cada 30 segundos. */
 var SUPABASE_URL="https://cuppttijpdagjuiunrkv.supabase.co";
 var SUPABASE_ANON_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImN1cHB0dGlqcGRhZ2p1aXVucmt2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc2OTYwMDYsImV4cCI6MjExMzI3MjAwNn0.2JHjRg0BRxAYlGWuendNodNxOZL6ma5D_S7geSTAVrk";
-var AUTH_KEY="territorios-auth-v1";
+/* Sessão única da congregação (28/12/2026, a pedido de
+   Camargo, sem domínio pago): mesmo login do Portal e dos
+   outros aplicativos no mesmo endereço gratuito. Quem decide
+   o que cada conta vê continua sendo o servidor. A chave
+   antiga continua lida e gravada para ninguém perder o login. */
+var AUTH_KEY="congregacao-auth-v1";
+var AUTH_KEY_ANTIGA="territorios-auth-v1";
 var SYNC_META_KEY="territorios-sync-v1";
 var session=null;            /* {access_token,refresh_token,expires_at,email,user_id} */
 var inviteSession=null;      /* tokens do link de convite/recuperação */
@@ -9036,16 +9042,18 @@ function storeSession(data,emailFallback,refreshFallback,expiresInFallback){
     expires_at:expiresAt,
     email:user.email||emailFallback||payload.email||"",
     user_id:user.id||payload.sub||""};
-  try{localStorage.setItem(AUTH_KEY,JSON.stringify(session))}catch(e){}
+  try{localStorage.setItem(AUTH_KEY,JSON.stringify(session));localStorage.setItem(AUTH_KEY_ANTIGA,JSON.stringify(session))}catch(e){}
   if(session.email){var m=syncMeta();m.lastEmail=session.email;saveSyncMeta(m)}
   return session}
 function loadSession(){
   try{var s=JSON.parse(localStorage.getItem(AUTH_KEY)||"null");
+    var antiga=JSON.parse(localStorage.getItem(AUTH_KEY_ANTIGA)||"null");
+    if(antiga&&antiga.access_token&&(!s||(antiga.expires_at||0)>(s.expires_at||0)))s=antiga;
     if(s&&s.access_token)return s}catch(e){}
   return null}
 function clearSession(){
   session=null;
-  try{localStorage.removeItem(AUTH_KEY)}catch(e){}}
+  try{localStorage.removeItem(AUTH_KEY);localStorage.removeItem(AUTH_KEY_ANTIGA)}catch(e){}}
 
 /* ----- chamadas ao Supabase (REST, sem biblioteca externa) ----- */
 function sbRequest(path,opts){
