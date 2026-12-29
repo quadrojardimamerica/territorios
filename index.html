@@ -635,7 +635,7 @@ body{transition:background .35s,color .35s}
   box-shadow:var(--shadow);cursor:pointer;padding:0;text-align:left;
   color:var(--text);width:100%;transition:transform .15s}
 .tcardv:active{transform:scale(.98)}
-.tcardv img{width:100%;aspect-ratio:16/10;object-fit:cover;display:block;background:var(--surface2)}
+.tcardv img{width:100%;aspect-ratio:16/10;object-fit:cover;display:block;margin:0;vertical-align:top;background:var(--surface2)}
 .tcardv .tin{display:block;padding:12px 14px 14px}
 .tcardv .ttitle{display:block;font-size:22px;font-weight:900;line-height:1.2}
 .tcardv .tpills{display:block;margin-top:6px}
@@ -721,7 +721,7 @@ nav.tabs button.on{background:linear-gradient(135deg,var(--g1),var(--g2));border
 .themeopt.on .check{color:var(--accent2)}
 /* Lista: cartões flutuantes com foto do mapa */
 .tcardv{border:1px solid var(--border);border-left:8px solid var(--bc,#999);
-  border-radius:24px;box-shadow:var(--shadowf)}
+  border-radius:24px;box-shadow:var(--shadowf);padding:0}
 .tcardv .tin{padding:13px 15px 15px}
 .tcardv .ttitle{font-size:23px}
 /* Tela do território: mapa em destaque */
@@ -1810,6 +1810,70 @@ function normalizeTerritoryData(){
           ruas:qd.ruas,imagem:img,
           mapaTotal:"assets/cartao-10.jpg"})});
     state.settings.quadrasT10V1=true;changed=true}
+  /* Quadras do território 11 (29/12/2026), finalizadas por
+     Camargo no espaço Recortar Quadras, na cor índigo (#4f46e5,
+     cor ainda não usada; sem repetir cor de moldura): 6 quadras,
+     imagens em assets/quadras/territorio-11/, mesma função de
+     enviar. Ruas de dentro da quadra
+     vão em "extras", como nos territórios 06 a 10. */
+  if(!state.settings.quadrasT11V1){
+    var QUADRAS_T11=[
+      {numero:1,ruas:{cima:"Av 68 A",baixo:"Rua 21 C",esquerda:"Av Jo´se F.Castellano",direita:"Passarela"}},
+      {numero:2,ruas:{cima:"Rua 21 C",baixo:"Rua 20 C",esquerda:"Av José F.Castellano",direita:"Passarela"}},
+      {numero:3,ruas:{cima:"Rua 20 C",baixo:"Rua 19 C",esquerda:"Av José F.Castellano",direita:"Passarela"}},
+      {numero:4,ruas:{cima:"Rua 19 C",baixo:"Av 76 A",esquerda:"Av José F.Castellano",direita:"Passarela",extras:["Rua 18 C"]}},
+      {numero:5,ruas:{cima:"Rua 19 C",baixo:"Av 76 A",esquerda:"Av José F.Castellano",direita:"Passarela",extras:["Rua 17 C"]}},
+      {numero:6,ruas:{cima:"Rua 17 C",baixo:"Av 76 A",esquerda:"Rua 17 C",direita:"Passarela"}}];
+    QUADRAS_T11.forEach(function(qd){
+      var id="q-t11-"+(qd.numero<10?"0":"")+qd.numero;
+      var img="assets/quadras/territorio-11/quadra-"+(qd.numero<10?"0":"")+qd.numero+".jpg";
+      var ex=state.quadras.find(function(q){return q.id===id||(q.territoryNumber==="11"&&q.numero===qd.numero)});
+      if(ex){ex.id=id;ex.cor="#4f46e5";ex.ruas=qd.ruas;ex.imagem=img;
+        ex.mapaTotal="assets/cartao-11.jpg"}
+      else state.quadras.push({id:id,territoryNumber:"11",numero:qd.numero,cor:"#4f46e5",
+          ruas:qd.ruas,imagem:img,
+          mapaTotal:"assets/cartao-11.jpg"})});
+    state.settings.quadrasT11V1=true;changed=true}
+  /* Quadras do território 12 (29/12/2026), finalizadas por
+     Camargo no espaço Recortar Quadras, na cor lima (#65a30d,
+     cor ainda não usada; sem repetir cor de moldura): 3 quadras,
+     imagens em assets/quadras/territorio-12/, mesma função de
+     enviar. */
+  if(!state.settings.quadrasT12V1){
+    var QUADRAS_T12=[
+      {numero:1,ruas:{cima:"Av 58 A",baixo:"Av 60 A",esquerda:"Rua 7 A",direita:"Av José F.Castellabo"}},
+      {numero:2,ruas:{cima:"Av 58 A",baixo:"Av 60 A",esquerda:"Rua 8 A",direita:"Rua 7 A"}},
+      {numero:3,ruas:{cima:"Av 58 A",baixo:"Av 60 A",esquerda:"Rua 9 A",direita:"Rua 8 A"}}];
+    QUADRAS_T12.forEach(function(qd){
+      var id="q-t12-"+(qd.numero<10?"0":"")+qd.numero;
+      var img="assets/quadras/territorio-12/quadra-"+(qd.numero<10?"0":"")+qd.numero+".jpg";
+      var ex=state.quadras.find(function(q){return q.id===id||(q.territoryNumber==="12"&&q.numero===qd.numero)});
+      if(ex){ex.id=id;ex.cor="#65a30d";ex.ruas=qd.ruas;ex.imagem=img;
+        ex.mapaTotal="assets/cartao-12.jpg"}
+      else state.quadras.push({id:id,territoryNumber:"12",numero:qd.numero,cor:"#65a30d",
+          ruas:qd.ruas,imagem:img,
+          mapaTotal:"assets/cartao-12.jpg"})});
+    state.settings.quadrasT12V1=true;changed=true}
+  /* Quadras do território 13 (29/12/2026), finalizadas por
+     Camargo no espaço Recortar Quadras, na cor magenta (#c026d3,
+     cor ainda não usada; sem repetir cor de moldura): 3 quadras,
+     imagens em assets/quadras/territorio-13/, mesma função de
+     enviar. */
+  if(!state.settings.quadrasT13V1){
+    var QUADRAS_T13=[
+      {numero:1,ruas:{cima:"Av 60 A",baixo:"Av 62 A",esquerda:"Rua 7 A",direita:"Av José F Castellano"}},
+      {numero:2,ruas:{cima:"Av 60 A",baixo:"Av 62 A",esquerda:"Rua 8 A",direita:"Rua 7 A"}},
+      {numero:3,ruas:{cima:"Av 60A",baixo:"Av 62 A",esquerda:"Rua 9 A",direita:"Rua 8 A"}}];
+    QUADRAS_T13.forEach(function(qd){
+      var id="q-t13-"+(qd.numero<10?"0":"")+qd.numero;
+      var img="assets/quadras/territorio-13/quadra-"+(qd.numero<10?"0":"")+qd.numero+".jpg";
+      var ex=state.quadras.find(function(q){return q.id===id||(q.territoryNumber==="13"&&q.numero===qd.numero)});
+      if(ex){ex.id=id;ex.cor="#c026d3";ex.ruas=qd.ruas;ex.imagem=img;
+        ex.mapaTotal="assets/cartao-13.jpg"}
+      else state.quadras.push({id:id,territoryNumber:"13",numero:qd.numero,cor:"#c026d3",
+          ruas:qd.ruas,imagem:img,
+          mapaTotal:"assets/cartao-13.jpg"})});
+    state.settings.quadrasT13V1=true;changed=true}
   /* Limpeza fina (19/12/2026): o mapa total do território 01 era
      uma cópia do cartão 01 guardada em outro arquivo. Agora o
      mapa total aponta para o próprio cartão — aparelhos que já
