@@ -1742,6 +1742,29 @@ function normalizeTerritoryData(){
           ruas:qd.ruas,imagem:img,
           mapaTotal:"assets/cartao-07.jpg"})});
     state.settings.quadrasT07V1=true;changed=true}
+  /* Quadras do território 08 (29/12/2026), terminadas por Camargo
+     no espaço Recortar Quadras, na cor ciano (#0891b2, cor ainda
+     não usada; a moldura estava verde e Camargo pediu cuidado
+     para não repetir cor): 4 quadras, imagens em
+     assets/quadras/territorio-08/, mesma função de enviar. Ruas
+     de dentro da quadra (sem saída, escola) vão em "extras",
+     como nos territórios 06 e 07. */
+  if(!state.settings.quadrasT08V1){
+    var QUADRAS_T08=[
+      {numero:1,ruas:{cima:"Av 68 A",baixo:"Rua 12 C",esquerda:"Passarela",direita:"Rua 6 JA"}},
+      {numero:2,ruas:{cima:"Av 68 A",baixo:"Rua 11 C",esquerda:"Passarela",direita:"Rua 11 C",extras:["Rua 12 C S/Saída"]}},
+      {numero:3,ruas:{cima:"Av 68 A",baixo:"Rua 9 C",esquerda:"Rua 16 C S/Saída",direita:"Rua 11 C"}},
+      {numero:4,ruas:{cima:"Rua 12 C",baixo:"Rua 4 C",esquerda:"Passarela",direita:"Rua 6 JA",extras:["Rua 11 C","Rua 11 C S/Saída","Escala Lygia do Carmo"]}}];
+    QUADRAS_T08.forEach(function(qd){
+      var id="q-t08-"+(qd.numero<10?"0":"")+qd.numero;
+      var img="assets/quadras/territorio-08/quadra-"+(qd.numero<10?"0":"")+qd.numero+".jpg";
+      var ex=state.quadras.find(function(q){return q.id===id||(q.territoryNumber==="08"&&q.numero===qd.numero)});
+      if(ex){ex.id=id;ex.cor="#0891b2";ex.ruas=qd.ruas;ex.imagem=img;
+        ex.mapaTotal="assets/cartao-08.jpg"}
+      else state.quadras.push({id:id,territoryNumber:"08",numero:qd.numero,cor:"#0891b2",
+          ruas:qd.ruas,imagem:img,
+          mapaTotal:"assets/cartao-08.jpg"})});
+    state.settings.quadrasT08V1=true;changed=true}
   /* Limpeza fina (19/12/2026): o mapa total do território 01 era
      uma cópia do cartão 01 guardada em outro arquivo. Agora o
      mapa total aponta para o próprio cartão — aparelhos que já
