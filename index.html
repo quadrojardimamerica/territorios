@@ -1721,6 +1721,27 @@ function normalizeTerritoryData(){
           ruas:qd.ruas,imagem:img,
           mapaTotal:"assets/cartao-06.jpg"})});
     state.settings.quadrasT06V2=true;changed=true}
+  /* Quadras do território 07 (29/12/2026), já prontas no espaço
+     Recortar Quadras, na cor rosa (#db2777, cor ainda não usada;
+     a moldura estava verde e Camargo pediu outra cor): 3 quadras,
+     imagens em assets/quadras/territorio-07/, mesma função de
+     enviar. Ruas de dentro da quadra (sem saída, passarela) vão
+     em "extras", como no território 06. */
+  if(!state.settings.quadrasT07V1){
+    var QUADRAS_T07=[
+      {numero:1,ruas:{cima:"Rua 5 C",baixo:"Av 76 A",esquerda:"Rua 2 C",direita:"Rua 3 A",extras:["Passatela","Rua 2 C S/Saída","Rua 1 C S/Saída"]}},
+      {numero:2,ruas:{cima:"Rua 3 C",baixo:"Rua 2 C",esquerda:"Rua 6 JA",direita:"Passarela"}},
+      {numero:3,ruas:{cima:"Rua 4 C",baixo:"Rua 2 C",esquerda:"Rua 6 JA",direita:"Área Verde"}}];
+    QUADRAS_T07.forEach(function(qd){
+      var id="q-t07-"+(qd.numero<10?"0":"")+qd.numero;
+      var img="assets/quadras/territorio-07/quadra-"+(qd.numero<10?"0":"")+qd.numero+".jpg";
+      var ex=state.quadras.find(function(q){return q.id===id||(q.territoryNumber==="07"&&q.numero===qd.numero)});
+      if(ex){ex.id=id;ex.cor="#db2777";ex.ruas=qd.ruas;ex.imagem=img;
+        ex.mapaTotal="assets/cartao-07.jpg"}
+      else state.quadras.push({id:id,territoryNumber:"07",numero:qd.numero,cor:"#db2777",
+          ruas:qd.ruas,imagem:img,
+          mapaTotal:"assets/cartao-07.jpg"})});
+    state.settings.quadrasT07V1=true;changed=true}
   /* Limpeza fina (19/12/2026): o mapa total do território 01 era
      uma cópia do cartão 01 guardada em outro arquivo. Agora o
      mapa total aponta para o próprio cartão — aparelhos que já
