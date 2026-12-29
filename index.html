@@ -1671,6 +1671,56 @@ function normalizeTerritoryData(){
           ruas:qd.ruas,imagem:img,
           mapaTotal:"assets/cartao-04.jpg"})});
     state.settings.quadrasT04V1=true;changed=true}
+  /* Quadras do território 05 (29/12/2026), editadas por Camargo
+     no espaço Recortar Quadras, na cor mostarda: 12 quadras,
+     imagens em assets/quadras/territorio-05/, mesma função de
+     enviar. Quadras 11 e 12 na diagonal da Av José F.Castellano. */
+  if(!state.settings.quadrasT05V1){
+    var QUADRAS_T05=[
+      {numero:1,ruas:{cima:"Av 66 A",baixo:"Av 68 A",esquerda:"Rua 8 JA",direita:"Rua 7 JA"}},
+      {numero:2,ruas:{cima:"Av 64 A",baixo:"Av 66 A",esquerda:"Rua 8 JA",direita:"Rua 7 JA"}},
+      {numero:3,ruas:{cima:"Av 62 A",baixo:"Av 64 A",esquerda:"Rua 8 JA",direita:"Rua 7 JA"}},
+      {numero:4,ruas:{cima:"Av 66 A",baixo:"Av 68 A",esquerda:"Rua 9 JA",direita:"Rua 8 JA"}},
+      {numero:5,ruas:{cima:"Av 62 A",baixo:"Av 64 A",esquerda:"Rua 9 JA",direita:"Rua 8 JA"}},
+      {numero:6,ruas:{cima:"Av 66 A",baixo:"Av 68 A",esquerda:"Rua 10 JA",direita:"Rua 9 JA"}},
+      {numero:7,ruas:{cima:"Av 64 A",baixo:"Av 66 A",esquerda:"Rua 10 JA",direita:"Rua 9 JA"}},
+      {numero:8,ruas:{cima:"Av 62 A",baixo:"Av 64 A",esquerda:"Rua 10 JA",direita:"Rua 9 JA"}},
+      {numero:9,ruas:{cima:"Av 66 A",baixo:"Av 68 A",esquerda:"Rua 11 JA",direita:"Rua 10 JA"}},
+      {numero:10,ruas:{cima:"Av 64 A",baixo:"Av 66 A",esquerda:"Rua 11 JA",direita:"Rua 10 JA"}},
+      {numero:11,ruas:{cima:"Av 66 A",baixo:"Av 68 A",esquerda:"Av José F.Castellano",direita:"Rua 11 JA"}},
+      {numero:12,ruas:{cima:"",baixo:"Av 66 A",esquerda:"Av José F.Castellano",direita:"Rua 11 JA"}}];
+    QUADRAS_T05.forEach(function(qd){
+      var id="q-t05-"+(qd.numero<10?"0":"")+qd.numero;
+      var img="assets/quadras/territorio-05/quadra-"+(qd.numero<10?"0":"")+qd.numero+".jpg";
+      var ex=state.quadras.find(function(q){return q.id===id||(q.territoryNumber==="05"&&q.numero===qd.numero)});
+      if(ex){ex.id=id;ex.cor="#ca8a04";ex.ruas=qd.ruas;ex.imagem=img;
+        ex.mapaTotal="assets/cartao-05.jpg"}
+      else state.quadras.push({id:id,territoryNumber:"05",numero:qd.numero,cor:"#ca8a04",
+          ruas:qd.ruas,imagem:img,
+          mapaTotal:"assets/cartao-05.jpg"})});
+    state.settings.quadrasT05V1=true;changed=true}
+  /* Quadras do território 06 (29/12/2026), editadas por Camargo
+     no espaço Recortar Quadras, na cor roxa: 4 quadras, imagens
+     em assets/quadras/territorio-06/, mesma função de enviar.
+     Substitui a Quadra 3 antiga (verde, de 21/12/2026) pela
+     versão editada, com Rua 12 C S/Saída no Endereço. Ruas de
+     dentro da quadra (sem saída, área verde) vão em "extras". */
+  if(!state.settings.quadrasT06V2){
+    var QUADRAS_T06=[
+      {numero:1,ruas:{cima:"Rua 68 A",baixo:"Rua 8 C",esquerda:"Passarela",direita:"Rua 3 A"}},
+      {numero:2,ruas:{cima:"Rua 68 A",baixo:"Rua 7 C",esquerda:"Rua 7 C",direita:"Passarela",extras:["Rua 8 C S/Saída"]}},
+      {numero:3,ruas:{cima:"Rua 68 A",baixo:"Rua 4 C",esquerda:"Rua 6 JA",direita:"Rua 7 C",extras:["Rua 12 C S/Saída"]}},
+      {numero:4,ruas:{cima:"Rua 8 C",baixo:"Rua 5 C",esquerda:"Passarela",direita:"Rua 3 A",extras:["Rua 7 C S/Saída","Área Verde"]}}];
+    QUADRAS_T06.forEach(function(qd){
+      var id="q-t06-"+(qd.numero<10?"0":"")+qd.numero;
+      var img="assets/quadras/territorio-06/quadra-"+(qd.numero<10?"0":"")+qd.numero+".jpg";
+      var ex=state.quadras.find(function(q){return q.id===id||(q.territoryNumber==="06"&&q.numero===qd.numero)});
+      if(ex){ex.id=id;ex.cor="#9333ea";ex.ruas=qd.ruas;ex.imagem=img;
+        ex.mapaTotal="assets/cartao-06.jpg"}
+      else state.quadras.push({id:id,territoryNumber:"06",numero:qd.numero,cor:"#9333ea",
+          ruas:qd.ruas,imagem:img,
+          mapaTotal:"assets/cartao-06.jpg"})});
+    state.settings.quadrasT06V2=true;changed=true}
   /* Limpeza fina (19/12/2026): o mapa total do território 01 era
      uma cópia do cartão 01 guardada em outro arquivo. Agora o
      mapa total aponta para o próprio cartão — aparelhos que já
@@ -2607,7 +2657,8 @@ function quadrasSectionHtml(t,readOnly){
       var feita=pr.feitas.indexOf(q.numero)>=0;
       var ruas=[q.ruas&&q.ruas.cima,q.ruas&&q.ruas.baixo,
         q.ruas&&q.ruas.esquerda,q.ruas&&q.ruas.direita]
-        .filter(function(x){return x}).join(" · ");
+        .concat((q.ruas&&q.ruas.extras)||[])
+        .filter(function(x,i,a){return x&&a.indexOf(x)===i}).join(" · ");
       return '<button type="button" class="quadracard" data-zoom-src="'+esc(q.imagem)
       +'" data-zoom-title="Quadra '+q.numero+' — Território '+esc(t.number)
       +'" aria-label="Ampliar a imagem da Quadra '+q.numero+'">'
