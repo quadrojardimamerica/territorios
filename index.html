@@ -1593,6 +1593,31 @@ function normalizeTerritoryData(){
         ruas:q6.ruas,imagem:img6,
         mapaTotal:"assets/cartao-06.jpg"});
     state.settings.quadrasT06V1=true;changed=true}
+  /* Quadras do território 02 (28/12/2026), recortadas no espaço
+     Recortar Quadras do mesmo jeito que Camargo fez o território
+     01, na cor azul: 9 quadras, imagens em
+     assets/quadras/territorio-02/, mesma função de enviar. */
+  if(!state.settings.quadrasT02V1){
+    var QUADRAS_T02=[
+      {numero:1,ruas:{cima:"Av 60 A",baixo:"Av 62 A",esquerda:"Rua 6 JA",direita:"Rua 5 JA"}},
+      {numero:2,ruas:{cima:"Av 60 A",baixo:"Av 62 A",esquerda:"Rua 5 JA",direita:"Rua 4 JA"}},
+      {numero:3,ruas:{cima:"Av 60 A",baixo:"Av 62 A",esquerda:"Rua 4 JA",direita:"Rua 3 A"}},
+      {numero:4,ruas:{cima:"Av 58 A",baixo:"Av 60 A",esquerda:"Rua 6 JA",direita:"Rua 5 JA"}},
+      {numero:5,ruas:{cima:"Av 58 A",baixo:"Av 60 A",esquerda:"Rua 5 JA",direita:"Rua 4 JA"}},
+      {numero:6,ruas:{cima:"Av 58 A",baixo:"Av 60 A",esquerda:"Rua 4 JA",direita:"Rua 3 A"}},
+      {numero:7,ruas:{cima:"Av 56 A",baixo:"Av 58 A",esquerda:"Rua 6 JA",direita:"Rua 5 JA"}},
+      {numero:8,ruas:{cima:"Av 56 A",baixo:"Av 58 A",esquerda:"Rua 5 JA",direita:"Rua 4 JA"}},
+      {numero:9,ruas:{cima:"Av 56 A",baixo:"Av 58 A",esquerda:"Rua 4 JA",direita:"Rua 3 A"}}];
+    QUADRAS_T02.forEach(function(qd){
+      var id="q-t02-"+(qd.numero<10?"0":"")+qd.numero;
+      var img="assets/quadras/territorio-02/quadra-"+(qd.numero<10?"0":"")+qd.numero+".jpg";
+      var ex=state.quadras.find(function(q){return q.id===id||(q.territoryNumber==="02"&&q.numero===qd.numero)});
+      if(ex){ex.id=id;ex.cor="#2563eb";ex.ruas=qd.ruas;ex.imagem=img;
+        ex.mapaTotal="assets/cartao-02.jpg"}
+      else state.quadras.push({id:id,territoryNumber:"02",numero:qd.numero,cor:"#2563eb",
+          ruas:qd.ruas,imagem:img,
+          mapaTotal:"assets/cartao-02.jpg"})});
+    state.settings.quadrasT02V1=true;changed=true}
   /* Limpeza fina (19/12/2026): o mapa total do território 01 era
      uma cópia do cartão 01 guardada em outro arquivo. Agora o
      mapa total aponta para o próprio cartão — aparelhos que já
