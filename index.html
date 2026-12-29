@@ -1874,6 +1874,48 @@ function normalizeTerritoryData(){
           ruas:qd.ruas,imagem:img,
           mapaTotal:"assets/cartao-13.jpg"})});
     state.settings.quadrasT13V1=true;changed=true}
+  /* Quadras do território 14 (29/12/2026), finalizadas por
+     Camargo no espaço Recortar Quadras, na cor turquesa (#0d9488,
+     cor ainda não usada; sem repetir cor de moldura): 4 quadras,
+     imagens em assets/quadras/territorio-14/, mesma função de
+     enviar. */
+  if(!state.settings.quadrasT14V1){
+    var QUADRAS_T14=[
+      {numero:1,ruas:{cima:"Av 62 A",baixo:"Av 64 A",esquerda:"Rua 7 A",direita:"Av José F.Castellano"}},
+      {numero:2,ruas:{cima:"Av 62 A",baixo:"Av 64 A",esquerda:"Rua 8 A",direita:"Rua 7 A"}},
+      {numero:3,ruas:{cima:"Av 62 A",baixo:"Av 64 A",esquerda:"Rua 9 A",direita:"Rua 8 A"}},
+      {numero:4,ruas:{cima:"Av 64 A",baixo:"Av 66 A",esquerda:"Rua 9 A",direita:"Rua 8 A"}}];
+    QUADRAS_T14.forEach(function(qd){
+      var id="q-t14-"+(qd.numero<10?"0":"")+qd.numero;
+      var img="assets/quadras/territorio-14/quadra-"+(qd.numero<10?"0":"")+qd.numero+".jpg";
+      var ex=state.quadras.find(function(q){return q.id===id||(q.territoryNumber==="14"&&q.numero===qd.numero)});
+      if(ex){ex.id=id;ex.cor="#0d9488";ex.ruas=qd.ruas;ex.imagem=img;
+        ex.mapaTotal="assets/cartao-14.jpg"}
+      else state.quadras.push({id:id,territoryNumber:"14",numero:qd.numero,cor:"#0d9488",
+          ruas:qd.ruas,imagem:img,
+          mapaTotal:"assets/cartao-14.jpg"})});
+    state.settings.quadrasT14V1=true;changed=true}
+  /* Quadras do território 15 (29/12/2026), finalizadas por
+     Camargo no espaço Recortar Quadras, na cor vinho (#9f1239,
+     cor ainda não usada; sem repetir cor de moldura): 3 quadras,
+     imagens em assets/quadras/territorio-15/, mesma função de
+     enviar. Rua de dentro da quadra
+     vai em "extras", como nos territórios 06 a 11. */
+  if(!state.settings.quadrasT15V1){
+    var QUADRAS_T15=[
+      {numero:1,ruas:{cima:"Av 66 A",baixo:"Av 68 A",esquerda:"Rua 8 A",direita:"Av José F.Castellano",extras:["Rua 7 A Particular"]}},
+      {numero:2,ruas:{cima:"Av 66 A",baixo:"Av 68",esquerda:"Rua 9 A",direita:"Rua 8 A"}},
+      {numero:3,ruas:{cima:"Av 68 A",baixo:"Av 70 A",esquerda:"Rua 9 A",direita:"Rua 8 A"}}];
+    QUADRAS_T15.forEach(function(qd){
+      var id="q-t15-"+(qd.numero<10?"0":"")+qd.numero;
+      var img="assets/quadras/territorio-15/quadra-"+(qd.numero<10?"0":"")+qd.numero+".jpg";
+      var ex=state.quadras.find(function(q){return q.id===id||(q.territoryNumber==="15"&&q.numero===qd.numero)});
+      if(ex){ex.id=id;ex.cor="#9f1239";ex.ruas=qd.ruas;ex.imagem=img;
+        ex.mapaTotal="assets/cartao-15.jpg"}
+      else state.quadras.push({id:id,territoryNumber:"15",numero:qd.numero,cor:"#9f1239",
+          ruas:qd.ruas,imagem:img,
+          mapaTotal:"assets/cartao-15.jpg"})});
+    state.settings.quadrasT15V1=true;changed=true}
   /* Limpeza fina (19/12/2026): o mapa total do território 01 era
      uma cópia do cartão 01 guardada em outro arquivo. Agora o
      mapa total aponta para o próprio cartão — aparelhos que já
