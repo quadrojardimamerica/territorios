@@ -1645,6 +1645,32 @@ function normalizeTerritoryData(){
           ruas:qd.ruas,imagem:img,
           mapaTotal:"assets/cartao-03.jpg"})});
     state.settings.quadrasT03V1=true;changed=true}
+  /* Quadras do território 04 (29/12/2026), aprovadas por Camargo,
+     na cor vermelha: 10 quadras, imagens em
+     assets/quadras/territorio-04/, mesma função de enviar.
+     Quadras 5 e 8 em retângulo em pé, mais estreitas. */
+  if(!state.settings.quadrasT04V1){
+    var QUADRAS_T04=[
+      {numero:1,ruas:{cima:"Av 66 A",baixo:"Av 68 A",esquerda:"Rua 7 JA",direita:"Rua 6 JA"}},
+      {numero:2,ruas:{cima:"Av 66 A",baixo:"Av 68 A",esquerda:"Rua 6 JA",direita:"Rua 5 JA"}},
+      {numero:3,ruas:{cima:"Av 66 A",baixo:"Av 68 A",esquerda:"Rua 5 JA",direita:"Rua 4 JA"}},
+      {numero:4,ruas:{cima:"Av 66 A",baixo:"Av 68 A",esquerda:"Rua 4 JA",direita:"Rua 3 A"}},
+      {numero:5,ruas:{cima:"Av 64 A",baixo:"Av 66 A",esquerda:"Rua 7 JA",direita:"Rua 6 JA"}},
+      {numero:6,ruas:{cima:"Av 64 A",baixo:"Av 66 A",esquerda:"Rua 5 JA",direita:"Rua 4 JA"}},
+      {numero:7,ruas:{cima:"Av 64 A",baixo:"Av 66 A",esquerda:"Rua 4 JA",direita:"Rua 3 A"}},
+      {numero:8,ruas:{cima:"Av 62 A",baixo:"Av 64 A",esquerda:"Rua 7 JA",direita:"Rua 6 JA"}},
+      {numero:9,ruas:{cima:"Av 62 A",baixo:"Av 64 A",esquerda:"Rua 5 JA",direita:"Rua 4 JA"}},
+      {numero:10,ruas:{cima:"Av 62 A",baixo:"Av 64 A",esquerda:"Rua 4 JA",direita:"Rua 3 A"}}];
+    QUADRAS_T04.forEach(function(qd){
+      var id="q-t04-"+(qd.numero<10?"0":"")+qd.numero;
+      var img="assets/quadras/territorio-04/quadra-"+(qd.numero<10?"0":"")+qd.numero+".jpg";
+      var ex=state.quadras.find(function(q){return q.id===id||(q.territoryNumber==="04"&&q.numero===qd.numero)});
+      if(ex){ex.id=id;ex.cor="#dc2626";ex.ruas=qd.ruas;ex.imagem=img;
+        ex.mapaTotal="assets/cartao-04.jpg"}
+      else state.quadras.push({id:id,territoryNumber:"04",numero:qd.numero,cor:"#dc2626",
+          ruas:qd.ruas,imagem:img,
+          mapaTotal:"assets/cartao-04.jpg"})});
+    state.settings.quadrasT04V1=true;changed=true}
   /* Limpeza fina (19/12/2026): o mapa total do território 01 era
      uma cópia do cartão 01 guardada em outro arquivo. Agora o
      mapa total aponta para o próprio cartão — aparelhos que já
