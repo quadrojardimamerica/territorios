@@ -1618,6 +1618,33 @@ function normalizeTerritoryData(){
           ruas:qd.ruas,imagem:img,
           mapaTotal:"assets/cartao-02.jpg"})});
     state.settings.quadrasT02V1=true;changed=true}
+  /* Quadras do território 03 (28/12/2026), recortadas no espaço
+     Recortar Quadras do mesmo jeito que Camargo fez o território
+     01, na cor laranja: 10 quadras, imagens em
+     assets/quadras/territorio-03/, mesma função de enviar.
+     Quadras 4 e 8 na diagonal da Av José F.Castellano. */
+  if(!state.settings.quadrasT03V1){
+    var QUADRAS_T03=[
+      {numero:1,ruas:{cima:"Av 60 A",baixo:"Av 62 A",esquerda:"Rua 7 JA",direita:"Rua 6 JA"}},
+      {numero:2,ruas:{cima:"Av 60 A",baixo:"Av 62 A",esquerda:"Rua 8 JA",direita:"Rua 7 JA"}},
+      {numero:3,ruas:{cima:"Av 60 A",baixo:"Av 62 A",esquerda:"Rua 9 JA",direita:"Rua 8 JA"}},
+      {numero:4,ruas:{cima:"Av 60 A",baixo:"Av 62 A",esquerda:"Av José F.Castellano",direita:"Rua 9 JA"}},
+      {numero:5,ruas:{cima:"Av 58 A",baixo:"Av 60 A",esquerda:"Rua 7 JA",direita:"Rua 6 JA"}},
+      {numero:6,ruas:{cima:"Av 58 A",baixo:"Av 60 A",esquerda:"Rua 8 JA",direita:"Rua 7 JA"}},
+      {numero:7,ruas:{cima:"Av 58 A",baixo:"Av 60 A",esquerda:"Rua 9 JA",direita:"Rua 8 JA"}},
+      {numero:8,ruas:{cima:"Av 58 A",baixo:"Av 60 A",esquerda:"Av José F.Castellano",direita:"Rua 9 JA"}},
+      {numero:9,ruas:{cima:"Av 56 A",baixo:"Av 58 A",esquerda:"Rua 7 JA",direita:"Rua 6 JA"}},
+      {numero:10,ruas:{cima:"Av 56 A",baixo:"Av 58 A",esquerda:"Rua 8 JA",direita:"Rua 7 JA"}}];
+    QUADRAS_T03.forEach(function(qd){
+      var id="q-t03-"+(qd.numero<10?"0":"")+qd.numero;
+      var img="assets/quadras/territorio-03/quadra-"+(qd.numero<10?"0":"")+qd.numero+".jpg";
+      var ex=state.quadras.find(function(q){return q.id===id||(q.territoryNumber==="03"&&q.numero===qd.numero)});
+      if(ex){ex.id=id;ex.cor="#f97316";ex.ruas=qd.ruas;ex.imagem=img;
+        ex.mapaTotal="assets/cartao-03.jpg"}
+      else state.quadras.push({id:id,territoryNumber:"03",numero:qd.numero,cor:"#f97316",
+          ruas:qd.ruas,imagem:img,
+          mapaTotal:"assets/cartao-03.jpg"})});
+    state.settings.quadrasT03V1=true;changed=true}
   /* Limpeza fina (19/12/2026): o mapa total do território 01 era
      uma cópia do cartão 01 guardada em outro arquivo. Agora o
      mapa total aponta para o próprio cartão — aparelhos que já
