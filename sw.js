@@ -4,7 +4,7 @@
    continuam guardados pelo próprio aplicativo e sincronizam com o
    servidor quando a internet volta — este arquivo nunca guarda nem
    intercepta as chamadas ao servidor de sincronização. */
-var CACHE = "territorios-app-v60";
+var CACHE = "territorios-app-v61";
 /* O manifesto (manifest.webmanifest) NÃO entra no precache: a cor da
    barra de navegação do aplicativo instalado vem do theme_color do
    manifesto gravado na instalação. Se o manifesto velho ficasse no
@@ -98,6 +98,18 @@ for (var q14 = 1; q14 <= 4; q14++) {
 }
 for (var q15 = 1; q15 <= 3; q15++) {
   CORE.push("./assets/quadras/territorio-15/quadra-0" + q15 + ".jpg");
+}
+/* Quadras dos territórios 16, 17 e 18 (29/12/2026), azul-marinho,
+   esmeralda e violeta, editadas por Camargo no Recortar Quadras —
+   entram no precache para abrir no campo sem internet. */
+for (var q16 = 1; q16 <= 3; q16++) {
+  CORE.push("./assets/quadras/territorio-16/quadra-0" + q16 + ".jpg");
+}
+for (var q17 = 1; q17 <= 5; q17++) {
+  CORE.push("./assets/quadras/territorio-17/quadra-0" + q17 + ".jpg");
+}
+for (var q18 = 1; q18 <= 4; q18++) {
+  CORE.push("./assets/quadras/territorio-18/quadra-0" + q18 + ".jpg");
 }
 /* Quadras do território 02 (28/12/2026), azuis, iguais às do 01. */
 for (var q2 = 1; q2 <= 9; q2++) {
