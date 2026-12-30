@@ -2100,6 +2100,50 @@ function clearCustomMaps(){
   return mapDbTx("readwrite",function(store){return store.clear()})
     .catch(function(){})}
 function hasCustomMap(t){return !!(t&&(customMaps[t.id]||t.mapData))}
+/* Faixinha no topo do cartão (Território 02, foto de Camargo em
+   30/12/2026): o mapa trocado guardado neste aparelho tem uma
+   faixa vazia (transparente ou de cor única) acima do mapa, que
+   aparece branca no tema claro e escura no tema escuro. A imagem
+   oficial assets/cartao-02.jpg não tem faixa nenhuma. Aqui a
+   faixa vazia do topo é aparada uma única vez e o mapa trocado
+   corrigido é guardado de volta; mapa sem faixa não muda. */
+function linhasFaixaTopo(px,w,h){
+  var maximo=Math.floor(h*0.15),faixa=0;
+  for(var y=0;y<maximo;y++){
+    var vazios=0,total=0;
+    for(var x=0;x<w;x+=4){
+      var i=(y*w+x)*4,r=px[i],g=px[i+1],b=px[i+2],a=px[i+3];
+      var media=(r+g+b)/3;
+      var uniforme=Math.max(r,g,b)-Math.min(r,g,b)<8&&(media<45||media>245);
+      if(a<16||uniforme)vazios++;
+      total++}
+    if(total&&vazios/total>=0.99)faixa++;
+    else break}
+  return faixa>=Math.max(4,Math.floor(h*0.02))?faixa:0}
+function apararFaixaTopoMapasTrocados(){
+  var ids=Object.keys(customMaps);
+  if(!ids.length||!window.document)return Promise.resolve(false);
+  return Promise.all(ids.map(function(id){
+    return new Promise(function(resolve){
+      var img=new Image();
+      img.onload=function(){
+        try{
+          var c=document.createElement("canvas");
+          c.width=img.naturalWidth;c.height=img.naturalHeight;
+          var ctx=c.getContext("2d");ctx.drawImage(img,0,0);
+          var dados=ctx.getImageData(0,0,c.width,c.height);
+          var faixa=linhasFaixaTopo(dados.data,c.width,c.height);
+          if(!faixa)return resolve(false);
+          var c2=document.createElement("canvas");
+          c2.width=c.width;c2.height=c.height-faixa;
+          c2.getContext("2d").drawImage(c,0,-faixa);
+          saveCustomMap(id,c2.toDataURL("image/jpeg",0.92));
+          resolve(true);
+        }catch(e){resolve(false)}};
+      img.onerror=function(){resolve(false)};
+      img.src=customMaps[id]})})).then(function(r){
+      return r.some(function(x){return x})}).catch(function(){return false})}
+
 /* Tira o mapData antigo de dentro dos dados e devolve o que achou,
    para migrar ao IndexedDB. Retorna {id: imagem}. */
 function extractLegacyMaps(st){
@@ -10385,6 +10429,7 @@ applyPalette();applyTheme();
 /* Mapas trocados guardados neste aparelho (IndexedDB): quando
    chegarem, a tela redesenha já com eles. */
 loadCustomMaps().then(function(){
+  return apararFaixaTopoMapasTrocados()}).then(function(){
   if(!$("#app").hidden)render()});
 $("#theme-toggle").onclick=function(){
   setThemePref(effectiveTheme()==="dark"?"light":"dark")};
