@@ -2008,6 +2008,31 @@ function normalizeTerritoryData(){
           ruas:qd.ruas,imagem:img,
           mapaTotal:"assets/cartao-19.jpg"})});
     state.settings.quadrasT19V1=true;changed=true}
+  /* Quadras do território 20 (29/12/2026), finalizadas por
+     Camargo no espaço Recortar Quadras, na cor âmbar
+     (#d97706, cor ainda não usada; sem repetir cor de moldura):
+     5 quadras da Vila Cristina, imagens em
+     assets/quadras/territorio-20/, mesma função de enviar.
+     Rua 1 JB na diagonal em cima (Quadras 1, 3, 4 e 5) e
+     Escadaria à esquerda da Quadra 5. Com este, os 20
+     territórios ficam prontos. */
+  if(!state.settings.quadrasT20V1){
+    var QUADRAS_T20=[
+      {numero:1,ruas:{cima:"Rua 1 JB",baixo:"Av 62 A",esquerda:"Rua 10 A",direita:"Rua 9 A"}},
+      {numero:2,ruas:{cima:"Av 62 A",baixo:"Av 64 A",esquerda:"Rua 10 A",direita:"Rua 9 A"}},
+      {numero:3,ruas:{cima:"Rua 1 JB",baixo:"Av 64 A",esquerda:"Rua 11 A",direita:"Rua 10 A"}},
+      {numero:4,ruas:{cima:"Rua 1 JB",baixo:"Av 64 A",esquerda:"Rua 12 A",direita:"Rua 11 A"}},
+      {numero:5,ruas:{cima:"Rua 1 JB",baixo:"Av 64 A",esquerda:"ESCADARIA",direita:"Rua 12 A"}}];
+    QUADRAS_T20.forEach(function(qd){
+      var id="q-t20-"+(qd.numero<10?"0":"")+qd.numero;
+      var img="assets/quadras/territorio-20/quadra-"+(qd.numero<10?"0":"")+qd.numero+".jpg";
+      var ex=state.quadras.find(function(q){return q.id===id||(q.territoryNumber==="20"&&q.numero===qd.numero)});
+      if(ex){ex.id=id;ex.cor="#d97706";ex.ruas=qd.ruas;ex.imagem=img;
+        ex.mapaTotal="assets/cartao-20.jpg"}
+      else state.quadras.push({id:id,territoryNumber:"20",numero:qd.numero,cor:"#d97706",
+          ruas:qd.ruas,imagem:img,
+          mapaTotal:"assets/cartao-20.jpg"})});
+    state.settings.quadrasT20V1=true;changed=true}
   /* Limpeza fina (19/12/2026): o mapa total do território 01 era
      uma cópia do cartão 01 guardada em outro arquivo. Agora o
      mapa total aponta para o próprio cartão — aparelhos que já
