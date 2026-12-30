@@ -2108,22 +2108,51 @@ function hasCustomMap(t){return !!(t&&(customMaps[t.id]||t.mapData))}
    faixa vazia do topo é aparada uma única vez e o mapa trocado
    corrigido é guardado de volta; mapa sem faixa não muda. */
 function linhasFaixaTopo(px,w,h){
-  var maximo=Math.floor(h*0.15),faixa=0;
+  /* v66: faixa vazia de qualquer cor única (a v65 só aceitava
+     quase branco/quase preto com canais quase iguais e não pegava
+     o grafite azulado da foto de Camargo). Cada fileira precisa
+     ser >=98,5% da mesma cor (tolerância p/ ruído de JPEG) ou
+     transparente, e todas as fileiras da faixa da mesma cor. */
+  var maximo=Math.floor(h*0.18),faixa=0,corRef=null;
   for(var y=0;y<maximo;y++){
-    var vazios=0,total=0;
+    var amostras=[];
     for(var x=0;x<w;x+=4){
-      var i=(y*w+x)*4,r=px[i],g=px[i+1],b=px[i+2],a=px[i+3];
-      var media=(r+g+b)/3;
-      var uniforme=Math.max(r,g,b)-Math.min(r,g,b)<8&&(media<45||media>245);
-      if(a<16||uniforme)vazios++;
-      total++}
-    if(total&&vazios/total>=0.99)faixa++;
-    else break}
+      var i=(y*w+x)*4;
+      amostras.push([px[i],px[i+1],px[i+2],px[i+3]])}
+    var opacas=amostras.filter(function(p){return p[3]>=16});
+    if(opacas.length/amostras.length<0.015){
+      if(corRef&&corRef.transparente!==true)break;
+      corRef={transparente:true};faixa++;continue}
+    var med=[0,1,2].map(function(c){
+      var v=opacas.map(function(p){return p[c]}).sort(function(a,b){return a-b});
+      return v[Math.floor(v.length/2)]});
+    var iguais=0;
+    opacas.forEach(function(p){
+      if(Math.abs(p[0]-med[0])<=14&&Math.abs(p[1]-med[1])<=14
+        &&Math.abs(p[2]-med[2])<=14)iguais++});
+    if(iguais/opacas.length<0.985)break;
+    if(!corRef)corRef={cor:med};
+    else if(corRef.transparente)break;
+    else if(Math.abs(med[0]-corRef.cor[0])>14
+      ||Math.abs(med[1]-corRef.cor[1])>14
+      ||Math.abs(med[2]-corRef.cor[2])>14)break;
+    faixa++}
   return faixa>=Math.max(4,Math.floor(h*0.02))?faixa:0}
+var aparandoFaixaTopo=false,apararFaixaTopoDeNovo=false;
+var mapasJaConferidosFaixa={};
 function apararFaixaTopoMapasTrocados(){
-  var ids=Object.keys(customMaps);
+  /* v66: reaplicável a qualquer momento (abertura, depois da
+     sincronização, restauração de backup, troca de mapa). Na v65
+     só rodava na abertura, antes de a sincronização trazer o
+     mapData antigo do servidor — a faixa voltava no render. */
+  if(aparandoFaixaTopo){apararFaixaTopoDeNovo=true;
+    return Promise.resolve(false)}
+  var ids=Object.keys(customMaps).filter(function(id){
+    return mapasJaConferidosFaixa[id]!==customMaps[id]});
   if(!ids.length||!window.document)return Promise.resolve(false);
+  aparandoFaixaTopo=true;
   return Promise.all(ids.map(function(id){
+    var original=customMaps[id];
     return new Promise(function(resolve){
       var img=new Image();
       img.onload=function(){
@@ -2133,17 +2162,27 @@ function apararFaixaTopoMapasTrocados(){
           var ctx=c.getContext("2d");ctx.drawImage(img,0,0);
           var dados=ctx.getImageData(0,0,c.width,c.height);
           var faixa=linhasFaixaTopo(dados.data,c.width,c.height);
-          if(!faixa)return resolve(false);
+          if(!faixa){mapasJaConferidosFaixa[id]=original;
+            return resolve(false)}
           var c2=document.createElement("canvas");
           c2.width=c.width;c2.height=c.height-faixa;
           c2.getContext("2d").drawImage(c,0,-faixa);
-          saveCustomMap(id,c2.toDataURL("image/jpeg",0.92));
+          var corrigido=c2.toDataURL("image/jpeg",0.92);
+          mapasJaConferidosFaixa[id]=corrigido;
+          /* só grava se ninguém trocou o mapa no meio do caminho */
+          if(customMaps[id]===original)saveCustomMap(id,corrigido);
           resolve(true);
         }catch(e){resolve(false)}};
       img.onerror=function(){resolve(false)};
-      img.src=customMaps[id]})})).then(function(r){
-      return r.some(function(x){return x})}).catch(function(){return false})}
-
+      img.src=original})})).then(function(r){
+      aparandoFaixaTopo=false;
+      var mudou=r.some(function(x){return x});
+      if(mudou&&typeof render==="function"
+        &&!document.querySelector("#app").hidden)render();
+      if(apararFaixaTopoDeNovo){apararFaixaTopoDeNovo=false;
+        return apararFaixaTopoMapasTrocados()}
+      return mudou}).catch(function(){
+        aparandoFaixaTopo=false;return false})}
 /* Tira o mapData antigo de dentro dos dados e devolve o que achou,
    para migrar ao IndexedDB. Retorna {id: imagem}. */
 function extractLegacyMaps(st){
@@ -2156,6 +2195,10 @@ function extractLegacyMaps(st){
 function migrateLegacyMaps(st){
   var found=extractLegacyMaps(st);
   Object.keys(found).forEach(function(id){saveCustomMap(id,found[id])});
+  /* v66: mapa que chega pela sincronização também passa pela
+     aparada da faixa vazia do topo, e a tela redesenha depois */
+  if(Object.keys(found).length)
+    apararFaixaTopoMapasTrocados();
   return Object.keys(found).length}
 /* Cópia dos dados sem nenhum mapa trocado: é esta cópia que vai
    para o localStorage, para o servidor e para a base de comparação
@@ -5164,7 +5207,8 @@ function onMapFile(file){
     URL.revokeObjectURL(url);
     var dataUrl=c.toDataURL("image/jpeg",0.82);
     var alvo=mapTarget;
-    saveCustomMap(alvo.id,dataUrl).then(function(){render();
+    saveCustomMap(alvo.id,dataUrl).then(function(){
+      apararFaixaTopoMapasTrocados();render();
       showNotice("Mapa do território "+alvo.number
         +" trocado e salvo neste aparelho. O mapa trocado fica só neste "
         +"celular — os dados do território continuam sincronizando normalmente.")})};
@@ -8862,6 +8906,7 @@ function onImportFile(file){
           Object.keys(importMaps).forEach(function(id){
             if(typeof importMaps[id]==="string"&&importMaps[id])
               saveCustomMap(id,importMaps[id])});
+          apararFaixaTopoMapasTrocados();
           if(!$("#app").hidden)render()});
         save();closeModal();tab="painel";selTerr=selPub=selCamp=null;clearTerritoryHash();render();
         showNotice("Backup importado. Dados atualizados e sincronizando para o outro aparelho.")};
