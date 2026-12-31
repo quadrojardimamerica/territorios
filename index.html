@@ -577,6 +577,22 @@ button[disabled]{opacity:.6;cursor:wait}
 .qstatus.feita{background:var(--greenbg);color:var(--accent2)}
 .qstatus.falta{background:var(--amberbg);color:var(--amber)}
 .qruas{color:var(--dim);font-weight:700;font-size:16px;margin-top:4px;line-height:1.35}
+.quadrawrap{display:flex;flex-direction:column;gap:8px}
+.qentrega{display:grid;grid-template-columns:1fr;gap:8px}
+.qentrega .btn{min-height:52px;font-size:17px}
+.qentrega-tela{position:fixed;inset:0;z-index:9999;background:#fff;color:#111;overflow:auto;padding:20px}
+.qentrega-caixa{max-width:720px;margin:0 auto;display:flex;flex-direction:column;gap:12px;text-align:center}
+.qentrega-titulo{font-size:28px;font-weight:800;margin:8px 0 0}
+.qentrega-sub{font-size:19px;color:#444;margin:0}
+.qentrega-qr{display:flex;justify-content:center}
+.qentrega-qr svg{width:min(88vw,520px);height:auto;background:#fff}
+.qentrega-busca{width:100%;box-sizing:border-box;min-height:56px;border:2px solid #9ca3af;border-radius:12px;padding:10px 14px;font:inherit;font-size:18px;background:#fff;color:#111}
+.qentrega-status{margin:0;padding:12px 14px;border-radius:12px;background:#eff6ff;color:#1e3a8a;font-weight:700;line-height:1.4}
+.qentrega-status.erro{background:#fef2f2;color:#991b1b}
+.qentrega-irmao{display:flex;align-items:center;gap:10px;text-align:left;border:2px solid #e5e7eb;border-radius:14px;padding:10px 12px}
+.qentrega-irmao .nome{flex:1;font-weight:800;font-size:18px}
+.qentrega-irmao .nome small{display:block;font-weight:600;color:#555}
+.qentrega-irmao .btn{min-height:50px}
 .mapatotalbtn{display:block;width:100%;padding:0;border:0;background:none}
 .mapatotalbtn img{width:100%;border-radius:16px;border:1px solid var(--border);display:block}
 .qcheck{display:flex;align-items:center;gap:12px;min-height:58px;padding:12px 14px;border:2px solid var(--border);
@@ -630,10 +646,7 @@ body{transition:background .35s,color .35s}
 /* Cartões da lista com a foto do mapa (miniatura preguiçosa) */
 .tlist{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:4px 0 6px}
 @media (max-width:560px){.tlist{grid-template-columns:1fr}}
-/* align-self:start: na grade .tlist o cartão mais curto não estica
-   até a altura do vizinho; sem isso o conteúdo do button centraliza
-   e sobra fundo acima da imagem (a "faixinha" do Território 02) */
-.tcardv{align-self:start;background:var(--surface);border:2px solid var(--border);
+.tcardv{background:var(--surface);border:2px solid var(--border);
   border-left:8px solid var(--bc,#999);border-radius:18px;overflow:hidden;
   box-shadow:var(--shadow);cursor:pointer;padding:0;text-align:left;
   color:var(--text);width:100%;transition:transform .15s}
@@ -2103,89 +2116,6 @@ function clearCustomMaps(){
   return mapDbTx("readwrite",function(store){return store.clear()})
     .catch(function(){})}
 function hasCustomMap(t){return !!(t&&(customMaps[t.id]||t.mapData))}
-/* Faixinha no topo do cartão (Território 02, foto de Camargo em
-   30/12/2026): o mapa trocado guardado neste aparelho tem uma
-   faixa vazia (transparente ou de cor única) acima do mapa, que
-   aparece branca no tema claro e escura no tema escuro. A imagem
-   oficial assets/cartao-02.jpg não tem faixa nenhuma. Aqui a
-   faixa vazia do topo é aparada uma única vez e o mapa trocado
-   corrigido é guardado de volta; mapa sem faixa não muda. */
-function linhasFaixaTopo(px,w,h){
-  /* v66: faixa vazia de qualquer cor única (a v65 só aceitava
-     quase branco/quase preto com canais quase iguais e não pegava
-     o grafite azulado da foto de Camargo). Cada fileira precisa
-     ser >=98,5% da mesma cor (tolerância p/ ruído de JPEG) ou
-     transparente, e todas as fileiras da faixa da mesma cor. */
-  var maximo=Math.floor(h*0.18),faixa=0,corRef=null;
-  for(var y=0;y<maximo;y++){
-    var amostras=[];
-    for(var x=0;x<w;x+=4){
-      var i=(y*w+x)*4;
-      amostras.push([px[i],px[i+1],px[i+2],px[i+3]])}
-    var opacas=amostras.filter(function(p){return p[3]>=16});
-    if(opacas.length/amostras.length<0.015){
-      if(corRef&&corRef.transparente!==true)break;
-      corRef={transparente:true};faixa++;continue}
-    var med=[0,1,2].map(function(c){
-      var v=opacas.map(function(p){return p[c]}).sort(function(a,b){return a-b});
-      return v[Math.floor(v.length/2)]});
-    var iguais=0;
-    opacas.forEach(function(p){
-      if(Math.abs(p[0]-med[0])<=14&&Math.abs(p[1]-med[1])<=14
-        &&Math.abs(p[2]-med[2])<=14)iguais++});
-    if(iguais/opacas.length<0.985)break;
-    if(!corRef)corRef={cor:med};
-    else if(corRef.transparente)break;
-    else if(Math.abs(med[0]-corRef.cor[0])>14
-      ||Math.abs(med[1]-corRef.cor[1])>14
-      ||Math.abs(med[2]-corRef.cor[2])>14)break;
-    faixa++}
-  return faixa>=Math.max(4,Math.floor(h*0.02))?faixa:0}
-var aparandoFaixaTopo=false,apararFaixaTopoDeNovo=false;
-var mapasJaConferidosFaixa={};
-function apararFaixaTopoMapasTrocados(){
-  /* v66: reaplicável a qualquer momento (abertura, depois da
-     sincronização, restauração de backup, troca de mapa). Na v65
-     só rodava na abertura, antes de a sincronização trazer o
-     mapData antigo do servidor — a faixa voltava no render. */
-  if(aparandoFaixaTopo){apararFaixaTopoDeNovo=true;
-    return Promise.resolve(false)}
-  var ids=Object.keys(customMaps).filter(function(id){
-    return mapasJaConferidosFaixa[id]!==customMaps[id]});
-  if(!ids.length||!window.document)return Promise.resolve(false);
-  aparandoFaixaTopo=true;
-  return Promise.all(ids.map(function(id){
-    var original=customMaps[id];
-    return new Promise(function(resolve){
-      var img=new Image();
-      img.onload=function(){
-        try{
-          var c=document.createElement("canvas");
-          c.width=img.naturalWidth;c.height=img.naturalHeight;
-          var ctx=c.getContext("2d");ctx.drawImage(img,0,0);
-          var dados=ctx.getImageData(0,0,c.width,c.height);
-          var faixa=linhasFaixaTopo(dados.data,c.width,c.height);
-          if(!faixa){mapasJaConferidosFaixa[id]=original;
-            return resolve(false)}
-          var c2=document.createElement("canvas");
-          c2.width=c.width;c2.height=c.height-faixa;
-          c2.getContext("2d").drawImage(c,0,-faixa);
-          var corrigido=c2.toDataURL("image/jpeg",0.92);
-          mapasJaConferidosFaixa[id]=corrigido;
-          /* só grava se ninguém trocou o mapa no meio do caminho */
-          if(customMaps[id]===original)saveCustomMap(id,corrigido);
-          resolve(true);
-        }catch(e){resolve(false)}};
-      img.onerror=function(){resolve(false)};
-      img.src=original})})).then(function(r){
-      aparandoFaixaTopo=false;
-      var mudou=r.some(function(x){return x});
-      if(mudou&&typeof render==="function"
-        &&!document.querySelector("#app").hidden)render();
-      if(apararFaixaTopoDeNovo){apararFaixaTopoDeNovo=false;
-        return apararFaixaTopoMapasTrocados()}
-      return mudou}).catch(function(){
-        aparandoFaixaTopo=false;return false})}
 /* Tira o mapData antigo de dentro dos dados e devolve o que achou,
    para migrar ao IndexedDB. Retorna {id: imagem}. */
 function extractLegacyMaps(st){
@@ -2198,10 +2128,6 @@ function extractLegacyMaps(st){
 function migrateLegacyMaps(st){
   var found=extractLegacyMaps(st);
   Object.keys(found).forEach(function(id){saveCustomMap(id,found[id])});
-  /* v66: mapa que chega pela sincronização também passa pela
-     aparada da faixa vazia do topo, e a tela redesenha depois */
-  if(Object.keys(found).length)
-    apararFaixaTopoMapasTrocados();
   return Object.keys(found).length}
 /* Cópia dos dados sem nenhum mapa trocado: é esta cópia que vai
    para o localStorage, para o servidor e para a base de comparação
@@ -3036,6 +2962,318 @@ function downloadFilesSequential(files,done){
     if(i>=files.length){if(done)done();return}
     download(files[i].name,files[i]);i++;setTimeout(next,350)}
   next()}
+
+/* ===== Três jeitos de entregar a quadra (todas as quadras) =====
+   Aprovado por Camargo em 31/12/2026, depois do teste no
+   Território 1, Quadra 1 no Recortar Quadras: agora os três
+   botões ficam embaixo de CADA quadra aqui na aba Territórios,
+   onde Jamenson e quem designa trabalham. O Recortar Quadras
+   fica como está.
+   1) Gerar QR Code: o mapa se esconde e aparece só o QR grande;
+      o irmão lê com a câmera e abre só o cartãozinho público
+      da quadra (nome com código secreto), sem login.
+   2) Enviar pelo WhatsApp: busca o irmão pelo nome e o WhatsApp
+      abre na conversa dele com a mensagem e o link prontos.
+   3) Avisar no celular: busca o irmão e o aviso pop-up chega
+      pelo aplicativo; ao tocar, abre só o cartãozinho.
+   Proteção: os botões só aparecem para os administradores
+   (Camargo e Jamenson) e para o dirigente DONO do território.
+   A lista é por busca (digitar o nome), mostra só nome e grupo
+   e NUNCA mostra telefone nem e-mail na tela. O cadastro dos
+   WhatsApps e e-mails fica em Publicadores, editável só pelos
+   administradores. No servidor, o aviso confere o login de
+   quem chama (administrador ou dirigente dono daquele
+   território) e o link sai de tabela fixa do servidor. */
+var QUADRA_PUBLICA_BASE =
+  "https://quadrojardimamerica.github.io/portal/quadras/";
+var QUADRA_PUBLICA = {
+  "1-1": "q-4c6dd6aa75443f50.jpg",
+  "1-2": "q-00dd6ee37fe37f5e.jpg",
+  "1-3": "q-c133b405fdc16a48.jpg",
+  "1-4": "q-314950e0088deb4e.jpg",
+  "1-5": "q-bdded794381918ce.jpg",
+  "1-6": "q-49d1a994179da1d1.jpg",
+  "1-7": "q-f740df715bc01bf8.jpg",
+  "1-8": "q-e0ab3ebb3ec918d6.jpg",
+  "1-9": "q-e64c61f37b03fb93.jpg",
+  "1-10": "q-9c956fe900cf7d71.jpg",
+  "1-11": "q-b48e5fec3f649a08.jpg",
+  "2-1": "q-6f6ea23cdc6d703f.jpg",
+  "2-2": "q-d4f3f7b8591d8da3.jpg",
+  "2-3": "q-0667c7a1aed0a6c6.jpg",
+  "2-4": "q-34ac10e9c979f161.jpg",
+  "2-5": "q-d7366cd8dfe01789.jpg",
+  "2-6": "q-e53a7d1ba654c760.jpg",
+  "2-7": "q-1d6a42c5faf4e54e.jpg",
+  "2-8": "q-dd80b09ff35536c5.jpg",
+  "2-9": "q-ffd6c3fc5ca06dd4.jpg",
+  "3-1": "q-2352ac72adfc471a.jpg",
+  "3-2": "q-847b182db28479f0.jpg",
+  "3-3": "q-b23d87776a6e83a9.jpg",
+  "3-4": "q-d74d1e99394a0a6d.jpg",
+  "3-5": "q-24dfdaa58e825854.jpg",
+  "3-6": "q-06bc82c3a2fb8d56.jpg",
+  "3-7": "q-8d3ec52e45d22ca0.jpg",
+  "3-8": "q-b72c2a8e863a8ecd.jpg",
+  "3-9": "q-906fe25d3b4f424d.jpg",
+  "3-10": "q-6c458737259d6369.jpg",
+  "4-1": "q-64fb9ff678ffdf87.jpg",
+  "4-2": "q-046e9e6c34f17011.jpg",
+  "4-3": "q-62e7505978691867.jpg",
+  "4-4": "q-32ac96e056694a6e.jpg",
+  "4-5": "q-d920586118b477b0.jpg",
+  "4-6": "q-b84d5b7512ed959a.jpg",
+  "4-7": "q-81c3dc46dca61acf.jpg",
+  "4-8": "q-66c45b33d83d9021.jpg",
+  "4-9": "q-00cf44775d5169a5.jpg",
+  "4-10": "q-c3153b3ac7a91346.jpg",
+  "5-1": "q-a253a93a60d4dc76.jpg",
+  "5-2": "q-730be01f4a2734ca.jpg",
+  "5-3": "q-34b041cf6e44a62f.jpg",
+  "5-4": "q-50fa67b9779c0c2a.jpg",
+  "5-5": "q-04febc5ae258b3dd.jpg",
+  "5-6": "q-f142d2e1b0ce7ec9.jpg",
+  "5-7": "q-ff9acdafb4afe047.jpg",
+  "5-8": "q-060c6f1574ec589a.jpg",
+  "5-9": "q-f8bb44a10d965ad0.jpg",
+  "5-10": "q-2a87c7484ca0c2ab.jpg",
+  "5-11": "q-a2646a115dfbb694.jpg",
+  "5-12": "q-8ce42f5280825692.jpg",
+  "6-1": "q-018910bdde30f6c7.jpg",
+  "6-2": "q-e08ff6feba6c1a02.jpg",
+  "6-3": "q-7fd1af39b53c42cc.jpg",
+  "6-4": "q-eb0606962efccdae.jpg",
+  "7-1": "q-fb6a474a6cd401dc.jpg",
+  "7-2": "q-a182afa76c4aa137.jpg",
+  "7-3": "q-65eda138213fc486.jpg",
+  "8-1": "q-3a7b97927edeca57.jpg",
+  "8-2": "q-84b95e1d09074330.jpg",
+  "8-3": "q-caa21c2c7979c8b8.jpg",
+  "8-4": "q-73c3b3495981e501.jpg",
+  "9-1": "q-146091dcf63d8420.jpg",
+  "9-2": "q-9c9b1dd2e2ba3e2a.jpg",
+  "9-3": "q-054f6d8ae96c1750.jpg",
+  "9-4": "q-d7bd60a080b406b2.jpg",
+  "10-1": "q-55b8c533c532ee19.jpg",
+  "10-2": "q-c478d618d73039af.jpg",
+  "10-3": "q-982a079f82d7db50.jpg",
+  "10-4": "q-4e9d79d2c03a6758.jpg",
+  "10-5": "q-c8b0bcbf6131fa51.jpg",
+  "11-1": "q-88118dd34a214926.jpg",
+  "11-2": "q-18d30f5d83eebdb2.jpg",
+  "11-3": "q-7fbde2da3bcc7ffa.jpg",
+  "11-4": "q-5187c35f094a9c5f.jpg",
+  "11-5": "q-4f31ff280295b5eb.jpg",
+  "11-6": "q-a47f357694e29b03.jpg",
+  "12-1": "q-cde55f5c6158e414.jpg",
+  "12-2": "q-762e19281b3ce83b.jpg",
+  "12-3": "q-3f66ef4626f11c25.jpg",
+  "13-1": "q-b1d270078107d381.jpg",
+  "13-2": "q-e60ba7c7a7bf1cf8.jpg",
+  "13-3": "q-c48bace24e5cf50a.jpg",
+  "14-1": "q-6e57c1f7e6ed2f86.jpg",
+  "14-2": "q-4a4438d873210bbf.jpg",
+  "14-3": "q-98e69f784a3dd56b.jpg",
+  "14-4": "q-4a76e27a35200cdc.jpg",
+  "15-1": "q-0b0dd0df1aec975a.jpg",
+  "15-2": "q-6b9f9a06121c09ee.jpg",
+  "15-3": "q-b3d97dc4873c3261.jpg",
+  "16-1": "q-fa6d62bec88e8ac0.jpg",
+  "16-2": "q-36266b83b904df1e.jpg",
+  "16-3": "q-43835d061857f8d5.jpg",
+  "17-1": "q-abb308b9477a8cf5.jpg",
+  "17-2": "q-88ac250e05f163f6.jpg",
+  "17-3": "q-c7159388dca08f95.jpg",
+  "17-4": "q-9b1428315014d341.jpg",
+  "17-5": "q-7b61e11faca8b85f.jpg",
+  "18-1": "q-f286fb997d3286ec.jpg",
+  "18-2": "q-221edae5a1570e35.jpg",
+  "18-3": "q-f0b3e7633b545381.jpg",
+  "18-4": "q-78b35fc36da1bc7c.jpg",
+  "19-1": "q-152d17e32c9a310d.jpg",
+  "19-2": "q-4ddadcf3fb5a894e.jpg",
+  "19-3": "q-d91c451b838f939d.jpg",
+  "19-4": "q-c2b6024ef11f508b.jpg",
+  "19-5": "q-7f39462cb6b5be9e.jpg",
+  "20-1": "q-52641826139a19bb.jpg",
+  "20-2": "q-98e13f54ad284ed1.jpg",
+  "20-3": "q-6840cb2b123284fa.jpg",
+  "20-4": "q-2403f321d7cc7615.jpg",
+  "20-5": "q-c0525c9a7629a43f.jpg"
+};
+var QUADRA_BAIRROS = {
+  1:"Jardim América",2:"Jardim América",3:"Jardim América",
+  4:"Jardim América",5:"Jardim América",6:"Arco-Íris",
+  7:"Arco-Íris",8:"Arco-Íris",9:"Arco-Íris",10:"Arco-Íris",
+  11:"Arco-Íris",12:"Vila Cristina",13:"Vila Cristina",
+  14:"Vila Cristina",15:"São Miguel",16:"São Miguel",
+  17:"São Miguel",18:"Vila Cristina",19:"Vila Cristina",
+  20:"Vila Cristina"};
+function quadraPublicaUrl(t,numero){
+  var n=parseInt(String(t&&t.number||"").replace(/\D/g,""),10);
+  var nome=QUADRA_PUBLICA[n+"-"+numero];
+  return nome?QUADRA_PUBLICA_BASE+nome:""}
+function canEntregarQuadra(t){
+  return isAdminUser()||canQuadraBrotherSend(t)}
+function quadraEntregaBotoesHtml(t,q){
+  if(!canEntregarQuadra(t)||!quadraPublicaUrl(t,q.numero))return "";
+  return '<div class="qentrega" aria-label="Entregar a Quadra '
+  +q.numero+'">'
+  +'<button type="button" class="btn primary" data-qentrega-qr="'
+  +q.numero+'">Gerar QR Code</button>'
+  +'<button type="button" class="btn whats" data-qentrega-whats="'
+  +q.numero+'">Enviar pelo WhatsApp</button>'
+  +'<button type="button" class="btn" data-qentrega-popup="'
+  +q.numero+'">Avisar no celular</button></div>'}
+function quadraEntregaTela(t,numero,titulo,subtitulo){
+  var antigo=document.getElementById("qentrega-tela");
+  if(antigo)antigo.remove();
+  var tela=document.createElement("div");
+  tela.id="qentrega-tela";tela.className="qentrega-tela";
+  tela.innerHTML='<div class="qentrega-caixa">'
+    +'<p class="qentrega-titulo">'+esc(titulo)+'</p>'
+    +'<p class="qentrega-sub">Território '+esc(t.number)
+    +' · Quadra '+numero+' · '
+    +esc(QUADRA_BAIRROS[parseInt(t.number,10)]||t.locality||"")
+    +'</p>'
+    +(subtitulo?'<p class="qentrega-sub">'+esc(subtitulo)+'</p>':"")
+    +'<div id="qentrega-corpo"></div>'
+    +'<button type="button" class="btn block" id="qentrega-voltar">'
+    +'Voltar</button></div>';
+  document.body.appendChild(tela);
+  document.getElementById("qentrega-voltar").onclick=function(){
+    tela.remove()};
+  return document.getElementById("qentrega-corpo")}
+function mostrarQrQuadra(t,numero){
+  var url=quadraPublicaUrl(t,numero);if(!url)return;
+  var corpo=quadraEntregaTela(t,numero,"QR Code da quadra",
+    "Aponte a câmera do celular para ler o código.");
+  corpo.innerHTML='<div class="qentrega-qr">'+qrSvg(url,900)+'</div>'}
+function mensagemQuadraPublica(t,numero,irmao){
+  return "Olá, "+firstName(irmao&&irmao.name)
+    +"! Segue o mapa da Quadra "+numero+" do Território "
+    +t.number+" ("+(QUADRA_BAIRROS[parseInt(t.number,10)]||"")
+    +") para o serviço de campo: "+quadraPublicaUrl(t,numero)
+    +" Toque no link para ver o mapinha. Bom serviço!"}
+function mostrarEnvioQuadra(t,numero,modo){
+  if(!canEntregarQuadra(t))return;
+  var whats=modo==="whatsapp";
+  var corpo=quadraEntregaTela(t,numero,
+    whats?"Enviar pelo WhatsApp":"Avisar no celular",
+    whats?"Digite o nome do irmão e toque nele: o WhatsApp abre "
+      +"na conversa dele, com a mensagem e o link do mapinha "
+      +"prontos. É só tocar em enviar."
+      :"Digite o nome do irmão e toque em Avisar: o aviso chega "
+      +"no celular dele pelo aplicativo Territórios. Ao tocar "
+      +"no aviso, abre só o mapinha da quadra.");
+  corpo.innerHTML='<input id="qentrega-busca" class="qentrega-busca" '
+    +'type="search" autocomplete="off" '
+    +'placeholder="Digite o nome do irmão" '
+    +'aria-label="Buscar irmão">'
+    +'<p class="qentrega-status" id="qentrega-status" role="status" '
+    +'aria-live="polite"></p>'
+    +'<div id="qentrega-lista" style="display:grid;gap:10px"></div>';
+  var busca=document.getElementById("qentrega-busca");
+  var status=document.getElementById("qentrega-status");
+  var lista=document.getElementById("qentrega-lista");
+  var irmaos=(state.publishers||[]).filter(function(p){
+      return p&&String(p.name||"").trim()})
+    .slice().sort(function(a,b){
+      return String(a.name).localeCompare(String(b.name),"pt-BR")});
+  function dizer(txt,erro){
+    status.textContent=txt;
+    status.className="qentrega-status"+(erro?" erro":"")}
+  var comWhats=irmaos.filter(function(p){
+    return validBrotherPhone(p.phone)}).length;
+  var comEmail=irmaos.filter(function(p){
+    return String(p.email||"").trim()}).length;
+  dizer(whats
+    ?(comWhats?"Digite o nome do irmão. "+comWhats
+      +" com WhatsApp cadastrado em Publicadores."
+      :"Ainda ninguém tem WhatsApp cadastrado. Cadastre em "
+      +"Publicadores, no cadastro de cada irmão.")
+    :(comEmail?"Digite o nome do irmão. "+comEmail
+      +" com e-mail de acesso ligado em Publicadores."
+      :"Ainda ninguém tem e-mail de acesso ligado. Ligue em "
+      +"Publicadores, no cadastro de cada irmão."));
+  function desenhar(){
+    var termo=normBrotherName(busca.value||"");
+    if(termo.length<2){
+      lista.innerHTML='<p class="qentrega-sub">Digite pelo menos '
+        +'duas letras do nome para achar o irmão.</p>';return}
+    var visiveis=irmaos.filter(function(p){
+      return normBrotherName(p.name).indexOf(termo)>=0}).slice(0,12);
+    if(!visiveis.length){
+      lista.innerHTML='<p class="qentrega-sub">Nenhum irmão '
+        +'encontrado com esse nome.</p>';return}
+    lista.innerHTML=visiveis.map(function(p){
+      var pronto=whats?validBrotherPhone(p.phone)
+        :!!String(p.email||"").trim();
+      var detalhe=(p.group?esc(p.group):"Sem grupo")+" · "
+        +(whats?(pronto?"WhatsApp cadastrado"
+            :"WhatsApp ainda não cadastrado")
+          :(pronto?"e-mail de acesso ligado"
+            :"sem e-mail de acesso ligado"));
+      return '<div class="qentrega-irmao"><span class="nome">'
+        +esc(p.name)+'<small>'+detalhe+'</small></span>'
+        +'<button type="button" class="btn '
+        +(whats?"whats":"primary")+'" data-qentrega-irmao="'
+        +esc(p.id)+'"'+(pronto?"":" disabled")+'>'
+        +(whats?"Abrir WhatsApp":"Avisar")+'</button></div>'}).join("");
+    Array.prototype.forEach.call(
+      lista.querySelectorAll("[data-qentrega-irmao]"),function(b){
+      b.onclick=function(){
+        var irmao=pubById(b.getAttribute("data-qentrega-irmao"));
+        if(!irmao)return;
+        if(whats){
+          dizer("Abrindo o WhatsApp na conversa de "
+            +irmao.name+"…");
+          window.open(whatsLink(irmao.phone,
+            mensagemQuadraPublica(t,numero,irmao)),
+            "_blank","noopener");
+        }else avisarQuadraCelular(t,numero,irmao,b,dizer)}})}
+  busca.oninput=desenhar;desenhar();busca.focus()}
+function avisarQuadraCelular(t,numero,irmao,botao,dizer){
+  if(!window.confirm("Enviar o aviso da Quadra "+numero
+      +" do Território "+t.number+" para "+irmao.name+" agora?"))
+    return;
+  botao.disabled=true;botao.textContent="Enviando…";
+  dizer("Enviando o aviso para "+irmao.name+"…");
+  sbAuthed("/functions/v1/lembretes-territorios",{
+    method:"POST",
+    body:{acao:"avisar-quadra",
+      emailDestino:String(irmao.email||"").trim().toLowerCase(),
+      territorio:parseInt(t.number,10),quadra:numero,
+      chave:"t"+parseInt(t.number,10)+"q"+numero+"-"+Date.now()
+        +"-"+Math.random().toString(36).slice(2,10)}
+  }).then(function(resposta){
+    botao.disabled=false;botao.textContent="Avisar";
+    if(resposta&&resposta.aparelhos>0)
+      dizer("Aviso enviado para "+irmao.name+" ✓ Peça para ele "
+        +"tocar no aviso e conferir o mapinha.");
+    else dizer(irmao.name+" ainda não ativou os avisos no "
+      +"aplicativo Territórios neste celular. Ele precisa "
+      +"instalar o aplicativo, entrar com o e-mail ligado ao "
+      +"cadastro e permitir as notificações.",true);
+  }).catch(function(erro){
+    botao.disabled=false;botao.textContent="Avisar";
+    if(erro&&erro.status===401)
+      dizer("O envio direto ainda não foi ativado no servidor. "
+        +"Nada foi enviado.",true);
+    else if(erro&&erro.network)
+      dizer("Sem internet agora. Nada foi enviado; tente de novo.",true);
+    else dizer("Não consegui enviar o aviso agora. Nada foi "
+      +"confirmado; tente de novo daqui a pouco.",true)})}
+function wireQuadraEntrega(t){
+  [["data-qentrega-qr",function(n){mostrarQrQuadra(t,n)}],
+   ["data-qentrega-whats",function(n){mostrarEnvioQuadra(t,n,"whatsapp")}],
+   ["data-qentrega-popup",function(n){mostrarEnvioQuadra(t,n,"popup")}]]
+  .forEach(function(par){
+    Array.prototype.forEach.call(
+      document.querySelectorAll("["+par[0]+"]"),function(b){
+      b.onclick=function(){
+        par[1](parseInt(b.getAttribute(par[0]),10))}})})}
+
 function quadrasSectionHtml(t,readOnly){
   var qs=quadrasOf(t);if(!qs.length)return "";
   var pr=quadraProgress(t);
@@ -3061,7 +3299,7 @@ function quadrasSectionHtml(t,readOnly){
         q.ruas&&q.ruas.esquerda,q.ruas&&q.ruas.direita]
         .concat((q.ruas&&q.ruas.extras)||[])
         .filter(function(x,i,a){return x&&a.indexOf(x)===i}).join(" · ");
-      return '<button type="button" class="quadracard" data-zoom-src="'+esc(q.imagem)
+      return '<div class="quadrawrap"><button type="button" class="quadracard" data-zoom-src="'+esc(q.imagem)
       +'" data-zoom-title="Quadra '+q.numero+' — Território '+esc(t.number)
       +'" aria-label="Ampliar a imagem da Quadra '+q.numero+'">'
       +'<img src="'+esc(q.imagem)+'" alt="Quadra '+q.numero+' do território '
@@ -3070,7 +3308,7 @@ function quadrasSectionHtml(t,readOnly){
       +'<span class="qstatus '+(feita?"feita":"falta")+'">'
       +(feita?"Trabalhada ✓":"Falta trabalhar")+'</span>'
       +(ruas?'<span class="qruas">'+esc(ruas)+'</span>':"")
-      +'</span></button>'}).join("")+'</div>'
+      +'</span></button>'+quadraEntregaBotoesHtml(t,q)+'</div>'}).join("")+'</div>'
   +(readOnly?"":quadrasSendExplainHtml(t))
   +(readOnly?""
     :'<div id="qsend-controls">'
@@ -3313,6 +3551,7 @@ function wireQuadras(t,readOnly){
   /* envio de quadra para um irmão do grupo (dirigente no próprio
      território e administrador): liga os botões e o interruptor */
   wireQuadraBrotherRows(t);
+  wireQuadraEntrega(t);
   var gotoCad=$("#qbro-goto-cadastro");
   if(gotoCad)gotoCad.onclick=function(){
     tab="publicadores";selTerr=null;selPub=null;render();window.scrollTo(0,0)};
@@ -5210,8 +5449,7 @@ function onMapFile(file){
     URL.revokeObjectURL(url);
     var dataUrl=c.toDataURL("image/jpeg",0.82);
     var alvo=mapTarget;
-    saveCustomMap(alvo.id,dataUrl).then(function(){
-      apararFaixaTopoMapasTrocados();render();
+    saveCustomMap(alvo.id,dataUrl).then(function(){render();
       showNotice("Mapa do território "+alvo.number
         +" trocado e salvo neste aparelho. O mapa trocado fica só neste "
         +"celular — os dados do território continuam sincronizando normalmente.")})};
@@ -8909,7 +9147,6 @@ function onImportFile(file){
           Object.keys(importMaps).forEach(function(id){
             if(typeof importMaps[id]==="string"&&importMaps[id])
               saveCustomMap(id,importMaps[id])});
-          apararFaixaTopoMapasTrocados();
           if(!$("#app").hidden)render()});
         save();closeModal();tab="painel";selTerr=selPub=selCamp=null;clearTerritoryHash();render();
         showNotice("Backup importado. Dados atualizados e sincronizando para o outro aparelho.")};
@@ -10477,7 +10714,6 @@ applyPalette();applyTheme();
 /* Mapas trocados guardados neste aparelho (IndexedDB): quando
    chegarem, a tela redesenha já com eles. */
 loadCustomMaps().then(function(){
-  return apararFaixaTopoMapasTrocados()}).then(function(){
   if(!$("#app").hidden)render()});
 $("#theme-toggle").onclick=function(){
   setThemePref(effectiveTheme()==="dark"?"light":"dark")};
